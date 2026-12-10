@@ -7,7 +7,12 @@
     <link rel="stylesheet" href="/shared/fa-lite.css" />
     <script>/* slow links (2G/3G, data saver) keep the system font; fast links fetch the nicer fonts after the app is up */(function(){var c=navigator.connection;if(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType)))return;addEventListener("load",function(){setTimeout(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="/shared/fonts.css";document.head.appendChild(l)},4000)})})()</script>
     <link rel="stylesheet" href="/shared/style.css" />
-    <style>.badge{display:inline-block;background:#edf2f7;color:#2d3748;border-radius:12px;padding:3px 10px;font-size:12px}</style>
+    <style>
+      .badge{display:inline-block;background:#edf2f7;color:#2d3748;border-radius:12px;padding:3px 10px;font-size:12px}
+      .dpill{display:inline-block;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;text-transform:uppercase}
+      .wl-row{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:8px 0}
+      .otag{display:inline-block;background:#c6a35a;color:#1a202c;font-weight:800;font-size:11px;letter-spacing:.04em;border-radius:6px;padding:2px 7px;text-transform:uppercase;margin-right:6px}
+    </style>
   </head>
   <body>
     <div class="toast" id="toast"></div>
@@ -15,9 +20,8 @@
     <script src="/vendor/qrcode.js"></script>
     <script src="/shared/ui.js"></script>
     <script>
-      let OFFI = null, D = null, OTAB = "a", OFILT = "", PARTIES_ = [];
-      const OLVL = { ward: "Ward", lga: "LGA", state: "State" },
-        OUNIT = { ward: "posts", lga: "wards", state: "LGAs", federal: "states" };
+      let OFF = null;
+      const DANGER_C = { high: "#e53e3e", medium: "#d69e2e", low: "#718096" };
       function login() {
         const LC = takeCreds("officer");
         if (LC && LC.p) setTimeout(go, 50);
@@ -38,153 +42,86 @@
       }
       async function boot() {
         try {
-          D = await A.get("officer/units");
+          OFF = await A.get("me");
+          if (OFF.role !== "officer") throw new Error("not officer");
         } catch {
           sessionStorage.removeItem("t");
           return login();
         }
-        OFFI = D.officer;
-        PARTIES_ = D.parties;
         draw();
       }
-      const sum = (f) => Object.values(f || {}).reduce((a, b) => a + b, 0);
-      const figs = (f) => Object.entries(f || {}).filter(([, v]) => v || v === 0).map(([p, v]) => `<span class="badge" style="margin:1px"><b>${esc(p)}</b> ${v}</span>`).join("") || '<span class="muted">nothing reported yet</span>';
+      // position helper: run cb(lat,lng) with a quick GPS fix, or cb() if unavailable
+      function withPos(cb) {
+        if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => cb(p.coords.latitude, p.coords.longitude), () => cb(), { timeout: 6000 });
+        else cb();
+      }
       // 1:1 identity verification of a stopped/apprehended person — records the outcome of a check
-      // done on an official registry/device. A mismatch means it is NOT the wanted person.
-      function oVerify() {
+      // done on an official registry/device. A mismatch means it is NOT the wanted person, so an
+      // innocent look-alike is released rather than detained. No biometric matching happens here.
+      function oVerify(watch_id) {
         const name = prompt("Identity check — name on the ID presented:"); if (name == null) return;
         const dt = prompt("Document type: NIN, Driver's Licence, Voter's Card, Passport, Other", "NIN"); if (dt == null) return;
         const ref = prompt("Document reference / number (as shown):") || "";
         const result = prompt("Outcome — type: confirmed / mismatch / unable", "confirmed"); if (result == null) return;
         const r = String(result).trim().toLowerCase();
         if (!["confirmed", "mismatch", "unable"].includes(r)) return toast("⚠️ Outcome must be confirmed, mismatch or unable");
-        const send = (lat, lng) =>
-          A.post("idcheck", { subject_name: name, doc_type: dt, doc_ref: ref, method: "Official registry / device", result: r, lat, lng })
-            .then((x) => toast(x.result === "mismatch" ? "⚠️ Mismatch logged — not the wanted person; do not detain on this basis" : "✅ Identity " + x.result))
-            .catch((e) => toast("⚠️ " + e.message));
-        if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => send(p.coords.latitude, p.coords.longitude), () => send(), { timeout: 6000 });
-        else send();
+        const body = { subject_name: name, doc_type: dt, doc_ref: ref, method: "Official registry / device", result: r };
+        if (watch_id) body.watch_id = watch_id;
+        withPos((lat, lng) =>
+          A.post("idcheck", Object.assign(body, { lat, lng }))
+            .then((x) => toast(x.result === "mismatch" ? "⚠️ Mismatch logged — NOT the wanted person; do not detain on this basis" : "✅ Identity " + x.result))
+            .catch((e) => toast("⚠️ " + e.message)),
+        );
+      }
+      // record that a BOLO subject was seen here (logged + audited; notifies the command)
+      function oSighting(id, label) {
+        const note = prompt("Record a sighting of “" + label + "”.\nWhat did you see / where? (optional)"); if (note == null) return;
+        withPos((lat, lng) =>
+          A.post("watchlist/" + id + "/hit", { note, lat, lng })
+            .then(() => toast("📍 Sighting reported to Command"))
+            .catch((e) => toast("⚠️ " + e.message)),
+        );
+      }
+      const dpill = (d) => `<span class="dpill" style="background:${DANGER_C[d] || "#718096"}">${esc(d || "")}</span>`;
+      async function wlSearch() {
+        const term = $("#q").value.trim();
+        const box = $("#res");
+        if (term.length < 2) { box.innerHTML = '<div class="muted">Type at least two characters.</div>'; return; }
+        box.innerHTML = '<div class="muted">Checking…</div>';
+        try {
+          const r = await A.get("watchlist/search?q=" + encodeURIComponent(term));
+          if (!r.matches.length) { box.innerHTML = `<div class="wl-row" style="border-color:#9ae6b4;background:#f0fff4">No active BOLO entry matches “${esc(r.q)}”. Nothing flagged.</div>`; return; }
+          box.innerHTML = r.matches.map((m) => `<div class="wl-row">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(m.name || m.plate || "—")}</b>${dpill(m.danger)}</div>
+            ${m.alias ? `<div class="muted" style="font-size:12px">a.k.a. ${esc(m.alias)}</div>` : ""}
+            ${m.plate ? `<div class="muted mono" style="font-size:12px">${esc(m.plate)}</div>` : ""}
+            ${m.reason ? `<div style="font-size:13px;margin:4px 0">${esc(m.reason)}</div>` : ""}
+            ${m.descr ? `<div class="muted" style="font-size:12px">${esc(m.descr)}</div>` : ""}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button class="btn btn-sm btn-primary" onclick="oVerify(${m.id})"><i class="fas fa-id-card"></i> Verify identity before acting</button>
+              <button class="btn btn-sm btn-outline" onclick="oSighting(${m.id},'${esc((m.name || m.plate || "").replace(/'/g, "&#39;"))}')"><i class="fas fa-location-dot"></i> Record sighting</button>
+            </div></div>`).join("");
+        } catch (e) {
+          box.innerHTML = `<div class="muted">⚠️ ${esc(e.message)}</div>`;
+        }
       }
       function draw() {
-        if (!OFFI) return;
-        const list = D.units.filter((u) => !OFILT || (u.label + " " + u.contest).toLowerCase().includes(OFILT.toLowerCase())),
-          nConf = D.units.filter((u) => u.mine).length,
-          nMan = D.units.filter((u) => u.manual).length,
-          nDiff = D.units.filter((u) => u.diff && u.diff.length).length;
-        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1><span class="otag otag-${OFFI.level}" style="margin-right:6px">${esc(OFFI.tag)}</span>${esc(OFFI.title)} <span>· ${esc(OFFI.name)}</span></h1></div><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="oVerify()"><i class="fas fa-id-card"></i> Verify identity</button><button class="btn btn-sm btn-outline" onclick="out()">Sign out</button></div></div>
-        <div class="card"><div class="muted">${OFFI.state ? esc(OFFI.state) : "All states"}${OFFI.lga ? " › " + esc(OFFI.lga) : ""}${OFFI.ward ? " › " + esc(OFFI.ward) : ""} — you collate the ${OUNIT[OFFI.level]} under your area. Confirm each figure as received, or correct it — <b>once only</b>.</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><span class="badge">${D.units.length} ${OUNIT[OFFI.level]}</span><span class="badge">${nConf} confirmed / corrected</span><span class="badge">${nMan} physical results entered</span>${nDiff ? `<span class="badge" style="background:#fed7d7;color:#9b2c2c">${nDiff} differ from what was reported</span>` : ""}</div>
-        <div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn ${OTAB == "a" ? "btn-primary" : "btn-outline"}" onclick="OTAB='a';draw()">Report A · Reported tallies</button><button class="btn ${OTAB == "b" ? "btn-primary" : "btn-outline"}" onclick="OTAB='b';draw()">Report B · Physical results</button><button class="btn btn-outline" onclick="reload()" title="Refresh"><i class="fas fa-rotate"></i></button></div>
-        <input class="fi" placeholder="Search ${OUNIT[OFFI.level]}…" value="${esc(OFILT)}" oninput="OFILT=this.value;clearTimeout(window._ft);window._ft=setTimeout(()=>{draw();const e=$('#sf');e&&(e.focus(),e.setSelectionRange(99,99))},250)" id="sf"></div>
-        ${list.length ? list.map((u, i) => (OTAB == "a" ? cardA(u) : cardB(u))).join("") : `<div class="card muted">${D.units.length ? "No match for your search." : "No " + OUNIT[OFFI.level] + " are listed for your area yet. The state's polling-unit list must be loaded (platform administrator → Locations tab), then tap refresh."}</div>`}</div>`;
-      }
-      const CONTEST = { lga: "LGA chairman", governor: "Governor", president: "Presidential", senate: "Senate", reps: "House of Reps", zone: "Zone", general: "" };
-      const ST = { pending: ["Waiting", "#a0aec0"], single: ["One observer", "#d69e2e"], partial: ["Incomplete", "#d69e2e"], matched: ["Matched", "#38a169"], disputed: ["Disputed", "#e53e3e"], resolved: ["Resolved", "#2b6cb0"] };
-      const chip = (k, n) => `<span style="display:inline-block;background:${ST[k][1]};color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;margin:2px 3px 2px 0">${ST[k][0]}${n != null ? " · " + n : ""}</span>`;
-      const stChips = (st) => ["disputed", "partial", "single", "pending", "matched", "resolved"].filter((k) => st && st[k]).map((k) => chip(k, st[k])).join("");
-      // one post, in full: every observer's own figures, voter counts, flags, the EC8A sheets
-      const puDetail = (d) => `<div style="margin-top:8px;border-top:1px solid #edf2f7;padding-top:8px">
-        <div>${chip(d.status)}${d.anomaly ? '<span style="display:inline-block;background:#c53030;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px">⚠ more votes than accredited</span>' : ""}${d.sheetConflict ? '<span style="display:inline-block;background:#dd6b20;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;margin-left:3px">⚠ voter counts differ</span>' : ""}</div>
-        ${d.obs.length ? d.obs.map((o) => `<div style="margin:6px 0;font-size:13px"><b>${esc(o.name || o.code)}</b>${o.name ? ` <span class="muted mono" style="font-size:11px">${esc(o.code)}</span>` : ""}<br>${Object.keys(o.t || {}).length ? Object.entries(o.t).map(([p, v]) => `<span class="badge" style="margin:1px"><b>${esc(p)}</b> ${typeof v == "object" ? v.v : v}</span>`).join("") : '<span class="muted">no figures sent</span>'}</div>`).join("") : '<div class="muted" style="font-size:13px;margin:6px 0">No observer has sent anything from this post yet.</div>'}
-        <div class="muted" style="font-size:12px">${d.reg != null ? "Registered voters " + d.reg : ""}${d.acc != null ? " · Accredited " + d.acc : ""}</div>
-        ${d.photos.length ? d.photos.map((id, i) => `<button class="btn btn-sm btn-outline" style="margin:4px 4px 0 0" onclick="viewSheet(${id})"><i class="fas fa-image"></i> EC8A sheet ${i + 1}</button>`).join("") : '<div class="muted" style="font-size:12px;margin-top:4px">No EC8A sheet photo yet.</div>'}</div>`;
-      async function viewSheet(id) {
-        try {
-          const b = await A.get("ec8a/" + id + "/file"),
-            w = document.createElement("div");
-          w.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9500;display:flex;flex-direction:column;align-items:center;padding:12px;overflow:auto";
-          w.innerHTML = `<button class="btn btn-outline" style="background:#fff;margin-bottom:10px" id="vs_x">Close</button><img src="${URL.createObjectURL(b)}" style="max-width:100%;height:auto;border-radius:8px">`;
-          document.body.appendChild(w);
-          w.querySelector("#vs_x").onclick = () => w.remove();
-        } catch (e) {
-          toast("❌ " + e.message);
-        }
-      }
-      // all the posts under a ward / LGA / state, worst first
-      async function reviewPUs(k) {
-        const u = U(k);
-        try {
-          const rows = await A.get("officer/pus?key=" + encodeURIComponent(k)),
-            w = document.createElement("div");
-          w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto";
-          w.innerHTML = `<div class="card" style="max-width:640px;width:100%;margin:auto"><div class="card-header"><h3>${esc(u.label)} — posts (${rows.length})</h3></div>${rows.length ? rows.map((d) => `<details style="border-bottom:1px solid #edf2f7;padding:6px 0"${d.status == "disputed" ? " open" : ""}><summary style="cursor:pointer"><b>${esc(OFFI.level == "ward" ? "" : d.ward + " · ")}PU ${esc(d.pu)}${d.pu_name ? " · " + esc(d.pu_name) : ""}</b> ${chip(d.status)} <span class="muted">${d.total ? d.total + " votes" : ""}</span></summary>${puDetail(d)}</details>`).join("") : '<div class="muted">No observers have reported here yet.</div>'}<button class="btn btn-outline" style="margin-top:12px" id="rp_x">Close</button></div>`;
-          document.body.appendChild(w);
-          w.querySelector("#rp_x").onclick = () => w.remove();
-        } catch (e) {
-          toast("❌ " + e.message);
-        }
-      }
-      const kid = (k) => esc(k).replace(/'/g, "&#39;");
-      function cardA(u) {
-        const m = u.mine;
-        return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(u.label)}</b><span class="muted">${esc(CONTEST[u.contest] ?? u.contest ?? "")}</span></div>
-        <div class="muted" style="font-size:12px">${u.reporting}/${u.pus} posts reporting${u.disputed ? " · " + u.disputed + " disputed" : ""}${u.verified ? " · " + u.verified + " verified" : ""}${u.pu?.wardConf ? "" : ""}</div>
-        <div>${stChips(u.st)}${u.anom ? chip("disputed", null).replace("Disputed", "⚠ " + u.anom + " over-vote" + (u.anom == 1 ? "" : "s")).replace("#e53e3e", "#c53030") : ""}</div>
-        <div style="margin:6px 0">${figs(u.fig)} <b>= ${u.total}</b></div>
-        ${u.pu?.det?.status == "disputed" ? '<div style="color:#c53030;font-size:13px;margin:4px 0">Observers disagree — compare their figures below and the EC8A sheet, then use <b>Correct once</b> with the right figures.</div>' : ""}
-        ${u.pu ? puDetail(u.pu.det) : `<button class="btn btn-sm btn-outline" style="margin:4px 0" onclick="reviewPUs('${kid(u.key)}')"><i class="fas fa-list-check"></i> Review posts</button>`}
-        ${m ? `<div style="background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:8px;font-size:13px">✓ You ${m.act == "confirm" ? "confirmed" : "corrected"} this ${new Date(m.ts).toLocaleString()}${m.act == "correct" ? "<br>Your figures: " + figs(m.fig) : ""}</div>` : `<div id="cf_${btoa(u.key).replace(/=/g, "")}"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" ${u.total || sum(u.fig) ? "" : "disabled"} onclick="confirmU('${kid(u.key)}')">✓ Confirm as reported</button><button class="btn btn-outline" onclick="corrU('${kid(u.key)}')">✎ Correct once</button></div></div>`}</div>`;
-      }
-      function cardB(u) {
-        const m = u.manual, id = btoa(u.key).replace(/=/g, "");
-        return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(u.label)}</b><span class="muted">${esc(CONTEST[u.contest] ?? u.contest ?? "")}</span></div>
-        <div class="muted" style="font-size:12px">Reported (A): ${figs(u.fig)}</div>
-        <div id="mf_${id}" style="margin-top:6px">${m ? `<div>Physical (B): ${figs(m.fig)} ${m.boxes != null ? '<span class="badge">' + m.boxes + " boxes</span>" : ""}</div>${u.diff && u.diff.length ? `<div style="color:#c53030;font-weight:600;margin:4px 0">⚠ Differs from Report A: ${u.diff.map(esc).join(", ")}</div>` : '<div style="color:#2f855a;margin:4px 0">✓ Matches Report A</div>'}${m.note ? '<div class="muted">' + esc(m.note) + "</div>" : ""}` : '<div class="muted">No physical result entered yet.</div>'}
-        <button class="btn btn-outline btn-sm" style="margin-top:6px" onclick="manU('${kid(u.key)}')">${m ? "✎ Update" : "＋ Enter result from the boxes / sheet"}</button></div></div>`;
-      }
-      const U = (k) => D.units.find((u) => u.key == k);
-      async function reload() {
-        try {
-          D = await A.get("officer/units");
-          draw();
-        } catch (e) {
-          toast("❌ " + e.message);
-        }
-      }
-      async function confirmU(k) {
-        const u = U(k);
-        if (!confirm("Confirm " + u.label + " exactly as reported (" + u.total + " votes)? You can only do this once.")) return;
-        try {
-          await A.post("officer/confirm", { key: k });
-          toast("✓ Confirmed");
-          reload();
-        } catch (e) {
-          toast("❌ " + e.message);
-          reload();
-        }
-      }
-      function form(k, init, extra, onsubmit, label) {
-        const w = document.createElement("div");
-        w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
-        w.innerHTML = `<div class="card" style="max-width:440px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3>${esc(label)}</h3></div>${PARTIES_.map((p) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><b style="width:70px">${esc(p)}</b><input class="fi" style="margin:0" type="number" inputmode="numeric" min="0" id="f_${esc(p)}" value="${init[p] ?? ""}"></div>`).join("")}${extra}<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" id="fs">Save</button><button class="btn btn-outline" id="fc">Cancel</button></div></div>`;
-        document.body.appendChild(w);
-        w.querySelector("#fc").onclick = () => w.remove();
-        w.querySelector("#fs").onclick = async () => {
-          const fig = {};
-          PARTIES_.forEach((p) => {
-            const v = w.querySelector("#f_" + p).value;
-            if (v !== "") fig[p] = +v;
-          });
-          try {
-            await onsubmit(fig, w);
-            w.remove();
-            reload();
-          } catch (e) {
-            toast("❌ " + e.message);
-          }
-        };
-      }
-      function corrU(k) {
-        const u = U(k);
-        form(k, u.fig, '<div class="muted" style="margin-top:8px">⚠ You can correct a figure only once. Enter the full corrected figures.</div>', (fig) => {
-          if (!confirm("Submit this correction for " + u.label + "? It cannot be changed afterwards.")) throw new Error("Cancelled");
-          return A.post("officer/confirm", { key: k, fig });
-        }, "Correct · " + u.label);
-      }
-      function manU(k) {
-        const u = U(k), m = u.manual;
-        form(k, m ? m.fig : {}, `<input class="fi" type="number" inputmode="numeric" min="0" id="f_boxes" placeholder="Number of boxes received (optional)" value="${m?.boxes ?? ""}" style="margin-top:8px"><input class="fi" id="f_note" placeholder="Note (optional)" value="${esc(m?.note || "")}">`, (fig, w) =>
-          A.post("officer/manual", { key: k, fig, boxes: w.querySelector("#f_boxes").value, note: w.querySelector("#f_note").value }), "Physical result · " + u.label);
+        const area = [OFF.state, OFF.lga, OFF.ward].filter(Boolean).join(" › ") || "All areas";
+        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1><span class="otag">${esc((OFF.level || "officer"))}</span>Officer <span>· ${esc(OFF.name || OFF.id)}</span></h1></div><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="oVerify()"><i class="fas fa-id-card"></i> Verify identity</button><button class="btn btn-sm btn-outline" onclick="out()">Sign out</button></div></div>
+        <div class="card"><div class="muted">${esc(OFF.command || "")}${OFF.command ? " · " : ""}${esc(area)}</div></div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div>
+          <div class="muted" style="font-size:13px">Type a name, alias or plate to see whether it is on your command's active watchlist. This is a <b>manual look-up</b> — there is no face recognition and no automatic plate reading. Every check is written to the audit log.</div>
+          <div style="display:flex;gap:8px;margin:10px 0"><input class="fi" id="q" style="margin:0" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()"><button class="btn btn-primary" onclick="wlSearch()">Check</button></div>
+          <div id="res"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div>
+          <div class="muted" style="font-size:13px">If a person is stopped or apprehended, confirm they are who their ID says <b>before</b> any action. The authoritative check (NIN / licence / thumbprint, 1:1) is done on your agency's own licensed device; this records the result and ties it to the stop. A <b>mismatch</b> means it is <b>not</b> the wanted person — so an innocent look-alike is released, not detained.</div>
+          <button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Record an identity check</button>
+        </div></div>`;
       }
       (async () => {
         try { CFG = await A.get("config"); } catch {}

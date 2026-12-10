@@ -200,7 +200,10 @@ app.get(
       const [t] = await qsys("select name,state from tenants where id=$1", [u.tn]);
       return res.json({ role: "room", id: u.id, room: r, cc: t?.name, ccState: t?.state });
     }
-    if (u.role == "officer") return res.json({ role: "officer", id: u.off.code, name: u.off.name, level: u.off.level });
+    if (u.role == "officer") {
+      const [t] = await qsys("select name,state from tenants where id=$1", [u.tn]);
+      return res.json({ role: "officer", id: u.off.code, name: u.off.name, level: u.off.level, state: u.off.state, lga: u.off.lga, ward: u.off.ward, command: t?.name });
+    }
     if (u.role != "obs") return res.sendStatus(403);
     const [o] = await q(
       "select o.*,r.name room_name from observers o join rooms r on r.id=o.room_id where code=$1",
