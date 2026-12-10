@@ -202,7 +202,7 @@ app.post(
       await q("insert into messages(from_id,to_scope,text,tenant) values($1,$2,$3,$4)", [
         req.u.id,
         "CMD",
-        "Feed shared: " + o.code + " (" + o.lga + " PU " + o.pu + ")",
+        "Feed shared: " + o.code + " (" + o.lga + " Post " + o.pu + ")",
         req.u.tn,
       ]);
     res.json({ ok: 1 });

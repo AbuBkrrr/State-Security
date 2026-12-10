@@ -63,7 +63,7 @@ When `start.sh` asks:
 - **Domain or IP** → `statesecurity.ng`
 - **Public IP** → your server's public IP (e.g. `203.0.113.45`)
 
-It starts PostgreSQL, the app, Caddy (which gets a free HTTPS certificate for your domain automatically), LiveKit and the TURN relay, and loads every Kano LGA, ward and polling unit. At the end it prints your **platform administrator passcode** — copy it somewhere safe.
+It starts PostgreSQL, the app, Caddy (which gets a free HTTPS certificate for your domain automatically), LiveKit and the TURN relay, and loads every Kano LGA, ward and post. At the end it prints your **platform administrator passcode** — copy it somewhere safe.
 
 Wait 1–2 minutes, then open `https://statesecurity.ng/command/` — you should see the login with a padlock (valid HTTPS).
 
@@ -97,7 +97,7 @@ They log in at the same URL and see only their own Command Center. You can disab
 
 Inside a Command Center (for Kano):
 1. **Situation Rooms → One room per LGA → Kano** → creates all 44 LGA rooms; the passcodes download as a CSV. Give each LGA supervisor their room ID + passcode.
-2. Each room **activates**, then issues **two observer codes per polling unit** (Observer Manager), setting registered voters per PU.
+2. Each room **activates**, then issues **two observer codes per post** (Observer Manager), setting registered voters per PU.
 3. Observers install the Android app (or open `/observer/`), enter `https://statesecurity.ng`, log in with their code and set a PIN.
 4. Add emergency/security/supervisor contacts (bulk upload supported).
 

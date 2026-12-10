@@ -9,7 +9,7 @@ Election observation and real-time collation for Nigeria. One server per Command
 | **Observer** (Android / web, installable) | `/observer/` | Observer code issued by **its own** Situation Room + a PIN the observer chooses at first login |
 
 ```
-Command Center ──activates──▶ Situation Rooms ──issue codes──▶ Observers (2 per polling unit)
+Command Center ──activates──▶ Situation Rooms ──issue codes──▶ Observers (2 per post)
       ▲  sees / talks to all its rooms + observers        ▲ sees / talks only to its own observers
 ```
 
@@ -38,7 +38,7 @@ Command Center ──activates──▶ Situation Rooms ──issue codes──�
   - Messages from the room or Command.
   - Everything queues on the phone when offline and uploads when the network returns.
 
-### Results: two observers per polling unit
+### Results: two observers per post
 
 | Status | Meaning | Counted in totals? |
 |---|---|---|
@@ -71,7 +71,7 @@ You need Docker (Docker Desktop on Windows, Docker Engine on Linux) and ideally 
 
 On Windows, run `setup-windows.ps1` as Administrator from this folder instead.
 
-The script asks for the domain or IP and generates every secret. It starts PostgreSQL, the app, Caddy (automatic HTTPS), LiveKit (video), egress (restream) and coturn (TURN relay), and loads all states, LGAs, wards and polling units on first boot. The Command passcode is printed at the end.
+The script asks for the domain or IP and generates every secret. It starts PostgreSQL, the app, Caddy (automatic HTTPS), LiveKit (video), egress (restream) and coturn (TURN relay), and loads all states, LGAs, wards and posts on first boot. The Command passcode is printed at the end.
 
 **Phones on mobile data must be able to reach this PC from the internet.** Use one of:
 
@@ -190,6 +190,6 @@ Code map:
 ## Known limits
 
 - Map imagery: the free Esri satellite and CARTO dark layers work with no key. For sharper city imagery, set `GOOGLE_MAPS_KEY` (Google Map Tiles API) or `MAPBOX_TOKEN`; those layers and the **Pinpoint** button (zoom to an observer at street level) then appear. This is the same class of imagery ride-hailing apps use — Google, Mapbox and Maxar/Esri. Tiles are fetched from those providers over the internet; everything else is served from this PC. Each observer marker also shows a GPS-accuracy ring.
-- A live street-level view of a polling unit is the observer's **camera**. Satellite and Street View imagery everywhere is months or years old; no provider offers live aerial video.
+- A live street-level view of a post is the observer's **camera**. Satellite and Street View imagery everywhere is months or years old; no provider offers live aerial video.
 - Live video runs on one LiveKit server. Plan about 100–150 simultaneous 360p streams per 4-core server, and add LiveKit nodes for more.
 - Background GPS while the app is closed needs the native Android build. The web app sends GPS while it is open.

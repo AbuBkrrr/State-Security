@@ -17,13 +17,13 @@ collating and defending results, and exporting your evidence.
 Your Command Center  (you)
    └── Situation Rooms   (one per LGA or area — each run by a supervisor)
           ├── Officers   (ward, LGA and state level)
-          └── Observers            (field agents, two per polling unit)
+          └── Observers            (field agents, two per post)
 ```
 
 | You do | Others do |
 |---|---|
 | Create Situation Rooms and name their LGA officers | Supervisors create observer codes in their room |
-| Watch the whole operation live | Observers report from the polling unit |
+| Watch the whole operation live | Observers report from the post |
 | Review results and settle disputes | Collation officers confirm figures up the chain |
 | Broadcast, export and audit | |
 
@@ -60,8 +60,8 @@ The tabs along the top are your whole toolkit:
 |---|---|
 | **Situation Rooms** | Create and manage your rooms, officers and passcodes (section 3–4) |
 | **Observers & Map** | See every observer on the map, request live video, talk back (section 6) |
-| **Multi-screen** | A wall of live tiles for every polling unit (section 7) |
-| **Global Collation** | The running tally, by LGA, ward and polling unit (section 8) |
+| **Multi-screen** | A wall of live tiles for every post (section 7) |
+| **Global Collation** | The running tally, by LGA, ward and post (section 8) |
 | **Results Review** | Check figures, resolve disputes, see EC8A photos (section 9) |
 | **Broadcast** | Message rooms or observers, send alerts (section 11) |
 | **Export & Archive** | Download your data (section 13) |
@@ -102,7 +102,7 @@ room cannot be created without one (section 4).
 
 New rooms start **inactive**: press **Activate** on the room's row before the supervisor can sign in.
 
-**Elections are kept apart.** The same polling unit votes in several elections, so each room's observers report
+**Elections are kept apart.** The same post votes in several elections, so each room's observers report
 *that election only*. On **Global Collation** and **Results Review** pick the **CONTEST** to see one election at a
 time; if you leave it on *All* and more than one election exists, the screen warns you that the totals mix elections.
 
@@ -134,8 +134,8 @@ and the QR sheet. It resets everything, so use it once, when you are ready to di
 Supervisors sign in at `https://statesecurity.ng/room/` (or the Situation Room Android app) with the
 **Room ID and passcode**, or by scanning their QR card. In their room they:
 
-1. **Generate observer codes** for their LGAs — in **Observer Manager**, tick the LGAs, wards and polling units,
-   choose observers per polling unit (2 recommended) and press **Generate**. Each ward in the batch needs a named
+1. **Generate observer codes** for their LGAs — in **Observer Manager**, tick the LGAs, wards and posts,
+   choose observers per post (2 recommended) and press **Generate**. Each ward in the batch needs a named
    **Ward Officer**, typed in the same step.
 2. Print the observer **QR cards** (or download the list) and hand them out.
 3. Watch their observers on the map, request live video, and see their own collation, results and radio.
@@ -152,7 +152,7 @@ Information flows up a clear chain:
 |---|---|---|
 | 1 | **Command Center** (you) | Overall monitoring, supervision and coordination |
 | 2 | **LGA** — Situation Room + **LGA Officer** | Supervises all the wards of the LGA |
-| 3 | **Ward** — **Ward Officer** | Coordinates the polling units of the ward |
+| 3 | **Ward** — **Ward Officer** | Coordinates the posts of the ward |
 | 4 | **Observers** | Gather and submit verified tallies, EC8A, video, GPS |
 
 A **State Officer** (STATE tag) oversees all LGAs. A Command Center with no state chosen — for example
@@ -273,7 +273,7 @@ Observers do not disappear when the network drops.
   signal first sends the bundle in. The observer's position, tallies and SOS then appear on your dashboard marked
   *"📡 position relayed by neighbouring phones"*. Updates are sealed: the phones that carry them cannot read or change them.
 - **Limits, honestly.** This needs the Android app (not the browser version), a phone with Google Play Services, Bluetooth and
-  location switched on, and at least one phone in range that has signal. A polling unit with no signal and no neighbour
+  location switched on, and at least one phone in range that has signal. A post with no signal and no neighbour
   keeps everything on the phone until it gets signal. Video cannot be relayed this way.
 
 ### 6a. Share a live view with people outside the system
@@ -289,7 +289,7 @@ For party leadership, partners or a media desk — people who must **see** but n
 4. Press **Create shared view**. You get the **link**, **passcode** and a **QR**, shown once. Send the link and
    passcode through different channels.
 
-Viewers see live collation, the map and live video, and can move between LGAs, wards, polling units and feeds. They
+Viewers see live collation, the map and live video, and can move between LGAs, wards, posts and feeds. They
 have no control buttons. **Revoke** a view to cut off everyone using it at once.
 
 ---
@@ -298,12 +298,12 @@ have no control buttons. **Revoke** a view to cut off everyone using it at once.
 
 ![Multi-screen wall](img/04-wall.png)
 
-**Multi-screen** shows **every polling unit at once**. Streaming units play live in small tiles (red **LIVE**
+**Multi-screen** shows **every post at once**. Streaming units play live in small tiles (red **LIVE**
 badge, shown first); the others show why they are quiet — **Offline**, **Requested** or **No phone**.
 
 - Choose the **LGA**, **ward** and tiles per page at the top. Only the tiles on the page connect, so a big LGA
   stays light.
-- **If two or more observers at one polling unit are streaming, each gets its own tile** (named under the unit).
+- **If two or more observers at one post are streaming, each gets its own tile** (named under the unit).
 - **All sound is off.** Click 🔇 on a tile to listen to that one; **Mute all** turns everything off.
 - **Click a tile to expand it:** a large picture with **Sound**, **Hold to talk**, **Request / End live video**,
   the unit's latest figures, and buttons for the other observers at that unit. **Esc** closes it.
@@ -328,13 +328,13 @@ If the tiles say live video is not set up, ask your platform provider to enable 
 ![Global Collation](img/05-collation.png)
 
 **Global Collation** shows figures as observers report them, highest first, re-ordering live. Drill
-**LGA → Ward → Polling Unit**. Use **PARTY** (or type a party name in the search box) to show one party, and
+**LGA → Ward → Post**. Use **PARTY** (or type a party name in the search box) to show one party, and
 **CONTEST** to pick the election.
 
 **Whole state, or this Command Center only**
 
 - **Whole state** (default) adds the vote counts of every Command Center in your state, by LGA, ward and polling
-  unit. A blue note says how many polling units and votes come from **external observers**. Each polling unit is
+  unit. A blue note says how many posts and votes come from **external observers**. Each post is
   counted once: your own figure always stands; where you have none, the best-evidenced figure from another centre
   is used.
 - **This Command Center only** shows just your own figures.
@@ -348,7 +348,7 @@ they never see yours.
 
 ![Results Review](img/06-results.png)
 
-**Results Review** shows each polling unit with its status, **every observer's figures side by side**, registered
+**Results Review** shows each post with its status, **every observer's figures side by side**, registered
 and accredited voters, warnings (more votes than accredited, differing voter counts) and the **EC8A photos**.
 
 | Status | Meaning |

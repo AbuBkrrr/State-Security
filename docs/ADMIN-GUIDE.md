@@ -19,7 +19,7 @@ other client.
 |---|---|---|---|
 | **Command Centre** | A client organisation (e.g. a party, an observer group) | `/command/` | Situation Rooms + operators |
 | **Situation Room** | An LGA / area supervisor | `/room/` | Observer codes |
-| **Observer** | A field agent at a polling unit | the Android app or `/observer/` | reports (video, GPS, tallies, EC8A) |
+| **Observer** | A field agent at a post | the Android app or `/observer/` | reports (video, GPS, tallies, EC8A) |
 
 You operate at the very top: you create the **Command Centres** themselves.
 
@@ -44,7 +44,7 @@ This is your main job. Go to the **Command Centres** tab.
 
 1. Under **New Command Centre**:
    - **Name** — the client's name, e.g. `Kano State Command` or `Blue Party National`.
-   - **State (optional)** — pick one to auto-fill that state's LGAs, wards and polling units for the
+   - **State (optional)** — pick one to auto-fill that state's LGAs, wards and posts for the
      client. Leave blank for a multi-state client.
    - **First operator name** — *leave blank* and the system makes a unique one from the name
      (`kano-state-command`, then `-2` if taken). Type one only if you want a specific login name;
@@ -85,7 +85,7 @@ cannot change it. "— all states —" leaves it unlocked (as your own Main Comm
 ### Pooling vote counts across Command Centres of the same state
 
 When several Command Centres share a state, **Global Collation** adds their vote counts together
-(state → LGA → ward → polling unit), counting each polling unit once and telling each client how much
+(state → LGA → ward → post), counting each post once and telling each client how much
 comes from "external observers". Situation Rooms get the same for their LGA: rooms covering the same
 LGA, in the same or different Command Centres, are added together. **Only vote counts are pooled** — never maps, video, audio, photos,
 observers or messages.
@@ -105,7 +105,7 @@ delete** — Command Centres, Situation Rooms and election data.
 - **Situation Rooms tab.** Besides your own Main Command Center's rooms, it lists the rooms of **every client Command Center** (centre name, room, area, status, observer count) with Archive / Delete, so a client's room is never hard to find. Only the room's details are shown here; its observers, maps and results stay inside the client's own Command Center.
 - **The Archive tab** (next to Command Centers) is where you find it all: **archived Command Centres**,
   **archived Situation Rooms** and **Stored records** (the copies kept when something was deleted or cleared).
-  Press **Review** on any of them to read its results right there — votes by party, every polling unit with its
+  Press **Review** on any of them to read its results right there — votes by party, every post with its
   status and figures, and every observer with theirs. **Restore** brings an archived item back (then **Enable** /
   activate it); **Delete** removes it for good (a stored copy is kept).
 - **Delete** removes things **with everything under them**, and asks you to **type the ID** to confirm:
@@ -146,7 +146,7 @@ Click **Enable** to switch it back on. You cannot disable your own (`CC-MAIN`).
 
 ## 3. Loading the location data (states → LGAs → wards → PUs)
 
-Clients pick polling units from this list, so it must be loaded. **Locations** tab:
+Clients pick posts from this list, so it must be loaded. **Locations** tab:
 
 - **Fetch for a state** — choose a state and pull its official breakdown automatically.
 - **Import a file** — upload an Excel/CSV of `state, lga, ward, pu` if you have your own dataset.

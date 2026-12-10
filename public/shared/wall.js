@@ -1,4 +1,4 @@
-// Multi-screen wall: every polling unit of a ward / LGA at once. Streaming units play live (small, lowest-quality layer, SOUND OFF),
+// Multi-screen wall: every post of a ward / LGA at once. Streaming units play live (small, lowest-quality layer, SOUND OFF),
 // the rest show why they are quiet. Click a tile to expand it (sound, hold-to-talk, request live video). Loaded on demand.
 (() => {
   const W = {
@@ -52,7 +52,7 @@
       if (W.ward && o.ward != W.ward) continue;
       (m.get(key(o)) || m.set(key(o), []).get(key(o))).push(o);
     }
-    // one tile per STREAMING observer (a polling unit with three phones live shows three pictures);
+    // one tile per STREAMING observer (a post with three phones live shows three pictures);
     // a unit with nobody streaming shows a single tile saying why
     const g = [];
     for (const all of m.values()) {
@@ -89,7 +89,7 @@
       live = G.filter((g) => g.rep.streaming).length,
       req = G.filter((g) => !g.rep.streaming && g.rep.live_req).length,
       opt = (v, cur, l) => `<option value="${esc(v)}" ${v == cur ? "selected" : ""}>${esc(l ?? v)}</option>`;
-    return `<div class="card"><div class="card-header"><h3><i class="fas fa-table-cells"></i> Multi-screen · ${new Set(G.map((g) => key(g.rep))).size} polling unit${new Set(G.map((g) => key(g.rep))).size == 1 ? "" : "s"} · ${G.length} screen${G.length == 1 ? "" : "s"}</h3>
+    return `<div class="card"><div class="card-header"><h3><i class="fas fa-table-cells"></i> Multi-screen · ${new Set(G.map((g) => key(g.rep))).size} post${new Set(G.map((g) => key(g.rep))).size == 1 ? "" : "s"} · ${G.length} screen${G.length == 1 ? "" : "s"}</h3>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill g">${live} live</span><span class="pill a">${req} requested</span><span class="pill s">${G.length - live - req} not streaming</span></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
         <select class="fi" style="width:auto;margin:0" onchange="Wall.set('lga',this.value)"><option value="">All LGAs</option>${lgas.map((l) => opt(l, W.lga)).join("")}</select>

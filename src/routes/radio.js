@@ -198,7 +198,7 @@ app.post(
       o.room_id,
       "Observer " +
         o.code +
-        " (PU " +
+        " (Post " +
         o.pu +
         ") detected: " +
         hits
