@@ -61,4 +61,4 @@ npm run seed:demo      # wipes and recreates the demo data
 
 ---
 
-When your Hetzner server is live, I'll stand up this same demo as a **public link** at a demo address on `mysituationroom.com.ng`, so clients can click through it themselves — separate from your real election data.
+When your Hetzner server is live, I'll stand up this same demo as a **public link** at a demo address on `statesecurity.ng`, so clients can click through it themselves — separate from your real election data.

@@ -427,7 +427,7 @@ const appName = async (tn) => {
     const [t] = await qsys("select name from tenants where id=$1", [tn]);
     if (t?.name) return t.name; // the Command Center's name
   }
-  return (await getS("app_name")) || E.APP_NAME || "My Collation Center"; // platform name (login screens)
+  return (await getS("app_name")) || E.APP_NAME || "State Security"; // platform name (login screens)
 };
 const clean = (v) => (v == null ? null : String(v).slice(0, 40));
 // Credentials the platform hands out (Command Center / room / officer passcodes) are also kept ENCRYPTED so the person

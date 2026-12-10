@@ -49,7 +49,7 @@ services:
       GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      APP_NAME: ${APP_NAME:-My Collation Center}
+      APP_NAME: ${APP_NAME:-State Security}
       DATA_DIR: /data
       BACKUP_MINS: ${BACKUP_MINS:-30}
       BACKUP_KEEP: ${BACKUP_KEEP:-96}

@@ -1,6 +1,6 @@
 # Security
 
-This document describes how **My Situation Room** is hardened, and the few steps only you (the operator) can do. Report a vulnerability privately to the maintainer — do not open a public issue.
+This document describes how **State Security** is hardened, and the few steps only you (the operator) can do. Report a vulnerability privately to the maintainer — do not open a public issue.
 
 ## What the application already enforces
 
@@ -53,7 +53,7 @@ These cannot be set from the code; you (or a GitHub org owner) must enable them.
 10. Keep the host and Docker images updated; merge Dependabot PRs after CI passes.
 
 **TLS**
-11. Use a real domain so Caddy issues a valid Let's Encrypt certificate (already working on `mysituationroom.com.ng`). Avoid self-signed certs in the field.
+11. Use a real domain so Caddy issues a valid Let's Encrypt certificate (already working on `statesecurity.ng`). Avoid self-signed certs in the field.
 
 ## Adjusting the Content-Security-Policy
 

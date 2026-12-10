@@ -53,7 +53,7 @@ app.post(
     {
       const O = require("./officers");
       if ((await O.required()) && !(await O.hasOfficer(req.u.tn, "ward", b.state, b.lga, b.ward)))
-        return res.status(400).json({ error: "Ward " + b.ward + " has no Ward Collation Officer (Officer 1) yet — name one in the observer-code form (Generate observer codes) first" });
+        return res.status(400).json({ error: "Ward " + b.ward + " has no Ward Officer (Officer 1) yet — name one in the observer-code form (Generate observer codes) first" });
     }
     let code;
     do code = "OBS-" + (1000 + crypto.randomInt(9000)) + "-PU" + pu + "-" + abbr(b.state);
@@ -93,10 +93,10 @@ app.post(
           miss = [];
         for (const k of new Set(units.map((u) => u.lga + "|" + u.ward)))
           if (!named.has(k) && !(await O.hasOfficer(req.u.tn, "ward", st, k.split("|")[0], k.split("|")[1]))) miss.push(k.split("|")[1] + " (" + k.split("|")[0] + ")");
-        if (miss.length) return res.status(400).json({ error: "Every ward needs its Ward Collation Officer (Officer 1) before observers are created. Name one for: " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? " and " + (miss.length - 6) + " more" : ""), missing: miss });
+        if (miss.length) return res.status(400).json({ error: "Every ward needs its Ward Officer (Officer 1) before observers are created. Name one for: " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? " and " + (miss.length - 6) + " more" : ""), missing: miss });
       }
     }
-    // Ward Collation Officers named in the same step (one per ward; a ward that already has one is left alone)
+    // Ward Officers named in the same step (one per ward; a ward that already has one is left alone)
     const offs = [];
     if (Array.isArray(b.officers)) {
       const { mk } = require("./officers"),

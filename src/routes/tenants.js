@@ -45,7 +45,7 @@ app.post(
     }
     const oc0 = req.body.officer;
     if (!(oc0 && String(oc0.name || "").trim()) && (await require("./officers").required()))
-      return res.status(400).json({ error: state ? "Name the State Collation Officer (Officer 3) who supervises this Command Center" : "Name the Federal Collation Officer (Officer 4) who supervises this multi-state Command Center" });
+      return res.status(400).json({ error: state ? "Name the State Officer (Officer 3) who supervises this Command Center" : "Name the Federal Officer (Officer 4) who supervises this multi-state Command Center" });
     const pass = providedPass || rnd(10);
     const id = "CC-" + rnd(4);
     try {
@@ -61,7 +61,7 @@ app.post(
       return res.status(409).json({ error: "Could not create the Command Center (name clash) — try again" });
     }
     aud("CMD", "Created Command Center " + id + " (" + name + "), operator " + operator);
-    // optional: the state-level Collation Officer (3) can be named right here
+    // optional: the state-level Officer (3) can be named right here
     let officer = null;
     const oc = req.body.officer;
     if (oc && oc.name) {
@@ -135,7 +135,7 @@ app.post(
 app.get("/api/tenants/:id/officer", auth("cmd"), su, h(async (req, res) => {
   const [o] = await qsys("select * from officers where tenant=$1 and level in ('state','federal') order by id limit 1", [req.params.id]);
   if (!o) return res.status(404).json({ error: "No officer" });
-  res.json({ id: o.id, level: o.level, tag: o.level.toUpperCase(), title: "Collation Officer " + (o.level == "federal" ? 4 : 3), name: o.name, state: o.state, code: o.code, passcode: unseal(o.pass_enc) });
+  res.json({ id: o.id, level: o.level, tag: o.level.toUpperCase(), title: "Officer " + (o.level == "federal" ? 4 : 3), name: o.name, state: o.state, code: o.code, passcode: unseal(o.pass_enc) });
 }));
 // show a client's operator sign-in again (platform administrator; only while the passcode is the one issued here)
 app.get("/api/tenants/:id/credential", auth("cmd"), su, h(async (req, res) => {

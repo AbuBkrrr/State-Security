@@ -15,7 +15,7 @@ The small gear at the bottom-left changes the saved address later.
 
 ## What the observer sees
 
-1. First launch: the app asks for the **Command Center web address** (for example `https://collation.example.com`). It checks the address and remembers it. The small gear at the bottom-left changes it later.
+1. First launch: the app asks for the **Command Center web address** (for example `https://statesecurity.ng`). It checks the address and remembers it. The small gear at the bottom-left changes it later.
 2. Then the normal observer screen: enter the code from the Situation Room and a PIN. The code locks to this phone.
 
 ## Building locally (a PC with the Android SDK)

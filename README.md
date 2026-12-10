@@ -1,4 +1,4 @@
-# My Collation Center
+# State Security
 
 Election observation and real-time collation for Nigeria. One server per Command Center runs three apps:
 

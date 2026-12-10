@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Situation Room · My Collation Center</title>
+    <title>Situation Room · State Security</title>
     <link
       rel="stylesheet"
       href="/shared/fa-lite.css"
@@ -123,19 +123,19 @@
         return { units: u.length, codes, topped };
       }
       const blkLinks = (f, all) => ` <a href="#" onclick="${f}(true);return false">all</a> · <a href="#" onclick="${f}(false);return false">none</a>`;
-      // Ward Collation Officers (1), named while the observers are generated
+      // Ward Officers (1), named while the observers are generated
       const blkOffs = () =>
         [...new Set(blkChosen().map(wk))]
           .map((k) => ({ k, lga: k.split("|")[0], ward: k.split("|")[1], ...(BLK.off[k] || {}) }))
           .filter((o) => (o.name || "").trim());
-      // wards that already have an active Ward Collation Officer
+      // wards that already have an active Ward Officer
       const wardHas = (k) => (OFFS || []).find((o) => o.level == "ward" && o.active && (o.lga || "").toLowerCase() == k.split("|")[0].toLowerCase() && (o.ward || "").toLowerCase() == k.split("|")[1].toLowerCase());
       const blkMissing = () => [...new Set(blkChosen().map(wk))].filter((k) => !wardHas(k) && !(BLK.off[k]?.name || "").trim());
       function blkOffForm() {
         if (!OFFS) offLoad();
         const ws = [...new Set(blkChosen().map(wk))];
         if (!ws.length || ws.length > 40) return ws.length ? '<div class="muted" style="margin:8px 0">Choose at most 40 wards per batch so every ward officer can be named here.</div>' : "";
-        return `<details open style="margin:8px 0"><summary style="cursor:pointer;font-weight:600"><i class="fas fa-clipboard-check"></i> Ward Collation Officer 1 — required for every ward <span id="blkoffsum">${blkMissingHtml()}</span></summary><div class="muted" style="margin:6px 0">Observers cannot be created for a ward until its supervisor is named. They get a sign-in QR.</div>${ws.map((k) => { const [l, w] = k.split("|"), o = BLK.off[k] || {}, h = wardHas(k); if (h) return `<div style="margin:4px 0;font-size:13px">✓ <b>${esc(w)}</b> — ${esc(h.name)} <span class="muted">${esc(h.phone || "")}</span></div>`; return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><span style="min-width:110px;font-size:13px"><b>${esc(w)}</b>${BLK.all.length > 1 ? ` <span class="muted">${esc(l)}</span>` : ""}</span><input class="fi" style="flex:1;min-width:120px;margin:0" placeholder="Officer name" value="${esc(o.name || "")}" oninput="blkOff('${esc(k)}','name',this.value)"><input class="fi" style="flex:1;min-width:110px;margin:0" type="tel" placeholder="Phone" value="${esc(o.phone || "")}" oninput="blkOff('${esc(k)}','phone',this.value)"></div>`; }).join("")}</details>`;
+        return `<details open style="margin:8px 0"><summary style="cursor:pointer;font-weight:600"><i class="fas fa-clipboard-check"></i> Ward Officer 1 — required for every ward <span id="blkoffsum">${blkMissingHtml()}</span></summary><div class="muted" style="margin:6px 0">Observers cannot be created for a ward until its supervisor is named. They get a sign-in QR.</div>${ws.map((k) => { const [l, w] = k.split("|"), o = BLK.off[k] || {}, h = wardHas(k); if (h) return `<div style="margin:4px 0;font-size:13px">✓ <b>${esc(w)}</b> — ${esc(h.name)} <span class="muted">${esc(h.phone || "")}</span></div>`; return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><span style="min-width:110px;font-size:13px"><b>${esc(w)}</b>${BLK.all.length > 1 ? ` <span class="muted">${esc(l)}</span>` : ""}</span><input class="fi" style="flex:1;min-width:120px;margin:0" placeholder="Officer name" value="${esc(o.name || "")}" oninput="blkOff('${esc(k)}','name',this.value)"><input class="fi" style="flex:1;min-width:110px;margin:0" type="tel" placeholder="Phone" value="${esc(o.phone || "")}" oninput="blkOff('${esc(k)}','phone',this.value)"></div>`; }).join("")}</details>`;
       }
       const blkMissingHtml = () => (blkMissing().length ? `<span style="color:#c53030">(${blkMissing().length} still to name)</span>` : '<span style="color:#2f855a">✓ all wards covered</span>');
       const blkCanGo = (plan) => (plan.codes || blkOffs().length) && !blkMissing().length && !BLK.busy;
@@ -182,7 +182,7 @@
         const w = document.createElement("div");
         w.id = "credm";
         w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
-        w.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:auto"><div class="card-header"><h3><i class="fas fa-circle-check" style="color:#38a169"></i> ${r.created.length} observer code${r.created.length == 1 ? "" : "s"} created</h3></div><div class="muted" style="margin-bottom:10px">${r.skipped ? r.skipped + " polling unit" + (r.skipped == 1 ? "" : "s") + " already had enough observers. " : ""}Print the QR cards and hand them out. Type each observer's name in the <b>Name</b> box of the list whenever you have it.</div><div class="mono" style="max-height:160px;overflow:auto;font-size:12px;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:12px">${r.created.map((c) => esc(c.code) + " · " + esc(c.lga) + " · PU " + esc(c.pu)).join("<br>")}</div>${(r.officers || []).filter((o) => o.code).length ? `<div style="background:#faf5ff;border:1px solid #d6bcfa;border-radius:8px;padding:8px;margin-bottom:12px"><b>Collation Officers created</b><div class="mono" style="font-size:12px;margin:4px 0">${r.officers.filter((o) => o.code).map((o) => esc(o.name) + " (" + esc(o.ward) + ") · " + esc(o.code) + " · " + esc(o.passcode)).join("<br>")}</div><button class="btn btn-sm btn-outline" id="bo"><i class="fas fa-print"></i> Print officer QR cards</button><div class="muted" style="font-size:11px;margin-top:4px">Passcodes are shown once.</div></div>` : ""}${(r.officers || []).some((o) => o.existing) ? '<div class="muted" style="margin-bottom:8px">A ward that already has an officer was left as it is.</div>' : ""}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="bq"><i class="fas fa-print"></i> Print QR cards</button><button class="btn btn-outline" id="bc"><i class="fas fa-file-csv"></i> Download list</button><button class="btn btn-outline" id="bd">Done</button></div></div>`;
+        w.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:auto"><div class="card-header"><h3><i class="fas fa-circle-check" style="color:#38a169"></i> ${r.created.length} observer code${r.created.length == 1 ? "" : "s"} created</h3></div><div class="muted" style="margin-bottom:10px">${r.skipped ? r.skipped + " polling unit" + (r.skipped == 1 ? "" : "s") + " already had enough observers. " : ""}Print the QR cards and hand them out. Type each observer's name in the <b>Name</b> box of the list whenever you have it.</div><div class="mono" style="max-height:160px;overflow:auto;font-size:12px;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:12px">${r.created.map((c) => esc(c.code) + " · " + esc(c.lga) + " · PU " + esc(c.pu)).join("<br>")}</div>${(r.officers || []).filter((o) => o.code).length ? `<div style="background:#faf5ff;border:1px solid #d6bcfa;border-radius:8px;padding:8px;margin-bottom:12px"><b>Officers created</b><div class="mono" style="font-size:12px;margin:4px 0">${r.officers.filter((o) => o.code).map((o) => esc(o.name) + " (" + esc(o.ward) + ") · " + esc(o.code) + " · " + esc(o.passcode)).join("<br>")}</div><button class="btn btn-sm btn-outline" id="bo"><i class="fas fa-print"></i> Print officer QR cards</button><div class="muted" style="font-size:11px;margin-top:4px">Passcodes are shown once.</div></div>` : ""}${(r.officers || []).some((o) => o.existing) ? '<div class="muted" style="margin-bottom:8px">A ward that already has an officer was left as it is.</div>' : ""}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="bq"><i class="fas fa-print"></i> Print QR cards</button><button class="btn btn-outline" id="bc"><i class="fas fa-file-csv"></i> Download list</button><button class="btn btn-outline" id="bd">Done</button></div></div>`;
         document.body.appendChild(w);
         w.querySelector("#bq").onclick = () => printCreds("Observer sign-in sheets", r.created.map((c) => ({ title: "Observer sign-in — PU " + c.pu, lines: [["Sign in at", ORIGIN.replace(/^https?:\/\//, "") + "/observer/ (or the Observer app)"], ["Code", c.code], ["Polling unit", [c.lga, c.ward, "PU " + c.pu].join(" / ")]], link: loginLink("obs", c.code) })));
         const bo = w.querySelector("#bo");
@@ -225,7 +225,7 @@
           toast("⚠️ " + e.message);
         }
       }
-      // ---- Collation Officers (ward / LGA) for this room's area ----
+      // ---- Officers (ward / LGA) for this room's area ----
       let OFFS = null;
       async function offLoad() {
         try { OFFS = await A.get("officers"); } catch { OFFS = []; }
@@ -235,7 +235,7 @@
         if (!OFFS) await offLoad();
         const eq = (a, b) => String(a || "").toLowerCase() == String(b || "").toLowerCase(),
           o = (OFFS || []).find((x) => x.level == "ward" && eq(x.lga, lga) && eq(x.ward, ward));
-        o ? offView(o.id) : toast("ℹ️ No Ward Collation Officer has been assigned to this ward yet.");
+        o ? offView(o.id) : toast("ℹ️ No Ward Officer has been assigned to this ward yet.");
       }
       const offView = (id) => officerCard(id);
       // ---- Recording & storage: where this room's videos, tallies and location trail are kept ----
@@ -292,7 +292,7 @@
             : k == "gdrive" || k == "onedrive" || k == "dropbox" ? (() => {
               const on = c.connected && c.oauth_provider == k, nm = STN[k][0], here = STG.providers && STG.providers[k];
               return on ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="pill s" style="background:#c6f6d5;color:#22543d">● Connected</span><b>${esc(c.oauth_account || nm)}</b><button class="btn btn-sm btn-outline" onclick="stDisc()">Disconnect</button></div>
-                  <div class="muted" style="margin-top:8px">Recordings go into a folder called <b>My Situation Room</b> in this ${nm} account, one sub-folder per video / tally / location day. ${k == "gdrive" ? "Only files this app created are visible to it." : ""} Make sure the account has enough free space: 100 observers streaming 8 hours is about 180 GB.</div>`
+                  <div class="muted" style="margin-top:8px">Recordings go into a folder called <b>State Security</b> in this ${nm} account, one sub-folder per video / tally / location day. ${k == "gdrive" ? "Only files this app created are visible to it." : ""} Make sure the account has enough free space: 100 observers streaming 8 hours is about 180 GB.</div>`
                 : here ? `<button class="btn btn-primary" onclick="stSignIn('${k}')"><i class="fas fa-right-to-bracket"></i> Sign in to ${nm}</button><div class="muted" style="margin-top:8px">You sign in on ${nm}'s own page and allow access to this room's recordings. Your password is never seen or kept here; you can disconnect at any time.</div>`
                 : `<div class="muted" style="color:#c53030">${nm} is not switched on for this server yet. Ask the platform administrator to add the ${nm} app credentials (see the deployment guide), or use another place.</div>`;
             })()

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>html,body{margin:0}*{box-sizing:border-box}img{max-width:100%}[hidden]{display:none!important}</style>
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>My Situation Room</title>
+<title>State Security</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -210,7 +210,7 @@
   <div class="nav-in">
     <div class="brand">
       <svg class="shield" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" fill="#edc050" opacity=".15"/><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#edc050" stroke-width="1.3"/><path d="M12 2v20" stroke="#edc050" stroke-width="1.3" opacity=".5"/></svg>
-      My Situation Room
+      State Security
     </div>
     <div class="nav-links">
       <a href="#command">Command Centre</a>
@@ -427,7 +427,7 @@
 
 <footer class="gut">
   <div class="wrap foot-in">
-    <div class="brand" style="font-size:15px"><svg class="shield" viewBox="0 0 24 24" fill="none" style="width:24px;height:24px"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#edc050" stroke-width="1.3"/></svg> My Situation Room</div>
+    <div class="brand" style="font-size:15px"><svg class="shield" viewBox="0 0 24 24" fill="none" style="width:24px;height:24px"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#edc050" stroke-width="1.3"/></svg> State Security</div>
     <div>An AI Brains Ventures production · Election observation &amp; real‑time collation</div>
   </div>
 </footer>
@@ -614,7 +614,7 @@
     if(!phone){msg.textContent="Please add a phone number.";return false;}
     msg.textContent="Sending…";
     fetch("/api/pitch/lead",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:ref,vid:vid(),name:name,phone:phone,org:org})}).catch(function(){});
-    var wa="Hello, I'd like a demo of My Situation Room."+(name?" My name is "+name+".":"")+(org?" I'm with "+org+".":"")+(phone?" Phone: "+phone+".":"");
+    var wa="Hello, I'd like a demo of State Security."+(name?" My name is "+name+".":"")+(org?" I'm with "+org+".":"")+(phone?" Phone: "+phone+".":"");
     msg.innerHTML="✅ Thank you — opening WhatsApp to finish. If it doesn't open, <a href=\"https://wa.me/2348127337603\" style=\"color:#edc050\">message us here</a>.";
     setTimeout(function(){window.location.href="https://wa.me/2348127337603?text="+encodeURIComponent(wa);},400);
     return false;

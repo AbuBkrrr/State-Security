@@ -10,7 +10,7 @@ APP="${1:-observer}"
 case "$APP" in
   observer) APPID="ng.com.mysituationroom.observer"; LABEL="Collation Observer" ;;
   room)     APPID="ng.com.mysituationroom.room";     LABEL="Situation Room" ;;
-  officer)  APPID="ng.com.mysituationroom.officer";  LABEL="Collation Officer" ;;
+  officer)  APPID="ng.com.mysituationroom.officer";  LABEL="Officer" ;;
   *) echo "unknown app '$APP' (use observer, room or officer)"; exit 1 ;;
 esac
 

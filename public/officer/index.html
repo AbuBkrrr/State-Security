@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Collation Officer · My Collation Center</title>
+    <title>Officer · State Security</title>
     <link rel="stylesheet" href="/shared/fa-lite.css" />
     <script>/* slow links (2G/3G, data saver) keep the system font; fast links fetch the nicer fonts after the app is up */(function(){var c=navigator.connection;if(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType)))return;addEventListener("load",function(){setTimeout(function(){var l=document.createElement("link");l.rel="stylesheet";l.href="/shared/fonts.css";document.head.appendChild(l)},4000)})})()</script>
     <link rel="stylesheet" href="/shared/style.css" />
@@ -21,7 +21,7 @@
       function login() {
         const LC = takeCreds("officer");
         if (LC && LC.p) setTimeout(go, 50);
-        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1>${esc(CFG?.appName || "My Collation Center")} <span>· Collation Officer</span></h1></div></div><div class="card" style="max-width:420px">${portalBar("officer")}<input class="fi" id="li" name="officer-id" autocomplete="off" placeholder="Officer code (e.g. CO1-AB3XYZ)" value="${esc(LC?.u || "")}" autocapitalize="characters"><input class="fi" id="lp" name="officer-pass" autocomplete="new-password" type="password" placeholder="Passcode" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&go()"><button class="btn btn-primary" onclick="go()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('officer',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;go()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">Your code and passcode are issued by your Command Center.</div></div></div>`;
+        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1>${esc(CFG?.appName || "State Security")} <span>· Officer</span></h1></div></div><div class="card" style="max-width:420px">${portalBar("officer")}<input class="fi" id="li" name="officer-id" autocomplete="off" placeholder="Officer code (e.g. CO1-AB3XYZ)" value="${esc(LC?.u || "")}" autocapitalize="characters"><input class="fi" id="lp" name="officer-pass" autocomplete="new-password" type="password" placeholder="Passcode" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&go()"><button class="btn btn-primary" onclick="go()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('officer',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;go()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">Your code and passcode are issued by your Command Center.</div></div></div>`;
       }
       async function go() {
         try {

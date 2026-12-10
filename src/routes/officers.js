@@ -6,12 +6,12 @@ const { getS } = require("../core");
 const required = async () => process.env.REQUIRE_OFFICERS !== "0" && (await getS("require_officers")) !== "0";
 const hasOfficer = async (tn, level, state, lga, ward) =>
   (await qsys("select 1 from officers where tenant=$5 and level=$1 and active and ($2::text is null or lower(state)=lower($2)) and ($3::text is null or lower(lga)=lower($3)) and ($4::text is null or lower(ward)=lower($4)) limit 1", [level, state, lga || null, ward || null, tn])).length > 0;
-// ---- Collation Officers: ward (1), LGA (2) and state (3) supervisors who collect the tallies coming up from
+// ---- Officers: ward (1), LGA (2) and state (3) supervisors who collect the tallies coming up from
 // the polling units, confirm or correct each figure ONCE, and separately record the result sheets / boxes that
 // physically arrive at their collation centre (Report B). Everything is scoped to one Command Center.
 const LEVELS = { ward: 1, lga: 2, state: 3, federal: 4 };
 const TAG = { ward: "WARD", lga: "LGA", state: "STATE", federal: "FEDERAL" };
-const cname = (l) => "Collation Officer " + LEVELS[l];
+const cname = (l) => "Officer " + LEVELS[l];
 const clean = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 const num = (v) => (Number.isFinite(+v) && +v >= 0 && +v <= 10000000 ? Math.round(+v) : null);
 // officer sign-in code: CO1-XXXXXX (ward) / CO2- (LGA) / CO3- (state)

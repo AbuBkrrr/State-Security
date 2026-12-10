@@ -22,10 +22,10 @@ table{border-collapse:collapse;width:100%;margin:0 0 12px;break-inside:avoid}th,
   const b = await chromium.launch();
   for (const [md, pdf, title] of GUIDES) {
     const body = marked.parse(fs.readFileSync(path.join(DOCS, md), "utf8")).replace(/src="img\/([^"]+)"/g, (_, f) => `src="data:image/png;base64,${fs.readFileSync(path.join(DOCS, "img", f)).toString("base64")}"`).replace(/<h1[^>]*>.*?<\/h1>/s, "");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body><div class="cover"><div class="k">My Situation Room</div><h1>${title}</h1><p>Election observation &amp; real-time collation</p><div class="f">An AI Brains Ventures production</div></div>${body}</body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body><div class="cover"><div class="k">State Security</div><h1>${title}</h1><p>Election observation &amp; real-time collation</p><div class="f">An AI Brains Ventures production</div></div>${body}</body></html>`;
     const p = await b.newPage();
     await p.setContent(html, { waitUntil: "load" });
-    await p.pdf({ path: path.join(DOCS, "pdf", pdf), format: "A4", printBackground: true, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: `<div style="font-size:8px;color:#718096;width:100%;padding:0 16mm;display:flex;justify-content:space-between"><span>My Situation Room — ${title}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>` });
+    await p.pdf({ path: path.join(DOCS, "pdf", pdf), format: "A4", printBackground: true, displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: `<div style="font-size:8px;color:#718096;width:100%;padding:0 16mm;display:flex;justify-content:space-between"><span>State Security — ${title}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>` });
     await p.close();
     console.log("wrote docs/pdf/" + pdf);
   }

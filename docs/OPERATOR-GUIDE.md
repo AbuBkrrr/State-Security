@@ -1,4 +1,4 @@
-# Command Center Manual — My Situation Room
+# Command Center Manual — State Security
 
 This guide is for **you, the Command Center administrator**: the person who runs the Command Center for
 your organisation during an election. It walks you through the whole job, step by step — signing in,
@@ -16,7 +16,7 @@ collating and defending results, and exporting your evidence.
 ```
 Your Command Center  (you)
    └── Situation Rooms   (one per LGA or area — each run by a supervisor)
-          ├── Collation Officers   (ward, LGA and state level)
+          ├── Officers   (ward, LGA and state level)
           └── Observers            (field agents, two per polling unit)
 ```
 
@@ -33,7 +33,7 @@ Your Command Center  (you)
 
 ![Command Center sign-in](img/01-signin.png)
 
-1. Open the link on your invite — `https://mysituationroom.com.ng/command/`.
+1. Open the link on your invite — `https://statesecurity.ng/command/`.
 2. Enter your **operator name** and **passcode**, or scan the **QR code** on your invite (with the phone
    camera or the **Scan QR code instead** button) to sign in at once.
 3. First thing: open **App Settings** and change your passcode to one only you know.
@@ -97,7 +97,7 @@ The state is fixed if your Command Center belongs to one state. If the LGA list 
 names separated by commas. Name the room (or leave it blank for an automatic name such as "Governorship — Kano"),
 type the operator, and press **Create Room**.
 
-**Every LGA room needs its LGA Collation Officer.** Type the officer's name (and phone) in the same form; the
+**Every LGA room needs its LGA Officer.** Type the officer's name (and phone) in the same form; the
 room cannot be created without one (section 4).
 
 New rooms start **inactive**: press **Activate** on the room's row before the supervisor can sign in.
@@ -119,7 +119,7 @@ passcodes and a **QR sheet** with one sign-in card per room, ready to print.
 Every row has buttons:
 
 - **Sign-in** — shows the room's sign-in card and QR again, to print or copy.
-- **Officer** — the room's LGA Collation Officer (section 4).
+- **Officer** — the room's LGA Officer (section 4).
 - **Rename**, **New passcode** (the old one stops working; the new one shows once).
 - **Suspend / Activate** — pause a room, or bring it online.
 - **Deactivate** — take the room offline at the end of the day.
@@ -131,12 +131,12 @@ and the QR sheet. It resets everything, so use it once, when you are ready to di
 
 ### What your supervisors do (share this with them)
 
-Supervisors sign in at `https://mysituationroom.com.ng/room/` (or the Situation Room Android app) with the
+Supervisors sign in at `https://statesecurity.ng/room/` (or the Situation Room Android app) with the
 **Room ID and passcode**, or by scanning their QR card. In their room they:
 
 1. **Generate observer codes** for their LGAs — in **Observer Manager**, tick the LGAs, wards and polling units,
    choose observers per polling unit (2 recommended) and press **Generate**. Each ward in the batch needs a named
-   **Ward Collation Officer**, typed in the same step.
+   **Ward Officer**, typed in the same step.
 2. Print the observer **QR cards** (or download the list) and hand them out.
 3. Watch their observers on the map, request live video, and see their own collation, results and radio.
 
@@ -144,19 +144,19 @@ A supervisor only ever sees their own room.
 
 ---
 
-## 4. Collation Officers — the reporting chain
+## 4. Officers — the reporting chain
 
 Information flows up a clear chain:
 
 | Level | Who | What they do |
 |---|---|---|
 | 1 | **Command Center** (you) | Overall monitoring, supervision and coordination |
-| 2 | **LGA** — Situation Room + **LGA Collation Officer** | Supervises all the wards of the LGA |
-| 3 | **Ward** — **Ward Collation Officer** | Coordinates the polling units of the ward |
+| 2 | **LGA** — Situation Room + **LGA Officer** | Supervises all the wards of the LGA |
+| 3 | **Ward** — **Ward Officer** | Coordinates the polling units of the ward |
 | 4 | **Observers** | Gather and submit verified tallies, EC8A, video, GPS |
 
-A **State Collation Officer** (STATE tag) oversees all LGAs. A Command Center with no state chosen — for example
-a presidential contest — also has a **Federal Collation Officer** (FEDERAL tag). Every officer carries a coloured
+A **State Officer** (STATE tag) oversees all LGAs. A Command Center with no state chosen — for example
+a presidential contest — also has a **Federal Officer** (FEDERAL tag). Every officer carries a coloured
 tag — **WARD, LGA, STATE or FEDERAL** — on lists, sign-in cards and in the officer app.
 
 **Nothing is created without its supervisor:** an LGA room needs its LGA officer, and a ward cannot have observer
@@ -171,7 +171,7 @@ codes until it has its Ward Officer.
 - From there you can **Reset passcode**, **Archive** (they can no longer sign in; nothing is deleted, and they can
   be restored) or **Delete** (permanent; you type DELETE to confirm).
 
-Officers sign in at `/officer/` or in the **Collation Officer** Android app, with the code and passcode (or QR).
+Officers sign in at `/officer/` or in the **Officer** Android app, with the code and passcode (or QR).
 
 ### What an officer does
 
@@ -248,7 +248,7 @@ Each **Situation Room chooses where its recordings are kept**, in its own **Reco
 - **Google Cloud Storage** — enter the bucket name and paste the JSON key of a service account that has the role
   *Storage Object Admin* on it.
 - **Google Drive, OneDrive, Dropbox** — press **Sign in**, allow access on the provider's own page, and recordings go
-  into a folder called *My Situation Room* in that account. Your password is never seen; only a long-lasting
+  into a folder called *State Security* in that account. Your password is never seen; only a long-lasting
   permission is kept (encrypted) and you can **Disconnect** at any time. These three work only after your platform
   provider has switched them on for the server (see the deployment guide); otherwise the button says so.
 - **What to keep** (video, tallies, locations) and **video quality** (Low / Standard / High). Plan your space: 100
@@ -493,9 +493,9 @@ The apps are built for poor networks:
 | Problem | Fix |
 |---|---|
 | A supervisor can't sign in | Check the room is **Activated** (new rooms start inactive) and not **Suspended**; issue a **New passcode**. |
-| The Android app says "Failed to fetch" on its first screen | That screen wants the **web address** (`mysituationroom.com.ng`), not the passcode. Tap **Scan QR code**, or enter the address, then type the passcode on the next screen. |
+| The Android app says "Failed to fetch" on its first screen | That screen wants the **web address** (`statesecurity.ng`), not the passcode. Tap **Scan QR code**, or enter the address, then type the passcode on the next screen. |
 | An observer's code won't work on a new phone | **Reset device** on that observer. |
-| Can't generate observer codes for a ward | The ward has no Ward Collation Officer yet — name one in the same step. |
+| Can't generate observer codes for a ward | The ward has no Ward Officer yet — name one in the same step. |
 | An observer's figures are not showing | They may be offline; the figures arrive when signal returns. Check the **Multi-screen** tile status. |
 | No live video | Confirm the observer tapped to go live and has signal. On 2G, live video is not expected to work. |
 | Tiles say live video is not set up | The video server is not enabled — ask your platform provider. |

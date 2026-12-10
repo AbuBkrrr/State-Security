@@ -343,7 +343,7 @@ test("pitch page serves and open-analytics logs; stats are platform-admin only",
   // public page
   const pg = await fetch(BASE + "/pitch");
   assert.equal(pg.status, 200);
-  assert.match(await pg.text(), /My Situation Room/);
+  assert.match(await pg.text(), /State Security/);
   // log opens with different devices/refs (sendBeacon posts JSON)
   const view = (ref, ua) => fetch(BASE + "/api/pitch/view", { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": ua, Referer: "https://wa.me/" }, body: JSON.stringify({ ref, screen: "1080x2400", tz: "Africa/Lagos" }) });
   assert.equal((await view("inec-kano", "Mozilla/5.0 (Linux; Android 13; Infinix) Chrome/120 Mobile Safari/537")).status, 200);

@@ -10,7 +10,7 @@ APP="${1:-observer}"
 case "$APP" in
   observer) LABEL="Collation Observer" ;;
   room)     LABEL="Situation Room" ;;
-  officer)  LABEL="Collation Officer" ;;
+  officer)  LABEL="Officer" ;;
   *) echo "unknown app '$APP' (use observer, room or officer)"; exit 1 ;;
 esac
 ROOT=..

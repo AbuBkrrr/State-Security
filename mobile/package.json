@@ -2,7 +2,7 @@
   "name": "collation-observer-android",
   "version": "2.0.0",
   "private": true,
-  "description": "My Collation Center - Observer (Android)",
+  "description": "State Security - Observer (Android)",
   "scripts": {
     "build": "sh build-www.sh",
     "sync": "npm run build && cap sync android",

@@ -140,7 +140,7 @@ app.post(
       madeOfficers = [];
     for (const lga of lgas) {
       if (have.has(lga.toLowerCase())) continue;
-      // a room never exists without its LGA Collation Officer
+      // a room never exists without its LGA Officer
       if (must && !(await O.hasOfficer(req.u.tn, "lga", st, lga))) {
         const g = given.get(lga.toLowerCase());
         if (!g) {

@@ -1,6 +1,6 @@
-# Going live on mysituationroom.com.ng
+# Going live on statesecurity.ng
 
-One central server runs everything. All Command Centers log in at `https://mysituationroom.com.ng/command/`; you (the platform administrator) create and manage them from the same place. Each Command Center sees only its own rooms, observers and data.
+One central server runs everything. All Command Centers log in at `https://statesecurity.ng/command/`; you (the platform administrator) create and manage them from the same place. Each Command Center sees only its own rooms, observers and data.
 
 Do the steps in order. Budget about an hour, plus DNS propagation time.
 
@@ -32,12 +32,12 @@ Create the server, choose Ubuntu 24.04, and note its **public IP** (e.g. `203.0.
 
 ## Step 2 — Point the domain at the server (Whogohost DNS)
 
-On the DNS Management page you have open for `mysituationroom.com.ng`:
+On the DNS Management page you have open for `statesecurity.ng`:
 
 1. Click **Create DNS Zone**.
 2. Add an **A record**: name `@` (or blank/root), value = your server's public IP, TTL default.
 3. Add another **A record**: name `www`, value = the same IP.
-4. Save. Propagation usually takes 10–60 minutes. Check with: `ping mysituationroom.com.ng` — it should answer from your server IP.
+4. Save. Propagation usually takes 10–60 minutes. Check with: `ping statesecurity.ng` — it should answer from your server IP.
 
 (If Whogohost insists on nameservers elsewhere, just make sure the final A record for the root domain resolves to your server IP.)
 
@@ -60,12 +60,12 @@ cd collation
 ```
 
 When `start.sh` asks:
-- **Domain or IP** → `mysituationroom.com.ng`
+- **Domain or IP** → `statesecurity.ng`
 - **Public IP** → your server's public IP (e.g. `203.0.113.45`)
 
 It starts PostgreSQL, the app, Caddy (which gets a free HTTPS certificate for your domain automatically), LiveKit and the TURN relay, and loads every Kano LGA, ward and polling unit. At the end it prints your **platform administrator passcode** — copy it somewhere safe.
 
-Wait 1–2 minutes, then open `https://mysituationroom.com.ng/command/` — you should see the login with a padlock (valid HTTPS).
+Wait 1–2 minutes, then open `https://statesecurity.ng/command/` — you should see the login with a padlock (valid HTTPS).
 
 > Optional sharper maps: `nano .env`, set `GOOGLE_MAPS_KEY=` or `MAPBOX_TOKEN=`, then `docker compose up -d`.
 
@@ -73,12 +73,12 @@ Wait 1–2 minutes, then open `https://mysituationroom.com.ng/command/` — you 
 
 ## Step 4 — Your private platform-administrator space
 
-Log in at `https://mysituationroom.com.ng/command/` as operator **`admin`** with the printed passcode. This signed-in area is your private space — only this first account sees the **Command Centers** and **Locations** tabs; Command Center operators you create never do.
+Log in at `https://statesecurity.ng/command/` as operator **`admin`** with the printed passcode. This signed-in area is your private space — only this first account sees the **Command Centers** and **Locations** tabs; Command Center operators you create never do.
 
 Do this first:
 1. **App Settings → Change Command passcode** — set your own strong passcode.
 2. **App Settings → Two-step login → Set up** — scan the QR with Google Authenticator / Authy. Now nobody can get into your space with the passcode alone.
-3. **App Settings → Platform name** — this is the name shown on the login screen before anyone signs in (e.g. "My Situation Room").
+3. **App Settings → Platform name** — this is the name shown on the login screen before anyone signs in (e.g. "State Security").
 
 ---
 
@@ -87,7 +87,7 @@ Do this first:
 For each body that runs its own operation (e.g. each state command):
 
 1. **Command Centers → New Command Center**: enter its name (e.g. "Kano State Command"), a first operator name (e.g. `kano-admin`), and a passcode.
-2. Give that administrator three things: the address `https://mysituationroom.com.ng/command/`, their **operator name**, and their **passcode**. Tell them to turn on their own two-step login at first sign-in.
+2. Give that administrator three things: the address `https://statesecurity.ng/command/`, their **operator name**, and their **passcode**. Tell them to turn on their own two-step login at first sign-in.
 
 They log in at the same URL and see only their own Command Center. You can disable any Command Center at any time (which suspends its rooms).
 
@@ -98,7 +98,7 @@ They log in at the same URL and see only their own Command Center. You can disab
 Inside a Command Center (for Kano):
 1. **Situation Rooms → One room per LGA → Kano** → creates all 44 LGA rooms; the passcodes download as a CSV. Give each LGA supervisor their room ID + passcode.
 2. Each room **activates**, then issues **two observer codes per polling unit** (Observer Manager), setting registered voters per PU.
-3. Observers install the Android app (or open `/observer/`), enter `https://mysituationroom.com.ng`, log in with their code and set a PIN.
+3. Observers install the Android app (or open `/observer/`), enter `https://statesecurity.ng`, log in with their code and set a PIN.
 4. Add emergency/security/supervisor contacts (bulk upload supported).
 
 Full election-day runbook is in `README.md`.
@@ -107,7 +107,7 @@ Full election-day runbook is in `README.md`.
 
 ## Step 7 — Put the Android app on the landing page
 
-Build the APK once (on a PC with Android Studio, see `mobile/README.md`), then copy it onto the server so observers can download it from `https://mysituationroom.com.ng`:
+Build the APK once (on a PC with Android Studio, see `mobile/README.md`), then copy it onto the server so observers can download it from `https://statesecurity.ng`:
 
 ```bash
 # on the server, from the collation folder
@@ -141,7 +141,7 @@ Google Cloud Storage and S3 need nothing on the server (each room supplies its o
 - **Google Drive** (Google Cloud console, enable the Drive API, create an OAuth client of type Web application, scope `drive.file`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Publish the consent screen ("In production"); in "Testing" Google expires the sign-in after 7 days.
 - **OneDrive** (Entra / Azure portal, App registrations, any organisational directory and personal Microsoft accounts, Web redirect, delegated permissions `Files.ReadWrite`, `offline_access`, `User.Read`, then a client secret): `MS_CLIENT_ID`, `MS_CLIENT_SECRET`.
 - **Dropbox** (dropbox.com/developers, create app, scoped access; permissions `files.content.write`, `files.content.read`, `account_info.read`): `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`.
-Recordings of a room go to `My Situation Room/<room id>/…` in the connected account. Consumer accounts have limited space (about 180 GB for 100 observers over 8 hours); use Google Cloud Storage or S3 for large operations.
+Recordings of a room go to `State Security/<room id>/…` in the connected account. Consumer accounts have limited space (about 180 GB for 100 observers over 8 hours); use Google Cloud Storage or S3 for large operations.
 
 ## Working without internet (observers)
 Nothing to configure on the server. The observer app keeps the GPS trail and every action with its real time and uploads them when signal returns (`POST /api/observer/ops`). In the Android app, phones near each other also relay sealed updates (`POST /api/mesh/ingest`) using Google Nearby Connections. This needs a fresh APK build (the native part changed): push to the repo and let CI build, then reinstall the observer APK on the phones.

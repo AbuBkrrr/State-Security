@@ -71,7 +71,7 @@ function gdrive(refresh, rid) {
   return {
     kind: "gdrive",
     async put(rel, buf, type) {
-      const parts = ["My Situation Room", rid, ...rel.split("/")], name = parts.pop(); let parent = "root";
+      const parts = ["State Security", rid, ...rel.split("/")], name = parts.pop(); let parent = "root";
       for (const p of parts) parent = await folder(parent, p);
       const init = await fetch(`${A.upload}/files?uploadType=resumable&fields=id`, { method: "POST", headers: await H({ "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type || "application/octet-stream", "X-Upload-Content-Length": String(buf.length) }), body: JSON.stringify({ name, parents: [parent] }) });
       if (!init.ok) throw new Error("Google Drive refused the upload (" + init.status + ")");
@@ -88,7 +88,7 @@ function onedrive(refresh, rid) {
   return {
     kind: "onedrive",
     async put(rel, buf, type) {
-      const p = encPath("My Situation Room/" + rid + "/" + rel);
+      const p = encPath("State Security/" + rid + "/" + rel);
       if (buf.length <= 3 * 1024 * 1024) return (await jfetch(`${A.api}/me/drive/root:/${p}:/content`, { method: "PUT", headers: await H({ "Content-Type": type || "application/octet-stream" }), body: buf })).id;
       const s = await jfetch(`${A.api}/me/drive/root:/${p}:/createUploadSession`, { method: "POST", headers: await H({ "Content-Type": "application/json" }), body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "rename" } }) });
       return (await jfetch(s.uploadUrl, { method: "PUT", headers: { "Content-Range": `bytes 0-${buf.length - 1}/${buf.length}`, "Content-Type": type || "application/octet-stream" }, body: buf })).id;
@@ -103,7 +103,7 @@ function dropbox(refresh, rid) {
   return {
     kind: "dropbox",
     async put(rel, buf) {
-      const j = await jfetch(`${A.content}/2/files/upload`, { method: "POST", headers: await H({ "Content-Type": "application/octet-stream", "Dropbox-API-Arg": arg({ path: "/My Situation Room/" + rid + "/" + rel, mode: "add", autorename: true, mute: true }) }), body: buf });
+      const j = await jfetch(`${A.content}/2/files/upload`, { method: "POST", headers: await H({ "Content-Type": "application/octet-stream", "Dropbox-API-Arg": arg({ path: "/State Security/" + rid + "/" + rel, mode: "add", autorename: true, mute: true }) }), body: buf });
       return j.id;
     },
     async open(id) { return okStream(await fetch(`${A.content}/2/files/download`, { method: "POST", headers: await H({ "Dropbox-API-Arg": arg({ path: id }) }) }), "Dropbox"); },

@@ -39,7 +39,7 @@ app.get("/download/room", (req, res) => {
 });
 app.get("/download/officer", (req, res) => {
   const p = apkPath("officer");
-  if (!p) return res.status(404).type("text").send("The Collation Officer Android app has not been published yet.");
+  if (!p) return res.status(404).type("text").send("The Officer Android app has not been published yet.");
   res.download(p, "my-situation-room-officer.apk");
 });
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "landing", "index.html")));

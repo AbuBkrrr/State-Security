@@ -53,7 +53,7 @@ const { spawn } = require("child_process"), { chromium } = require("playwright")
   await gen.click(); await rm.waitForSelector("#credm", { timeout: 8000 }).catch(() => {}); await rm.waitForTimeout(600);
   ok("observer codes + ward officers created", (R["room/obs/bulk"]?.created?.length || 0) >= 3 && (R["room/obs/bulk"]?.officers?.length || 0) == n);
   await modalClose(rm); await rm.waitForTimeout(500);
-  ok("officer sign-ins list opens", await (async () => { await rm.click("button:has-text('Officer sign-ins')"); await rm.waitForSelector("text=Collation Officer sign-ins", { timeout: 4000 }).catch(() => {}); const v = await rm.locator("text=Collation Officer sign-ins").count(); await modalClose(rm); await rm.locator("#credm button:has-text('Close')").click({ timeout: 1500 }).catch(() => {}); return v > 0; })());
+  ok("officer sign-ins list opens", await (async () => { await rm.click("button:has-text('Officer sign-ins')"); await rm.waitForSelector("text=Officer sign-ins", { timeout: 4000 }).catch(() => {}); const v = await rm.locator("text=Officer sign-ins").count(); await modalClose(rm); await rm.locator("#credm button:has-text('Close')").click({ timeout: 1500 }).catch(() => {}); return v > 0; })());
 
   // 4. an observer signs in on a phone-sized screen; the header shows the polling unit
   const code = R["room/obs/bulk"].created[0]; const ob = await newPage(400, 860); await ob.goto(B + "/observer/"); await ob.fill("#lc", code.code); await ob.fill("#lpin", "2468"); await ob.click("button:has-text('Login')");

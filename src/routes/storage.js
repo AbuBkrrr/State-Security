@@ -157,7 +157,7 @@ app.post("/api/storage/test", auth("room"), h(async (req, res) => {
   if (!row) return res.status(400).json({ error: "Save the settings first" });
   const name = "connection-test/" + Date.now() + ".txt";
   try {
-    const d = dest(row, rid), key = await put(d, name, Buffer.from("My Situation Room connection test " + new Date().toISOString()), "text/plain");
+    const d = dest(row, rid), key = await put(d, name, Buffer.from("State Security connection test " + new Date().toISOString()), "text/plain");
     if (d.drv) { const g = await d.drv.open(key); if (g.stream) await S.drain(g.stream); await d.drv.del(key).catch(() => {}); } else fs.rmSync(key, { force: true });
     await qsys("update room_storage set last_ok=now(),last_err=null where room_id=$1", [rid]);
     res.json({ ok: 1, message: d.drv ? "Connected to " + D.NAMES[row.kind] + ": a test file was written, read back and removed." : "Working: a test file was written to " + d.dir + " and removed." });

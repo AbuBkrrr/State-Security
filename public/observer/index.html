@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#1a365d" />
     <link rel="manifest" href="manifest.json" />
-    <title>Observer · My Collation Center</title>
+    <title>Observer · State Security</title>
     <link
       rel="stylesheet"
       href="/shared/fa-lite.css"
@@ -45,6 +45,7 @@
         busy = false,
         LIVEREQ = false,
         EC = [],
+        RADIO = { log: [], ctl: null },
         BQ = 0;
       // device id: random, kept on this phone; the server locks the observer code to it on first login
       const DEV = (() => {
@@ -150,6 +151,37 @@
         toast("✅ Synced " + (q.length - keep.length) + " item(s).");
         load();
       }
+      // ---------- radio: read the room's traffic, send a message, play a clip ----------
+      async function loadRadio() {
+        try {
+          const r = await A.get("observer/radio");
+          if (r) {
+            RADIO.log = r.log || [];
+            RADIO.ctl = r.ctl || null;
+            if (!/INPUT|SELECT/.test(document.activeElement.tagName)) render();
+          }
+        } catch {}
+      }
+      async function radioSend(alert) {
+        const el = $("#rmsg"),
+          text = (el?.value || "").trim();
+        if (!text) return;
+        el.value = "";
+        try {
+          await A.post("observer/radio", { text, alert: !!alert });
+          toast(alert ? "🚨 Priority radio sent" : "📻 Radio sent");
+          loadRadio();
+        } catch (e) {
+          el.value = text;
+          toast("⚠️ " + e.message);
+        }
+      }
+      async function playObsRadio(id) {
+        try {
+          const b = await A.get("observer/radio/" + id + "/audio");
+          new Audio(URL.createObjectURL(b)).play();
+        } catch {}
+      }
       async function load() {
         try {
           const o = await A.get("obs");
@@ -172,7 +204,7 @@
       function loginV() {
         const LC = takeCreds("obs");
         $("#app").innerHTML =
-          `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="app-header"><span>Observer</span></div><div class="app-content" style="justify-content:center"><div style="text-align:center;font-size:22px;font-weight:700">${esc(CFG?.appName || "My Collation Center")}</div><div style="text-align:center;color:#a0aec0;font-size:13px">Enter the code from your Situation Room</div><div style="text-align:center;font-size:11px;color:#718096;margin:2px 0 6px">Not an observer? <a style="color:#a0aec0" href="/room/">Situation Room</a> · <a style="color:#a0aec0" href="/officer/">Collation Officer</a> · <a style="color:#a0aec0" href="/command/">Command Center</a></div><input id="lc" name="observer-code" autocomplete="off" class="dk" style="flex:none;padding:14px" placeholder="OBS-0456-PU012-KN" autocapitalize="characters" value="${esc(LC?.u || localStorage.getItem("lastcode") || "")}"><input id="lpin" name="observer-pin" autocomplete="off" class="dk" style="flex:none;padding:14px" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4-8 digits)" onkeydown="event.key=='Enter'&&go()"><div style="color:#a0aec0;font-size:12px">First login on this phone: choose a PIN and remember it. The code then works only on this phone, with this PIN.</div><button class="btn btn-primary" style="padding:14px" onclick="go()">Login</button><button class="btn btn-outline" style="padding:12px;background:transparent;color:#a0aec0;border-color:#4a5568" onclick="scanLogin('obs',(c)=>{$('#lc').value=c.u;$('#lpin').focus();toast('Code filled in — now enter your PIN')})"><i class="fas fa-qrcode"></i> Scan QR code</button></div></div></div></div>`;
+          `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="app-header"><span>Observer</span></div><div class="app-content" style="justify-content:center"><div style="text-align:center;font-size:22px;font-weight:700">${esc(CFG?.appName || "State Security")}</div><div style="text-align:center;color:#a0aec0;font-size:13px">Enter the code from your Situation Room</div><div style="text-align:center;font-size:11px;color:#718096;margin:2px 0 6px">Not an observer? <a style="color:#a0aec0" href="/room/">Situation Room</a> · <a style="color:#a0aec0" href="/officer/">Officer</a> · <a style="color:#a0aec0" href="/command/">Command Center</a></div><input id="lc" name="observer-code" autocomplete="off" class="dk" style="flex:none;padding:14px" placeholder="OBS-0456-P012" autocapitalize="characters" value="${esc(LC?.u || localStorage.getItem("lastcode") || "")}"><input id="lpin" name="observer-pin" autocomplete="off" class="dk" style="flex:none;padding:14px" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4-8 digits)" onkeydown="event.key=='Enter'&&go()"><div style="color:#a0aec0;font-size:12px">First login on this phone: choose a PIN and remember it. The code then works only on this phone, with this PIN.</div><button class="btn btn-primary" style="padding:14px" onclick="go()">Login</button><button class="btn btn-outline" style="padding:12px;background:transparent;color:#a0aec0;border-color:#4a5568" onclick="scanLogin('obs',(c)=>{$('#lc').value=c.u;$('#lpin').focus();toast('Code filled in — now enter your PIN')})"><i class="fas fa-qrcode"></i> Scan QR code</button></div></div></div></div>`;
         if (LC) { $("#lpin").focus(); toast("Code filled in — now choose / enter your PIN"); }
       }
       async function go() {
@@ -1007,29 +1039,16 @@
             `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="clock" onclick="clockTap()" onpointerdown="window.HOLD=Date.now()" onpointerup="if(Date.now()-(window.HOLD||Date.now())>1500){stealth=false;render()}"><div id="clk" style="font-size:64px;font-weight:300">${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div><div style="color:#718096">Clock · Alarm</div></div><div style="position:absolute;bottom:26px;right:30px;opacity:.15;color:#fff;font-size:11px;cursor:pointer" onclick="stealth=false;render()">open</div></div></div></div>`;
           return;
         }
-        const rows =
-          CFG.parties
-            .filter((p) => t[p])
-            .map(
-              (p) =>
-                `<div class="tally-row" onclick="openCorr('${p}')"><span>${p}</span><span>${t[p].v}${t[p].edits ? ' <i class="fas fa-pen" style="font-size:10px;opacity:.6" title="corrected"></i>' : ""}</span></div>`,
-            )
-            .join("") ||
-          '<div style="color:#a0aec0;font-size:13px">No tallies yet. Tap Mic and say e.g. “APC 251”, or type below. Each entry adds to that party’s total.</div>';
+        const rlog = RADIO.log || [];
         $("#app").innerHTML =
           `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="app-header" style="flex-direction:column;align-items:stretch;gap:3px">
 <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;font-size:14px;color:#fff">${esc(CFG.appName || CC || "Command Center")}</span><span style="color:${on ? "#68d391" : "#fc8181"};font-size:11px"><i class="fas fa-circle" style="font-size:8px"></i> ${!on || !netOk ? "Offline" + (pend + BQ ? " · " + (pend + BQ) + " queued" : "") + (MP() ? (MESHN ? " · 📡 " + MESHN + " phone" + (MESHN > 1 ? "s" : "") + " nearby" : " · 📡 looking for phones") : "") + (OB && LQ().length ? " · " + LQ().length + " GPS pts saved" : "") : pend + BQ ? "Syncing " + (pend + BQ) : "Online"}</span></div>
-<div style="display:flex;justify-content:space-between;align-items:center;color:#a0aec0;font-size:11px"><span><i class="fas fa-building-columns" style="font-size:10px"></i> ${esc(OB.room_name || OB.room_id)}</span><span class="mono">${esc(OB.code)}</span></div><div style="color:#fff;font-weight:700;font-size:14px;line-height:1.25;margin-top:2px"><i class="fas fa-location-dot" style="color:#f6ad55;font-size:12px"></i> PU ${esc(OB.pu)}${OB.pu_name ? " · " + esc(OB.pu_name) : ""}</div>${OB.ward || OB.lga ? `<div style="color:#a0aec0;font-size:11px">${esc([OB.ward, OB.lga].filter(Boolean).join(" · "))}</div>` : ""}</div>
-<div class="app-content">${LIVEREQ && !streaming ? `<div class="btn-report" style="background:#e53e3e"><i class="fas fa-video"></i> Situation Room requested LIVE VIDEO — starting…</div>` : ""}<div style="font-size:12px;color:#a0aec0"><i class="fas fa-location-dot"></i> ${esc(OB.lga)} LGA · ${esc(OB.ward)} Ward</div>
+<div style="display:flex;justify-content:space-between;align-items:center;color:#a0aec0;font-size:11px"><span><i class="fas fa-building-columns" style="font-size:10px"></i> ${esc(OB.room_name || OB.room_id)}</span><span class="mono">${esc(OB.code)}</span></div><div style="color:#fff;font-weight:700;font-size:14px;line-height:1.25;margin-top:2px"><i class="fas fa-location-dot" style="color:#f6ad55;font-size:12px"></i> POST ${esc(OB.pu)}${OB.pu_name ? " · " + esc(OB.pu_name) : ""}</div>${OB.ward || OB.lga ? `<div style="color:#a0aec0;font-size:11px">${esc([OB.ward, OB.lga].filter(Boolean).join(" · "))}</div>` : ""}</div>
+<div class="app-content">${LIVEREQ && !streaming ? `<div class="btn-report" style="background:#e53e3e"><i class="fas fa-video"></i> Situation Room requested LIVE VIDEO — starting…</div>` : ""}<div style="font-size:12px;color:#a0aec0"><i class="fas fa-location-dot"></i> ${esc([OB.lga, OB.ward].filter(Boolean).join(" · "))}</div>
 <div class="camera-view" id="camSlot"><div class="camera-overlay"><span style="color:${streaming ? "#fc8181" : "#fff"}">${streaming ? "● LIVE Streaming" : "Ready"}</span><span>${lat != null ? lat.toFixed(4) + ", " + lng.toFixed(4) : "GPS…"}</span></div><div class="stream-controls">${streaming ? '<button style="background:#e53e3e;color:#fff" onclick="stopStream()">⏹ Stop Stream</button>' : '<button style="background:#38a169;color:#fff" onclick="startStream()">▶ Start Stream</button>'}</div></div>
-<div class="tally-panel"><div class="tally-title"><span>TALLY · entries add up · tap a row to correct</span><span style="display:flex;gap:6px"><button class="btn btn-sm btn-outline" style="background:transparent;color:#a0aec0;border-color:#4a5568" title="Read figures back aloud" onclick="SPEAK=!SPEAK;localStorage.setItem('readback',SPEAK?1:0);if(!SPEAK)speechSynthesis?.cancel();render()"><i class="fas fa-volume-${SPEAK ? "high" : "xmark"}"></i></button><button class="btn btn-sm ${mic ? "btn-danger" : "btn-primary"}" onclick="toggleMic()"><i class="fas fa-microphone"></i> ${mic ? (fbMode ? "Listening (server)" : "Listening") : "Mic"}</button></span></div>${rows}<div id="vstat" style="margin-top:8px;color:#faf089;font-size:12px;min-height:16px">${esc(VSTAT)}</div><div id="tr" style="margin-top:8px;color:#a0aec0;font-size:12px">${mic && ACTIVE && Date.now() - ACT_T < 25000 ? '🎤 Listening for <b style="color:#fff">' + ACTIVE + "</b> figures… " : ""}${LASTTR ? "“" + esc(LASTTR) + "”" : ""}</div>
-${CORR ? `<div class="correction-controls"><input id="mi" type="number" inputmode="numeric" value="${t[CORR].v}"><button style="background:#38a169" onclick="saveCorr()">✓</button><button style="background:#e53e3e" onclick="CORR=null;render()">✕</button></div>` : ""}
-<div class="correction-controls"><select class="dk" id="mp" onchange="LASTP=this.value">${CFG.parties
-            .map((p) => `<option value="${p}" ${window.LASTP == p ? "selected" : ""}>${p}${t[p] ? " (" + t[p].v + ")" : ""}</option>`)
-            .join(
-              "",
-            )}</select><input id="mv" class="dk" type="number" inputmode="numeric" placeholder="votes"><button style="background:#2b6cb0" onclick="manualAdd()">+</button></div></div>
-<div class="tally-panel"><div class="tally-title"><span>EC8A RESULT SHEET</span><span>${EC.length ? '<span style="color:#68d391">' + EC.length + " uploaded ✓</span>" : '<span style="color:#fc8181">not uploaded</span>'}</span></div><div class="correction-controls" style="margin:0 0 8px"><input id="er" class="dk" type="number" inputmode="numeric" placeholder="Voters on register" value="${OB.ec_reg ?? ""}"><input id="ea" class="dk" type="number" inputmode="numeric" placeholder="Accredited (BVAS)" value="${OB.ec_acc ?? ""}"><button style="background:#2b6cb0" onclick="saveSheet()" title="Save EC8A voter figures">✓</button></div><label class="btn btn-primary" style="width:100%;padding:12px;cursor:pointer"><i class="fas fa-camera"></i> Scan EC8A sheet<input type="file" accept="image/*" capture="environment" style="display:none" onchange="ec8a(this)"></label><div style="color:#a0aec0;font-size:11px;margin-top:6px">Lay the sheet flat, whole page in view, in good light. The scanner straightens it and sharpens the figures — check the corners, then tap Scan. Your room uses it to settle any difference between the two observers.</div></div>
+<div class="tally-panel"><div class="tally-title"><span><i class="fas fa-tower-broadcast"></i> RADIO${RADIO.ctl && RADIO.ctl.power && RADIO.ctl.freq ? " · " + (+RADIO.ctl.freq).toFixed(4) + " MHz " + String(RADIO.ctl.mode || "").toUpperCase() : ""}</span><span style="color:${RADIO.ctl && RADIO.ctl.power ? "#68d391" : "#a0aec0"};font-size:11px"><i class="fas fa-circle" style="font-size:8px"></i> ${RADIO.ctl && RADIO.ctl.power ? "Post live" : "Monitoring"}</span></div>
+<div class="radio-log" style="max-height:220px;overflow:auto;margin:6px 0">${rlog.length ? rlog.map((x) => `<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #2d3748"><span style="color:#718096">${new Date(x.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span> <span style="color:${x.alert ? "#fc8181" : "#e2e8f0"}">${esc(x.text)}${x.freq ? " [" + esc(x.freq) + (x.talkgroup ? " TG " + esc(x.talkgroup) : "") + "]" : ""}</span>${x.has_audio ? ` <a href="#" style="color:#68d391" onclick="playObsRadio(${x.id});return false">▶</a>` : ""}</div>`).join("") : '<div style="color:#a0aec0;font-size:13px">No radio traffic yet. Messages you send reach your Situation Room’s radio log, and transmissions it receives appear here.</div>'}</div>
+<div class="correction-controls"><input id="rmsg" class="dk" placeholder="Send radio message to the room" onkeydown="event.key=='Enter'&&radioSend(false)"><button style="background:#e53e3e" title="Priority / emergency" onclick="radioSend(true)"><i class="fas fa-triangle-exclamation"></i></button><button style="background:#2b6cb0" onclick="radioSend(false)"><i class="fas fa-paper-plane"></i></button></div></div>
 <div class="tally-panel"><div class="tally-title">MESSAGES FROM ROOM / COMMAND</div>${
             ms
               .filter((m) => !m.cmd)
@@ -1040,7 +1059,7 @@ ${CORR ? `<div class="correction-controls"><input id="mi" type="number" inputmod
               .join("") || '<div style="color:#a0aec0;font-size:13px">None</div>'
           }<div class="correction-controls"><input id="om" class="dk" placeholder="Message room"><button style="background:#2b6cb0" onclick="msgTo('x',$('#om').value)"><i class="fas fa-paper-plane"></i></button></div></div></div>
 <div class="app-footer"><input id="note" class="dk" style="flex:none;padding:10px" placeholder="Incident note (optional)"><button class="btn-report" onclick="reportInc(false)"><i class="fas fa-triangle-exclamation"></i> REPORT INCIDENT</button><div style="display:flex;gap:8px"><button class="btn btn-outline" style="flex:1" onclick="stealth=true;render()"><i class="fas fa-clock"></i> Stealth</button><button class="btn btn-outline" style="flex:1" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div></div></div>
-<div class="instructions-panel"><div class="instruction-card"><h4>🎤 Voice typing</h4><p>Say a party, then its figures: “APC 20”, “PDP 20”, “APC 30”. Figures for the same party add up and the app reads the total back (“Confirm APC total 50 votes”). Say <b>confirm</b> to send, or type a corrected total and tap Confirm. Parties: ${CFG.parties.join(", ")}.</p></div><div class="instruction-card"><h4>🔒 One correction only</h4><p>Tap a row to correct once. It then locks (enforced by the server).</p></div><div class="instruction-card"><h4>🕵️ Stealth SOS</h4><p>Stealth shows a clock. Triple-tap it to silently send an incident.</p></div></div></div>`;
+<div class="instructions-panel"><div class="instruction-card"><h4>📻 Radio</h4><p>See the Situation Room's radio timeline, including traffic picked up by the listening post. Type a message and tap send to put it on the log, or the red button to send a priority call.</p></div><div class="instruction-card"><h4>🎥 Live video</h4><p>Tap Start Stream to send live video, or the room can start your camera remotely. GPS is shared continuously.</p></div><div class="instruction-card"><h4>🕵️ Stealth SOS</h4><p>Stealth shows a clock. Triple-tap it to silently send an incident.</p></div></div></div>`;
         const s = $("#camSlot");
         if (s) s.prepend(pv);
       }
@@ -1092,8 +1111,8 @@ ${CORR ? `<div class="correction-controls"><input id="mi" type="number" inputmod
           }
           A.sig(m);
         });
-        EC = await A.get("observer/ec8a").catch(() => []);
         REC = await A.get("observer/rec").catch(() => REC);
+        loadRadio();
         // Android app: GPS keeps flowing with the screen off (foreground service with a notification)
         const BG = window.Capacitor?.Plugins?.BackgroundGeolocation;
         if (BG)
@@ -1128,6 +1147,9 @@ ${CORR ? `<div class="correction-controls"><input id="mi" type="number" inputmod
           flush();
           flushBlobs().catch(() => {});
         }, 5000);
+        setInterval(() => {
+          if (navigator.onLine) loadRadio();
+        }, 12000);
         setInterval(() => {
           const c = $("#clk");
           if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

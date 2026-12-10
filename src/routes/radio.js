@@ -214,6 +214,54 @@ app.post(
   }),
 );
 
+// ---- observer-facing radio: read the room's traffic, send a message to it, play a clip ----
+// The field app shows the Situation Room's radio timeline and lets the officer send a message
+// (or a priority call) straight into it. The room's listening-post state (frequency/mode) is
+// returned too, so the officer can see which channel the post is on.
+app.get(
+  "/api/observer/radio",
+  auth("obs"),
+  h(async (req, res) => {
+    const [o] = await q("select room_id from observers where code=$1", [req.u.id]);
+    if (!o) return res.sendStatus(404);
+    const log = await q(
+      "select id,ts,text,alert,freq,talkgroup,unit,code,(audio_path is not null) has_audio from radio where room_id=$1 order by id desc limit 60",
+      [o.room_id],
+    );
+    const [c] = await q("select freq,mode,power from radio_ctl where room_id=$1", [o.room_id]);
+    res.json({ log, ctl: c ? { freq: c.freq, mode: c.mode, power: !!c.power } : null });
+  }),
+);
+app.post(
+  "/api/observer/radio",
+  auth("obs"),
+  rate,
+  h(async (req, res) => {
+    const [o] = await q("select room_id,code,pu from observers where code=$1", [req.u.id]);
+    if (!o) return res.sendStatus(404);
+    const text = String(req.body.text || "").trim().slice(0, 300);
+    if (!text) return res.status(400).json({ error: "Empty message" });
+    await q("insert into radio(room_id,text,alert,code) values($1,$2,$3,$4)", [
+      o.room_id,
+      o.code + (o.pu ? " (Post " + o.pu + ")" : "") + ": " + text,
+      !!req.body.alert,
+      o.code,
+    ]);
+    bus.notify((await qsys("select tenant from rooms where id=$1", [o.room_id]))[0]?.tenant);
+    res.json({ ok: 1 });
+  }),
+);
+app.get(
+  "/api/observer/radio/:id/audio",
+  auth("obs"),
+  h(async (req, res) => {
+    const [o] = await q("select room_id from observers where code=$1", [req.u.id]);
+    const [x] = await q("select audio_path,room_id from radio where id=$1 and audio_path is not null", [req.params.id]);
+    if (!o || !x || x.room_id != o.room_id) return res.sendStatus(404);
+    res.sendFile(x.audio_path);
+  }),
+);
+
 // ---- trunk-recorder / Rdio Scanner compatible call upload ----
 // trunk-recorder's rdioscanner_uploader plugin (the same format OpenMHz and Broadcastify Calls accept)
 // POSTs each finished transmission here as multipart/form-data. Point its "server" at https://<domain> and

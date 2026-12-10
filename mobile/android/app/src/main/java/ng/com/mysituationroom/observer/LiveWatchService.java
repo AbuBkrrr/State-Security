@@ -68,7 +68,7 @@ public class LiveWatchService extends Service {
 
     private Notification bgNotice() {
         return new NotificationCompat.Builder(this, CH_BG)
-            .setContentTitle("My Situation Room")
+            .setContentTitle("State Security")
             .setContentText("Observer app is on duty — ready for a live video request")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)

@@ -1,4 +1,4 @@
-# Platform Administrator Manual — My Situation Room
+# Platform Administrator Manual — State Security
 
 This is the guide for **you, the platform owner** (AI Brains Ventures). Your account is the
 **platform administrator**: the only role that can create and control **Command Centres** (the
@@ -27,7 +27,7 @@ You operate at the very top: you create the **Command Centres** themselves.
 
 ## 1. Signing in as the administrator
 
-1. Open **`https://mysituationroom.com.ng/command/`**.
+1. Open **`https://statesecurity.ng/command/`**.
 2. Enter your **operator name** (`admin`) and **passcode**.
    - On a brand-new server the first passcode is printed **once** in the server log at first boot
      (or set by `COMMAND_PASSCODE`). Change it immediately (section 7).
@@ -49,7 +49,7 @@ This is your main job. Go to the **Command Centres** tab.
    - **First operator name** — *leave blank* and the system makes a unique one from the name
      (`kano-state-command`, then `-2` if taken). Type one only if you want a specific login name;
      it must be unique across the whole platform.
-   - **State Collation Officer — name / phone (optional)** — creates the state-level Collation Officer 3 for this client with a sign-in QR.
+   - **State Officer — name / phone (optional)** — creates the state-level Officer 3 for this client with a sign-in QR.
    - **Operator passcode / Confirm** — *leave blank* to auto-generate a strong one, or type your own
      (min 8 characters) and confirm it. Use **Show** to check what you typed.
 2. Click **Create Command Centre**.
@@ -57,8 +57,8 @@ This is your main job. Go to the **Command Centres** tab.
    your clipboard, e.g.:
 
    ```
-   Kano State Command — My Situation Room
-   Login: https://mysituationroom.com.ng/command/
+   Kano State Command — State Security
+   Login: https://statesecurity.ng/command/
    Operator: kano-state-command
    Passcode: REY4YXQDAM
    Open the link, choose "Command Centre", and sign in...
@@ -198,7 +198,7 @@ Three apps are built by CI and published on the landing page automatically:
 
 - **Observer app** — `/download/app`
 - **Situation Room app** — `/download/room`
-- **Collation Officer app** — `/download/officer`
+- **Officer app** — `/download/officer`
 
 All three also run in any browser. You don't build these by hand — a push that changes the app rebuilds
 them (see `mobile/README.md`). On the landing page each shows a **Download (.apk)** button and a QR

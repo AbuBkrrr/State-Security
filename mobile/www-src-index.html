@@ -21,7 +21,7 @@ button:disabled{opacity:.5}.err{color:#fc8181;font-size:13px;text-align:center;m
 <h1 id="title">Collation Observer</h1>
 <p class="muted" id="lead">First, connect this app to your Command Center. Scan the QR code you were given, or enter the web address (not your passcode — you will be asked for that next).</p>
 <button id="scan" onclick="scan()" style="background:#38a169"><i class="fas fa-qrcode"></i> Scan QR code</button>
-<input id="url" type="url" inputmode="url" autocapitalize="none" autocomplete="url" placeholder="mysituationroom.com.ng" value="https://mysituationroom.com.ng">
+<input id="url" type="url" inputmode="url" autocapitalize="none" autocomplete="url" placeholder="statesecurity.ng" value="https://statesecurity.ng">
 <button id="go" onclick="save()">Connect</button>
 <div class="err" id="err"></div>
 <p class="muted" id="cur"></p>
@@ -41,7 +41,7 @@ async function scan(){
   (function tick(){if(!live)return;if(v.videoWidth){var k=Math.min(1,640/v.videoWidth);cv.width=v.videoWidth*k;cv.height=v.videoHeight*k;cx.drawImage(v,0,0,cv.width,cv.height);var r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r&&r.data)return end(r.data);}setTimeout(tick,160);})();
 }
 function got(text){
-  var e=document.getElementById('err'),names={cmd:'Command Center',room:'Situation Room',obs:'Observer',officer:'Collation Officer'};
+  var e=document.getElementById('err'),names={cmd:'Command Center',room:'Situation Room',obs:'Observer',officer:'Officer'};
   try{
     var url=new URL(String(text).trim()),m=url.pathname.match(/\/(command|room|observer|officer)\/?$/),hp=new URLSearchParams(url.hash.slice(1));
     if(!m||!hp.get('u'))throw 0;
@@ -55,18 +55,18 @@ function norm(u){u=u.trim().replace(/\/+$/,'');if(u&&!/^https?:\/\//i.test(u))u=
 async function save(){
   var u=norm(document.getElementById('url').value),e=document.getElementById('err'),b=document.getElementById('go');
   if(!u){e.textContent='Enter the address.';return;}
-  if(!/\./.test(u.replace(/^https?:\/\//i,''))&&!/localhost/i.test(u)){e.textContent='That looks like a code or passcode, not a web address. Enter the address (e.g. mysituationroom.com.ng) or tap Scan QR code — you will type the passcode on the next screen.';return;}
+  if(!/\./.test(u.replace(/^https?:\/\//i,''))&&!/localhost/i.test(u)){e.textContent='That looks like a code or passcode, not a web address. Enter the address (e.g. statesecurity.ng) or tap Scan QR code — you will type the passcode on the next screen.';return;}
   b.disabled=true;e.textContent='Checking…';
   try{
     var c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
     var r=await fetch(u+'/api/config',{signal:c.signal});clearTimeout(t);
     if(!r.ok)throw new Error('Server answered '+r.status);
-    var j=await r.json();if(!j.parties)throw new Error('That is not a Collation Center server.');
+    var j=await r.json();if(!j.parties)throw new Error('That is not a State Security server.');
     localStorage.setItem('mcc_base',u);
     document.title=j.appName||'Observer';
     location.replace('app.html');
   }catch(err){
-    e.textContent=err.name=='AbortError'?'No response. Check the address and your internet.':/fetch/i.test(err.message)?'Could not reach that address. Check it is typed correctly (e.g. mysituationroom.com.ng) and that you have internet.':err.message;
+    e.textContent=err.name=='AbortError'?'No response. Check the address and your internet.':/fetch/i.test(err.message)?'Could not reach that address. Check it is typed correctly (e.g. statesecurity.ng) and that you have internet.':err.message;
     b.disabled=false;
   }
 }

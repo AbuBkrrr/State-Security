@@ -7,7 +7,7 @@ app.get(
     const tn = req.u.tn;
     res.json({
       appName: await appName(tn),
-      platformName: req.u.su ? (await getS("app_name")) || E.APP_NAME || "My Collation Center" : undefined,
+      platformName: req.u.su ? (await getS("app_name")) || E.APP_NAME || "State Security" : undefined,
       hooks: JSON.parse((await getS("share_hooks:" + tn)) || "{}"),
       cloudUrl: (await getS("cloud_url:" + tn)) || "",
       cloudMins: +(await getS("cloud_mins:" + tn)) || 0,

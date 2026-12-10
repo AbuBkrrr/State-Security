@@ -1,4 +1,4 @@
-// Smoke test: every page and every tab of the Command Center, Situation Room, Observer and the four Collation Officer
+// Smoke test: every page and every tab of the Command Center, Situation Room, Observer and the four Officer
 // levels, at phone / tablet / desktop widths. Fails on any script error, failed request or sideways scroll.
 //   SMOKE_DATABASE_URL=postgres://postgres@localhost:5432/collation_smoke node test/smoke.js   (needs Playwright)
 const { spawn, execSync } = require("child_process"), { chromium } = require("playwright"), { Client } = require("pg");

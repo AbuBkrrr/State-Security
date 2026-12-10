@@ -1,6 +1,6 @@
 {
   "appId": "ng.com.mysituationroom.observer",
-  "appName": "Collation Observer",
+  "appName": "State Security",
   "webDir": "www",
   "android": { "allowMixedContent": false },
   "server": { "androidScheme": "https" },

@@ -44,9 +44,9 @@ app.post(
       if (await O.required()) {
         if (lgas.length == 1) {
           if (!String(b.officer?.name || "").trim() && !(await O.hasOfficer(req.u.tn, "lga", b.state, lgas[0])))
-            return res.status(400).json({ error: "Name the LGA Collation Officer (Officer 2) for " + lgas[0] + " — a Situation Room needs its supervisor" });
+            return res.status(400).json({ error: "Name the LGA Officer (Officer 2) for " + lgas[0] + " — a Situation Room needs its supervisor" });
         } else if (!String(b.officer?.name || "").trim() && !(await O.hasOfficer(req.u.tn, "state", b.state)) && !(await O.hasOfficer(req.u.tn, "federal", null)))
-          return res.status(400).json({ error: "Name the State Collation Officer (Officer 3) for this room — it is needed once for the centre" });
+          return res.status(400).json({ error: "Name the State Officer (Officer 3) for this room — it is needed once for the centre" });
       }
     }
     const id = "SR-" + abbr(b.state) + "-" + rnd(3),
@@ -63,7 +63,7 @@ app.post(
       seal(pass),
     ]);
     aud("CMD", "Created room " + id);
-    // optional: name the LGA Collation Officer (2) for a single-LGA room while creating it
+    // optional: name the LGA Officer (2) for a single-LGA room while creating it
     let officer = null;
     const oc = b.officer;
     if (oc && oc.name && lgas.length != 1 && !(await require("./officers").hasOfficer(req.u.tn, "state", b.state)) && !(await require("./officers").hasOfficer(req.u.tn, "federal", null))) {
