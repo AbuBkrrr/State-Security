@@ -874,7 +874,7 @@ async function loadAll(bg) {
   ]);
   if (A.role == "cmd") DATA.rooms = await g("rooms");
   if (A.role == "cmd") DATA.cz = await g("citizen/reports");
-  if (A.role == "cmd") [DATA.wl, DATA.wh] = await Promise.all([g("watchlist"), g("watchlist/hits")]);
+  if (A.role == "cmd") [DATA.wl, DATA.wh, DATA.ic] = await Promise.all([g("watchlist"), g("watchlist/hits"), g("idchecks")]);
   if (heavy) {
     if (A.role == "cmd")
       [DATA.clips, DATA.bc, DATA.aud, DATA.set, DATA.cu, DATA.tn] = await Promise.all([

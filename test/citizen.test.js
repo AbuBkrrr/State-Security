@@ -122,3 +122,16 @@ test("BOLO: sighting logging + clear", async () => {
   ok(await api("watchlist/" + id + "/status", { tok: S.kano, body: { status: "cleared" } }));
   assert.equal(ok(await api("watchlist/search?q=john", { tok: S.kano })).matches.length, 0, "cleared entries drop out of search");
 });
+
+test("ID verification: 1:1 check records outcome, mismatch is logged, tenant-isolated", async () => {
+  // confirmed check, linked to a BOLO entry
+  const wid = ok(await api("watchlist", { tok: S.kano, body: { kind: "person", name: "Suspect Two", danger: "high" } })).id;
+  ok(await api("idcheck", { tok: S.kano, body: { subject_name: "Different Person", doc_type: "NIN", doc_ref: "12345678901", method: "Official registry / device", result: "mismatch", watch_id: wid } }));
+  ok(await api("idcheck", { tok: S.kano, body: { subject_name: "Suspect Two", doc_type: "Driver's Licence", result: "confirmed", watch_id: wid } }));
+  assert.equal((await api("idcheck", { tok: S.kano, body: { subject_name: "x", result: "bogus" } })).s, 400, "a valid outcome is required");
+  const checks = ok(await api("idchecks", { tok: S.kano }));
+  assert.ok(checks.length >= 2);
+  assert.ok(checks.some((c) => c.result === "mismatch"), "mismatch is recorded");
+  // the other command sees none of it
+  assert.equal(ok(await api("idchecks", { tok: S.kdop })).length, 0, "ID checks are tenant-isolated");
+});

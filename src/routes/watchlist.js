@@ -113,3 +113,43 @@ app.get(
     );
   }),
 );
+
+// ---- Field identity verification (1:1, protective) ----
+// When a person is stopped or apprehended, the officer confirms they are who their ID says before
+// any action. The AUTHORITATIVE check (NIN/licence lookup, thumbprint 1:1) happens on the agency's
+// own licensed, official device or registry; this records its RESULT and ties it to the stop, so a
+// "mismatch" is documented and the wrong person is released, not held. No biometric matching is
+// performed here, and no identity database is queried from this app.
+const DOCT = ["NIN", "Driver's Licence", "Voter's Card", "Passport", "Other"],
+  METHOD = ["Official registry / device", "Thumbprint (1:1 on official device)", "Document inspection", "Licensed provider check"],
+  RESULT = ["confirmed", "mismatch", "unable"];
+app.post(
+  "/api/idcheck",
+  auth("cmd", "room", "officer", "obs"),
+  h(async (req, res) => {
+    const b = req.body || {};
+    const doc_type = DOCT.includes(b.doc_type) ? b.doc_type : "Other";
+    const method = METHOD.includes(b.method) ? b.method : "Document inspection";
+    const result = RESULT.includes(b.result) ? b.result : null;
+    if (!result) return res.status(400).json({ error: "Record the outcome: confirmed, mismatch or unable" });
+    const watch_id = /^\d+$/.test(String(b.watch_id || "")) ? +b.watch_id : null;
+    const who = req.u.role === "cmd" ? "CMD:" + req.u.name : req.u.id;
+    const lat = isFinite(+b.lat) ? +b.lat : null,
+      lng = isFinite(+b.lng) ? +b.lng : null;
+    await q(
+      "insert into id_checks(tenant,subject_name,doc_type,doc_ref,method,result,watch_id,by_who,note,lat,lng) values(app_tn(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+      [n(b.subject_name, 120), doc_type, n(b.doc_ref, 60), method, result, watch_id, who, n(b.note, 500), lat, lng],
+    );
+    // a mismatch is the protective signal: the apprehended person is NOT the wanted one
+    aud(who, "ID check: " + result.toUpperCase() + " (" + doc_type + (watch_id ? ", BOLO #" + watch_id : "") + ")" + (result === "mismatch" ? " — resemblance mismatch, do not detain on this basis" : ""), req.u.tn);
+    bus.notify(req.u.tn);
+    res.json({ ok: 1, result });
+  }),
+);
+app.get(
+  "/api/idchecks",
+  auth("cmd", "room"),
+  h(async (req, res) => {
+    res.json(await q("select * from id_checks order by id desc limit 200"));
+  }),
+);
