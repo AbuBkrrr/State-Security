@@ -18,6 +18,6 @@
     "@capacitor/status-bar": "8.0.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.2"
+    "@capacitor/cli": "8.6.3"
   }
 }
