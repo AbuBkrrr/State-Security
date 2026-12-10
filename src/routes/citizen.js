@@ -8,7 +8,7 @@ app.get("/report", (req, res) => res.sendFile(path.join(__dirname, "..", "..", "
 // states the citizen may choose from (static list only — no command/tenant data is exposed publicly)
 app.get("/api/citizen/states", (req, res) => res.json({ states: STATES }));
 
-const TYPES = ["Emergency", "Crime in progress", "Suspicious activity", "Missing person", "Accident", "Other"];
+const TYPES = ["Emergency", "Crime in progress", "Suspicious activity", "Missing person", "Accident", "Complaint about an officer", "Other"];
 
 app.post(
   "/api/citizen/report",
