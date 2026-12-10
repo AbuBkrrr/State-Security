@@ -61,42 +61,43 @@ test("hold & forward: the GPS trail recorded offline arrives with its real times
   assert.equal(trail.length, 4); assert.ok(Math.abs(new Date(trail[0].ts) - t0) < 1000);
 });
 
-test("a tally made offline keeps its real time and never counts twice", async () => {
-  const at = Date.now() - 30 * 60000, body = { party: "APC", v: 20, src: "voice", op: "t1", at };
-  ok(await api("observer/tally", { tok: S.tb, body }));
-  assert.equal(ok(await api("observer/tally", { tok: S.tb, body })).dup, 1);
-  const o = await obsRow(S.b); assert.equal(o.t.APC.v, 20);
-  assert.ok(Math.abs(o.t.APC.hist[0].ts - at) < 5);
+const incOf = async (code) => ok(await api("incidents", { tok: S.R })).filter((i) => i.code == code);
+
+test("an incident made offline keeps its real time and never counts twice", async () => {
+  const at = Date.now() - 30 * 60000, body = { note: "checkpoint delay", lat: 12, lng: 8.5, op: "t1", at };
+  ok(await api("observer/incident", { tok: S.tb, body }));
+  assert.equal(ok(await api("observer/incident", { tok: S.tb, body })).dup, 1);
+  const inc = (await incOf(S.b)).find((i) => /checkpoint delay/.test(i.note));
+  assert.ok(inc, "the incident is recorded once");
+  assert.ok(Math.abs(new Date(inc.ts) - at) < 2000, "it keeps the time it happened, not the upload time");
 });
 
-test("relay: B (with signal) uploads A's sealed updates; A's tally, position and SOS appear", async () => {
+test("relay: B (with signal) uploads A's sealed updates; A's position and SOS appear", async () => {
   const now = Date.now(), pk = [
-    seal(S.ka, S.a, "m1", { at: now - 20000, k: "tally", party: "PDP", v: 15, src: "voice" }),
     seal(S.ka, S.a, "m2", { at: now - 5000, k: "loc", lat: 11.9, lng: 8.4, acc: 12 }),
-    seal(S.ka, S.a, "m3", { at: now - 4000, k: "inc", lat: 11.9, lng: 8.4, note: "Ballot box snatched", silent: true }),
+    seal(S.ka, S.a, "m3", { at: now - 4000, k: "inc", lat: 11.9, lng: 8.4, note: "Officer attacked", silent: true }),
   ];
-  const r = ok(await api("mesh/ingest", { tok: S.tb, body: { packets: pk } })); assert.equal(r.applied, 3); assert.deepEqual(r.done, ["m1", "m2", "m3"]);
-  const o = await obsRow(S.a); assert.equal(o.t.PDP.v, 15); assert.equal(o.lat, 11.9); assert.equal(o.via, "mesh");
-  const inc = ok(await api("incidents", { tok: S.R })).find((i) => /snatched/.test(i.note)); assert.ok(inc); assert.equal(inc.type, "SILENT SOS"); assert.equal(inc.code, S.a);
+  const r = ok(await api("mesh/ingest", { tok: S.tb, body: { packets: pk } })); assert.equal(r.applied, 2); assert.deepEqual(r.done, ["m2", "m3"]);
+  const o = await obsRow(S.a); assert.equal(o.lat, 11.9); assert.equal(o.via, "mesh");
+  const inc = ok(await api("incidents", { tok: S.R })).find((i) => /attacked/.test(i.note)); assert.ok(inc); assert.equal(inc.type, "SILENT SOS"); assert.equal(inc.code, S.a);
   assert.equal(ok(await api("mesh/ingest", { tok: S.tb, body: { packets: pk } })).applied, 0, "a second phone uploading the same bundle changes nothing");
-  assert.equal((await obsRow(S.a)).t.PDP.v, 15);
   ok(await api("observer/heartbeat", { tok: S.ta, body: { lat: 11.91, lng: 8.41, acc: 5 } })); assert.equal((await obsRow(S.a)).via, null, "a direct heartbeat replaces the relayed position");
 });
 
 test("relay: forged, tampered and mis-addressed packets are rejected", async () => {
-  const now = Date.now(), good = seal(S.ka, S.a, "m9", { at: now, k: "tally", party: "APC", v: 99 });
-  const before = (await obsRow(S.a)).t.APC;
-  const wrongKey = seal(S.kb, S.a, "m10", { at: now, k: "tally", party: "APC", v: 99 });          // sealed with B's key but claims to be A
+  const now = Date.now(), good = seal(S.ka, S.a, "m9", { at: now, k: "inc", lat: 11.9, lng: 8.4, note: "forgery probe" });
+  const before = (await incOf(S.a)).length;
+  const wrongKey = seal(S.kb, S.a, "m10", { at: now, k: "inc", note: "x" });                       // sealed with B's key but claims to be A
   const moved = { ...good, id: "m11" };                                                            // valid ciphertext re-labelled
   const flipped = { ...good, id: "m12", d: Buffer.from(good.d, "base64").map((x, i) => (i == 3 ? x ^ 1 : x)).toString("base64") };
-  const junk = { c: S.a, id: "m13", i: "AAAA", d: "AAAA" }, unknown = seal(S.ka, "OBS-NOPE", "m14", { at: now, k: "tally", party: "APC", v: 9 });
+  const junk = { c: S.a, id: "m13", i: "AAAA", d: "AAAA" }, unknown = seal(S.ka, "OBS-NOPE", "m14", { at: now, k: "inc", note: "y" });
   const r = ok(await api("mesh/ingest", { tok: S.tb, body: { packets: [wrongKey, moved, flipped, junk, unknown] } })); assert.equal(r.applied, 0);
-  assert.deepEqual((await obsRow(S.a)).t.APC || null, before || null);
+  assert.equal((await incOf(S.a)).length, before, "nothing forged was accepted");
   assert.equal((await api("mesh/ingest", { body: { packets: [good] } })).s, 401, "only an observer's phone may upload");
 });
 
 test("relay: a revoked observer's updates are dropped", async () => {
   ok(await api("obs/" + S.a + "/toggle", { tok: S.R, method: "POST", body: {} }));
-  const r = ok(await api("mesh/ingest", { tok: S.tb, body: { packets: [seal(S.ka, S.a, "m20", { at: Date.now(), k: "tally", party: "APC", v: 5 })] } }));
+  const r = ok(await api("mesh/ingest", { tok: S.tb, body: { packets: [seal(S.ka, S.a, "m20", { at: Date.now(), k: "inc", note: "after revoke" })] } }));
   assert.equal(r.applied, 0);
 });

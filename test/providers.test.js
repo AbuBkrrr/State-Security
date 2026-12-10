@@ -111,8 +111,9 @@ test("setup", async () => {
   assert.deepEqual(st.providers, { gdrive: true, onedrive: true, dropbox: true });
 });
 
+let hbN = 0;
 for (const [prov, nm] of [["gdrive", "Google Drive"], ["onedrive", "OneDrive"], ["dropbox", "Dropbox"]]) {
-  test(nm + ": sign in, save pieces, tallies, play back, delete", async () => {
+  test(nm + ": sign in, save pieces, location trail, play back, delete", async () => {
     files.clear(); ok(await api("storage", { tok: S.R, method: "PUT", body: { kind: "local" } }));
     const refused = await api("storage", { tok: S.R, method: "PUT", body: { kind: prov } });
     assert.equal(refused.s, 400, "cannot pick it before signing in");
@@ -136,9 +137,9 @@ for (const [prov, nm] of [["gdrive", "Google Drive"], ["onedrive", "OneDrive"], 
     assert.equal(list.length, 3);
     const dl = await fetch(BASE + "/api/clips/" + list[0].id + "/file", { headers: { Authorization: "Bearer " + S.R } });
     assert.equal(dl.status, 200); assert.ok((await dl.arrayBuffer()).byteLength >= 3001);
-    ok(await api("observer/tally", { tok: S.t1, body: { party: "APC", v: 10, src: "voice" } }));
-    const w = ok(await api("storage/export", { tok: S.R, body: {} })); assert.equal(w.tally, 1);
-    assert.ok([...files.values()].some((f) => /\.csv$/.test(f.name || "")), "the tally file reached " + nm);
+    ok(await api("observer/heartbeat", { tok: S.t1, body: { lat: 12.1 + 0.01 * hbN++, lng: 8.6, acc: 9, streaming: true } }));
+    const w = ok(await api("storage/export", { tok: S.R, body: {} })); assert.equal(w.location, 1);
+    assert.ok([...files.values()].some((f) => /\.csv$/.test(f.name || "")), "the location file reached " + nm);
     assert.equal(seen.badAuth, 0);
   });
 }

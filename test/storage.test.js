@@ -1,4 +1,4 @@
-// Recording storage: everything an observer streams (not just 60 s), their tallies and location trail are saved to the
+// Recording storage: everything an officer streams (not just 60 s) and their location trail are saved to the
 // place the Situation Room chose: a server folder / drive, or an S3-compatible cloud bucket.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -101,10 +101,7 @@ test("default: video is recorded on the server disk, every piece kept", async ()
   assert.equal((await dl.arrayBuffer()).byteLength, 4000);
 });
 
-test("tallies and location are logged and written to files", async () => {
-  const tally = (party, v) => api("observer/tally", { tok: S.t1, body: { party, v, src: "voice" } });
-  ok(await tally("APC", 20)); ok(await tally("PDP", 15)); ok(await tally("APC", 30));
-  ok(await api("observer/tally/edit", { tok: S.t1, body: { party: "APC", v: 45 } }));
+test("the location trail is logged and written to files", async () => {
   const hb = (lat, lng) => api("observer/heartbeat", { tok: S.t1, body: { lat, lng, acc: 8, streaming: true } });
   ok(await hb(12.0, 8.5)); ok(await hb(12.0, 8.5)); ok(await hb(12.001, 8.501)); // 2nd is the same spot, same minute: not repeated
   await new Promise((r) => setTimeout(r, 400));
@@ -112,18 +109,14 @@ test("tallies and location are logged and written to files", async () => {
   const root = path.join(data, "recordings", S.room.toLowerCase());
   const all = (d) => fs.readdirSync(path.join(root, d)).flatMap((x) => fs.readdirSync(path.join(root, d, x)).map((f) => path.join(root, d, x, f))).sort();
   const rows = (d) => all(d).flatMap((f) => fs.readFileSync(f, "utf8").trim().split("\n").slice(1));
-  assert.equal(fs.readFileSync(all("tally")[0], "utf8").split("\n")[0], "id,ts,code,party,added,total,src");
-  const tcsv = rows("tally");
-  assert.equal(tcsv.length, 4);
-  assert.match(tcsv[2], /,APC,30,50,voice$/);
-  assert.match(tcsv[3], /,APC,0,45,edit$/);
+  assert.equal(fs.readFileSync(all("location")[0], "utf8").split("\n")[0], "id,ts,code,lat,lng,acc");
   assert.equal(rows("location").length, 2);
-  assert.equal(ok(await api("storage/export", { tok: S.R, body: {} })).tally, 0, "nothing is written twice");
+  assert.equal(ok(await api("storage/export", { tok: S.R, body: {} })).location, 0, "nothing is written twice");
 });
 
 test("a room can choose an external drive; folders outside the allowed drives are refused", async () => {
   const usb = path.join(data, "usb-drive");
-  ok(await api("storage", { tok: S.R, method: "PUT", body: { kind: "local", local_base: usb, local_sub: "Ward Team 1", quality: "high", rec_video: true, rec_tally: true, rec_loc: true } }));
+  ok(await api("storage", { tok: S.R, method: "PUT", body: { kind: "local", local_base: usb, local_sub: "Ward Team 1", quality: "high", rec_video: true, rec_loc: true } }));
   const t = ok(await api("storage/test", { tok: S.R, body: {} }));
   assert.match(t.message, /Working/);
   assert.equal(ok(await api("observer/rec", { tok: S.t1 })).kbps, 1000);
@@ -136,7 +129,7 @@ test("a room can choose an external drive; folders outside the allowed drives ar
 });
 
 test("cloud bucket: signed uploads, test connection, secret never shown, retry when the cloud is down", async () => {
-  const ep = "http://127.0.0.1:" + fakePort, cfg = { kind: "s3", s3_endpoint: ep, s3_region: "eu-test-1", s3_bucket: "election-videos", s3_prefix: "kano/2027", s3_key_id: KEY, s3_secret: SECRET, quality: "standard", rec_video: true, rec_tally: true, rec_loc: true };
+  const ep = "http://127.0.0.1:" + fakePort, cfg = { kind: "s3", s3_endpoint: ep, s3_region: "eu-test-1", s3_bucket: "patrol-videos", s3_prefix: "kano/ops", s3_key_id: KEY, s3_secret: SECRET, quality: "standard", rec_video: true, rec_loc: true };
   assert.equal((await api("storage", { tok: S.R, method: "PUT", body: { ...cfg, s3_secret: "" } })).s, 400, "needs the secret the first time");
   ok(await api("storage", { tok: S.R, method: "PUT", body: cfg }));
   const st = ok(await api("storage", { tok: S.R }));
@@ -148,7 +141,7 @@ test("cloud bucket: signed uploads, test connection, secret never shown, retry w
   // a video piece goes to the bucket under <prefix>/<room>/video/<code>/…
   const r = await fetch(BASE + "/api/clip?kind=stream&seq=8&t=" + Date.now(), { method: "POST", headers: { Authorization: "Bearer " + S.t1, "Content-Type": "video/webm" }, body: Buffer.alloc(2500, 9) });
   assert.equal(r.status, 200);
-  const key = [...bucket.keys()].find((k) => k.includes("/election-videos/kano/2027/" + S.room.toLowerCase() + "/video/" + S.o1 + "/"));
+  const key = [...bucket.keys()].find((k) => k.includes("/patrol-videos/kano/ops/" + S.room.toLowerCase() + "/video/" + S.o1 + "/"));
   assert.ok(key, "uploaded to the bucket: " + [...bucket.keys()].join(","));
   assert.equal(bucket.get(key).length, 2500);
   // it can be downloaded through the app again
@@ -158,19 +151,19 @@ test("cloud bucket: signed uploads, test connection, secret never shown, retry w
   // the cloud goes down: the piece is accepted and kept on the server, then goes up by itself when the cloud is back
   seen.fail = true;
   const r2 = await fetch(BASE + "/api/clip?kind=stream&seq=9&t=" + Date.now(), { method: "POST", headers: { Authorization: "Bearer " + S.t1, "Content-Type": "video/webm" }, body: Buffer.alloc(1800, 7) });
-  assert.equal(r2.status, 200, "an observer is never told the upload failed because the cloud is down");
+  assert.equal(r2.status, 200, "an officer is never told the upload failed because the cloud is down");
   let s2 = ok(await api("storage", { tok: S.R }));
   assert.equal(s2.stats.waiting, 1); assert.ok(s2.cfg.last_err);
   seen.fail = false;
   for (let i = 0; i < 20 && s2.stats.waiting; i++) { await new Promise((r) => setTimeout(r, 700)); s2 = ok(await api("storage", { tok: S.R })); }
   assert.equal(s2.stats.waiting, 0, "waiting piece reached the cloud");
   assert.ok([...bucket.values()].some((b) => b.length == 1800));
-  // new tallies go to the bucket as CSV, too
-  ok(await api("observer/tally", { tok: S.t1, body: { party: "LP", v: 12, src: "manual" } }));
+  // the location trail goes to the bucket as CSV, too
+  ok(await api("observer/heartbeat", { tok: S.t1, body: { lat: 12.05, lng: 8.55, acc: 7, streaming: true } }));
   await new Promise((r) => setTimeout(r, 300));
-  assert.equal(ok(await api("storage/export", { tok: S.R, body: {} })).tally, 1);
-  const tk = [...bucket.keys()].find((k) => k.includes("/tally/"));
-  assert.match(bucket.get(tk).toString(), /LP,12,12,manual/);
+  assert.equal(ok(await api("storage/export", { tok: S.R, body: {} })).location, 1);
+  const tk = [...bucket.keys()].find((k) => k.includes("/location/"));
+  assert.match(bucket.get(tk).toString(), /,12.05,8.55,7\s*$/);
 });
 
 test("only the room itself, and only safe cloud addresses", async () => {
