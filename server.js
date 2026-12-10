@@ -30,17 +30,17 @@ const apkPath = (name) => {
 app.get("/download/app", (req, res) => {
   const p = apkPath("observer");
   if (!p) return res.status(404).type("text").send("The Observer Android app has not been published yet.");
-  res.download(p, "my-situation-room-observer.apk");
+  res.download(p, "state-security-observer.apk");
 });
 app.get("/download/room", (req, res) => {
   const p = apkPath("room");
   if (!p) return res.status(404).type("text").send("The Situation Room Android app has not been published yet.");
-  res.download(p, "my-situation-room-room.apk");
+  res.download(p, "state-security-room.apk");
 });
 app.get("/download/officer", (req, res) => {
   const p = apkPath("officer");
   if (!p) return res.status(404).type("text").send("The Officer Android app has not been published yet.");
-  res.download(p, "my-situation-room-officer.apk");
+  res.download(p, "state-security-officer.apk");
 });
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "landing", "index.html")));
 const { server } = require("./src/ws");
