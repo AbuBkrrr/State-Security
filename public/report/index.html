@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report an incident — State Security</title>
+<meta name="description" content="Report an incident to State Security. Your report reaches the command centre covering your area.">
+<style>
+  :root{--navy:#0a1322;--navy2:#0f1d33;--gold:#edc050;--blue:#2b6cb0;--ink:#eaf0f8;--muted:#9fb0c7;--line:rgba(237,192,80,.25);--red:#e53e3e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--navy);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:6px}
+  .brand .s{width:30px;height:30px;border-radius:8px;background:var(--gold);color:#1a1300;display:grid;place-items:center;font-weight:800}
+  h1{font-size:26px;margin:16px 0 4px}
+  .muted{color:var(--muted);font-size:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:16px 0 6px;font-weight:600}
+  input,select,textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--navy2);color:#fff;font-size:15px;font-family:inherit}
+  textarea{min-height:110px;resize:vertical}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:12px;font-weight:700;font-size:16px;border:0;cursor:pointer;margin-top:20px}
+  .btn-go{background:var(--gold);color:#1a1300}
+  .btn-sos{background:var(--red);color:#fff}
+  .types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  .type{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--navy2);text-align:center;font-size:14px;cursor:pointer}
+  .type.on{border-color:var(--gold);background:rgba(237,192,80,.12);color:var(--gold);font-weight:700}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  .ok{background:rgba(56,161,105,.14);border:1px solid #38a169;border-radius:12px;padding:18px;text-align:center;margin-top:18px;display:none}
+  .err{color:#fc8181;font-size:13px;min-height:16px;margin-top:10px}
+  .loc{font-size:12px;color:var(--muted);margin-top:6px}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="s">🛡</span> State Security</div>
+  <h1>Report an incident</h1>
+  <p class="muted">Your report goes straight to the command centre covering your area. In immediate danger, call your local emergency number first.</p>
+
+  <form id="f" onsubmit="return submitReport(event)">
+    <label>What is happening?</label>
+    <div class="types" id="types"></div>
+
+    <label for="state">State</label>
+    <select id="state" required><option value="">Select your state…</option></select>
+
+    <div class="row">
+      <div><label for="lga">LGA / area (optional)</label><input id="lga" placeholder="e.g. Dala"></div>
+    </div>
+
+    <label for="note">Describe it</label>
+    <textarea id="note" required placeholder="What is happening, where exactly, who is involved…"></textarea>
+
+    <div class="row">
+      <div><label for="name">Your name (optional)</label><input id="name" autocomplete="name" placeholder="Anonymous"></div>
+      <div><label for="phone">Phone (optional)</label><input id="phone" inputmode="tel" autocomplete="tel" placeholder="So they can call back"></div>
+    </div>
+
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);margin-top:16px"><input type="checkbox" id="useloc" style="width:auto" onchange="toggleLoc()"> Share my current location</label>
+    <div class="loc" id="locmsg"></div>
+
+    <button type="submit" class="btn btn-go" id="go">Send report</button>
+    <div class="err" id="err"></div>
+  </form>
+
+  <div class="ok" id="ok">
+    <div style="font-size:30px">✅</div>
+    <div style="font-weight:700;margin:8px 0 4px">Report sent</div>
+    <div class="muted">Thank you. The command centre covering your area has it. If you left a number they may call you back.</div>
+    <button class="btn btn-go" onclick="location.reload()" style="margin-top:16px">Send another</button>
+  </div>
+
+  <footer>State Security · reports are handled in confidence</footer>
+</div>
+
+<script>
+  var TYPES=["Emergency","Crime in progress","Suspicious activity","Missing person","Accident","Other"];
+  var picked="Emergency", coords=null;
+  var tc=document.getElementById("types");
+  TYPES.forEach(function(t){
+    var d=document.createElement("div");d.className="type"+(t==picked?" on":"");d.textContent=t;
+    d.onclick=function(){picked=t;[].forEach.call(tc.children,function(c){c.classList.toggle("on",c.textContent==t)});};
+    tc.appendChild(d);
+  });
+  fetch("/api/citizen/states").then(function(r){return r.json()}).then(function(j){
+    var s=document.getElementById("state");(j.states||[]).forEach(function(st){var o=document.createElement("option");o.value=o.textContent=st;s.appendChild(o);});
+  }).catch(function(){});
+  function toggleLoc(){
+    var m=document.getElementById("locmsg");
+    if(!document.getElementById("useloc").checked){coords=null;m.textContent="";return;}
+    if(!navigator.geolocation){m.textContent="Location not available on this device.";return;}
+    m.textContent="Getting your location…";
+    navigator.geolocation.getCurrentPosition(function(p){coords={lat:p.coords.latitude,lng:p.coords.longitude};m.textContent="📍 Location attached.";},
+      function(){m.textContent="Could not get location — you can still send the report.";document.getElementById("useloc").checked=false;},{enableHighAccuracy:true,timeout:8000});
+  }
+  function submitReport(e){
+    e.preventDefault();
+    var err=document.getElementById("err");err.textContent="";
+    var body={type:picked,state:document.getElementById("state").value,lga:document.getElementById("lga").value,
+      note:document.getElementById("note").value,name:document.getElementById("name").value,phone:document.getElementById("phone").value};
+    if(coords){body.lat=coords.lat;body.lng=coords.lng;}
+    if(!body.state){err.textContent="Please choose your state.";return false;}
+    if(!body.note.trim()){err.textContent="Please describe what is happening.";return false;}
+    var go=document.getElementById("go");go.disabled=true;go.textContent="Sending…";
+    fetch("/api/citizen/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+      .then(function(x){
+        if(!x.ok){throw new Error(x.j.error||"Could not send");}
+        document.getElementById("f").style.display="none";document.getElementById("ok").style.display="block";
+      })
+      .catch(function(ex){err.textContent="⚠️ "+ex.message;go.disabled=false;go.textContent="Send report";});
+    return false;
+  }
+</script>
+</body>
+</html>

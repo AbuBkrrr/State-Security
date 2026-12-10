@@ -873,6 +873,7 @@ async function loadAll(bg) {
     g("units"),
   ]);
   if (A.role == "cmd") DATA.rooms = await g("rooms");
+  if (A.role == "cmd") DATA.cz = await g("citizen/reports");
   if (heavy) {
     if (A.role == "cmd")
       [DATA.clips, DATA.bc, DATA.aud, DATA.set, DATA.cu, DATA.tn] = await Promise.all([

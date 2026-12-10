@@ -1,6 +1,6 @@
 const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
-for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "results", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers"]) require("./src/routes/" + r);
+for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "results", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen"]) require("./src/routes/" + r);
 // front-end libraries are served from this PC (no CDN dependency on election day)
 const V = { maxAge: "7d", immutable: true };
 for (const [u, d] of [
