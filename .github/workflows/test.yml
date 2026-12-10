@@ -1,0 +1,24 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read # least privilege: this workflow only reads the code
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.15-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get install -y postgresql-client-16 || sudo apt-get install -y postgresql-client
+      - run: npm test
+        env: { TEST_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/collation_test" }
+      # fail the build on known high/critical vulnerabilities in runtime dependencies
+      - name: Security audit (runtime deps)
+        run: npm audit --omit=dev --audit-level=high

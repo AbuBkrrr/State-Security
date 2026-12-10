@@ -1,0 +1,23 @@
+{
+  "name": "collation-observer-android",
+  "version": "2.0.0",
+  "private": true,
+  "description": "My Collation Center - Observer (Android)",
+  "scripts": {
+    "build": "sh build-www.sh",
+    "sync": "npm run build && cap sync android",
+    "open": "cap open android",
+    "android": "npm run build && cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "1.3.2",
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

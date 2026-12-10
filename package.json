@@ -1,0 +1,35 @@
+{
+  "name": "my-collation-center",
+  "version": "2.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "smoke": "node test/smoke.js",
+    "journey:ui": "node test/ui-journey.js",
+    "seed:demo": "node scripts/seed-demo.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fortawesome/fontawesome-free": "^6.7.2",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "jsqr": "^1.4.0",
+    "leaflet": "^1.9.4",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.20.2",
+    "marked": "^18.4.1",
+    "multer": "^2.0.2",
+    "pg": "^8.11.5",
+    "qrcode-generator": "^1.5.2",
+    "read-excel-file": "^5.8.8",
+    "vosk-browser": "^0.0.8",
+    "ws": "^8.23.2"
+  }
+}

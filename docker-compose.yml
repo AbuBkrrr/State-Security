@@ -1,0 +1,94 @@
+services:
+  db:
+    image: postgres:16.15-alpine
+    command: ["postgres","-c","max_connections=200","-c","shared_buffers=512MB","-c","synchronous_commit=on"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: collation
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d collation"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+  livekit:
+    image: livekit/livekit-server:v1.13.9
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: "${LK_KEY}: ${LK_SECRET}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          node_ip: ${PUBLIC_IP}
+        redis:
+          address: redis:6379
+    ports: ["7881:7881", "7882:7882/udp"]
+    depends_on: [redis]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/collation
+      JWT_SECRET: ${JWT_SECRET}
+      COMMAND_PASSCODE: ${COMMAND_PASSCODE}
+      PARTIES: ${PARTIES}
+      TURN_HOST: ${DOMAIN}
+      TURN_SECRET: ${TURN_SECRET}
+      LIVEKIT_URL: wss://${DOMAIN}/lk
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+      LIVEKIT_API_KEY: ${LK_KEY}
+      LIVEKIT_API_SECRET: ${LK_SECRET}
+      STT_URL: ${STT_URL:-}
+      GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      APP_NAME: ${APP_NAME:-My Collation Center}
+      DATA_DIR: /data
+      BACKUP_MINS: ${BACKUP_MINS:-30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-96}
+      PG_POOL: ${PG_POOL:-40}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      DROPBOX_APP_KEY: ${DROPBOX_APP_KEY:-}
+      DROPBOX_APP_SECRET: ${DROPBOX_APP_SECRET:-}
+    # all clips, EC8A photos, radio audio and database backups are kept in ./data/app on this PC
+    # RECORD_HOST_DIR: a folder or an external drive on this PC for observers' recordings (shown to Situation Rooms as /recordings)
+    volumes: ["./data/app:/data", "${RECORD_HOST_DIR:-./data/recordings}:/recordings"]
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      CADDY_TLS: ${CADDY_TLS:-}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddydata:/data"]
+    depends_on: [app, livekit]
+  egress:            # YouTube/Facebook/Twitch restream (enabled by COMPOSE_PROFILES=restream)
+    image: livekit/egress:v1.14.1
+    profiles: ["restream"]
+    restart: unless-stopped
+    cap_add: [SYS_ADMIN]
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LK_KEY}
+        api_secret: ${LK_SECRET}
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+    depends_on: [livekit, redis]
+  coturn:            # optional extra TURN relay, Linux only (COMPOSE_PROFILES=turn); LiveKit already relays over TCP 7881
+    image: coturn/coturn:4.6.3
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    command: ["-n","--log-file=stdout","--realm=${DOMAIN}","--use-auth-secret","--static-auth-secret=${TURN_SECRET}","--external-ip=${PUBLIC_IP}","--min-port=49160","--max-port=49200","--fingerprint","--no-cli"]
+volumes: {pgdata: {}, caddydata: {}}

@@ -1,0 +1,63 @@
+name: android
+# Builds the Observer and Situation Room Android APKs (the restricted dev container can't: Google's
+# SDK/Maven hosts are blocked there). The built APKs are committed to apks/ so a plain `git pull` on
+# the server publishes them on the landing page, and are also uploaded as downloadable artifacts.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mobile/**"
+      - "public/observer/**"
+      - "public/room/**"
+      - "public/officer/**"
+      - "public/shared/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - name: Add Android SDK packages
+        # GitHub's ubuntu runners ship the Android SDK (ANDROID_HOME preset); just add the versions we target.
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses >/dev/null 2>&1 || true
+          "$SDK" "platforms;android-36" "build-tools;36.0.0"
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix mobile ci
+      - name: Build APKs
+        run: |
+          chmod +x mobile/android/gradlew
+          sh mobile/build-apk.sh observer
+          sh mobile/build-apk.sh room
+          sh mobile/build-apk.sh officer
+          ls -la apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apks
+          path: apks/*.apk
+          if-no-files-found: error
+      - name: Commit APKs back to the branch
+        # main is protected (changes arrive by pull request), so the APKs are committed on the working
+        # branch and reach main through its pull request; on main the build is still uploaded as an artifact.
+        if: github.ref_name != 'main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f apks/observer.apk apks/room.apk apks/officer.apk
+          if git diff --cached --quiet; then
+            echo "APKs unchanged — nothing to commit."
+          else
+            git commit -m "Build Android APKs (observer + situation room + officer) [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
