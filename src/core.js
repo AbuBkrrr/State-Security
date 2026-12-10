@@ -192,7 +192,9 @@ create index if not exists tally_log_room on tally_log(room_id,id);
 create table if not exists loc_trail(id serial primary key,ts timestamptz default now(),code text,room_id text,lat float8,lng float8,acc int);
 create index if not exists loc_trail_room on loc_trail(room_id,id);
 create table if not exists radio_ctl(room_id text primary key references rooms(id),power bool default false,freq float8,mode text default 'fm',squelch int default 40,presets jsonb default '[]',updated_at timestamptz default now(),updated_by text,gw_seen timestamptz,gw_status jsonb);
-create table if not exists citizen_reports(id serial primary key,tenant text,state text,lga text,type text,note text,name text,phone text,lat float8,lng float8,status text default 'new',incident_id int,ts timestamptz default now());create index if not exists cr_tn on citizen_reports(tenant,ts);`;
+create table if not exists citizen_reports(id serial primary key,tenant text,state text,lga text,type text,note text,name text,phone text,lat float8,lng float8,status text default 'new',incident_id int,ts timestamptz default now());create index if not exists cr_tn on citizen_reports(tenant,ts);
+create table if not exists watchlist(id serial primary key,tenant text,kind text default 'person',name text,alias text,plate text,descr text,reason text,danger text default 'medium',status text default 'active',created_by text,ts timestamptz default now());create index if not exists wl_tn on watchlist(tenant,status);
+create table if not exists watch_hits(id serial primary key,tenant text,watch_id int references watchlist(id) on delete cascade,by_who text,note text,lat float8,lng float8,ts timestamptz default now());create index if not exists wh_tn on watch_hits(tenant,ts);`;
 // Row-level security: applied to the restricted role used inside authenticated requests.
 const RLS = `do $$ begin if not exists(select 1 from pg_roles where rolname='collation_app') then create role collation_app nologin; end if; end $$;
 do $$ begin execute format('grant collation_app to %I', current_user); exception when others then null; end $$;
@@ -220,6 +222,8 @@ ${[
   ]),
   ["tallies", "code in (select code from observers)"],
   ["citizen_reports", "tenant=app_tn()"],
+  ["watchlist", "tenant=app_tn()"],
+  ["watch_hits", "tenant=app_tn()"],
 ]
   .map(
     ([t, p]) =>

@@ -93,3 +93,32 @@ test("command advances status; other command cannot touch it", async () => {
   ok(await api("citizen/reports/" + id + "/status", { tok: S.kdop, body: { status: "closed" } }));
   assert.equal(ok(await api("citizen/reports", { tok: S.kano }))[0].status, "dispatched", "cross-tenant update blocked by RLS");
 });
+
+test("BOLO: add, manual search, tenant isolation", async () => {
+  ok(await api("watchlist", { tok: S.kano, body: { kind: "person", name: "John Doe", alias: "JD", reason: "Armed robbery", danger: "high" } }));
+  ok(await api("watchlist", { tok: S.kano, body: { kind: "vehicle", plate: "ABC123XY", descr: "Black SUV", danger: "medium" } }));
+  assert.equal((await api("watchlist", { tok: S.kano, body: { kind: "person" } })).s, 400, "person needs a name");
+  const l = ok(await api("watchlist", { tok: S.kano }));
+  assert.equal(l.length, 2);
+  // manual look-up
+  const byName = ok(await api("watchlist/search?q=john", { tok: S.kano }));
+  assert.equal(byName.matches.length, 1);
+  assert.equal(byName.matches[0].name, "John Doe");
+  const byPlate = ok(await api("watchlist/search?q=abc123", { tok: S.kano }));
+  assert.equal(byPlate.matches.length, 1, "plate match is case-insensitive");
+  assert.equal(ok(await api("watchlist/search?q=zzzzz", { tok: S.kano })).matches.length, 0);
+  // the other command sees none of it
+  assert.equal(ok(await api("watchlist", { tok: S.kdop })).length, 0);
+  assert.equal(ok(await api("watchlist/search?q=john", { tok: S.kdop })).matches.length, 0, "BOLO is tenant-isolated");
+});
+
+test("BOLO: sighting logging + clear", async () => {
+  const id = ok(await api("watchlist", { tok: S.kano })).find((w) => w.name === "John Doe").id;
+  ok(await api("watchlist/" + id + "/hit", { tok: S.kano, body: { note: "Seen at the north gate", lat: 12.0, lng: 8.5 } }));
+  const hits = ok(await api("watchlist/hits", { tok: S.kano }));
+  assert.ok(hits.length >= 1 && hits[0].watch_id === id);
+  // cross-tenant sighting on an unseen entry is refused
+  assert.equal((await api("watchlist/" + id + "/hit", { tok: S.kdop, body: { note: "x" } })).s, 404);
+  ok(await api("watchlist/" + id + "/status", { tok: S.kano, body: { status: "cleared" } }));
+  assert.equal(ok(await api("watchlist/search?q=john", { tok: S.kano })).matches.length, 0, "cleared entries drop out of search");
+});
