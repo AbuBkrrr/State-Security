@@ -56,7 +56,7 @@ app.post(
         return res.status(400).json({ error: "Ward " + b.ward + " has no Ward Officer (Officer 1) yet — name one in the observer-code form (Generate observer codes) first" });
     }
     let code;
-    do code = "OBS-" + (1000 + crypto.randomInt(9000)) + "-PU" + pu + "-" + abbr(b.state);
+    do code = "OBS-" + (1000 + crypto.randomInt(9000)) + "-P" + pu + "-" + abbr(b.state);
     while ((await q("select 1 from observers where code=$1", [code])).length);
     await q(
       "insert into observers(code,room_id,name,state,lga,ward,pu,reg,pu_name) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
@@ -129,14 +129,14 @@ app.post(
       codes = [];
     for (const w of want) {
       let c;
-      do c = "OBS-" + (1000 + crypto.randomInt(9000)) + "-PU" + puNorm(w.u.pu) + "-" + abbr(st);
+      do c = "OBS-" + (1000 + crypto.randomInt(9000)) + "-P" + puNorm(w.u.pu) + "-" + abbr(st);
       while (used.has(c));
       used.add(c);
       codes.push(c);
     }
     const clash = new Set((await q("select code from observers where code=any($1)", [codes])).map((x) => x.code));
     for (let i = 0; i < codes.length; i++)
-      while (clash.has(codes[i]) || codes.indexOf(codes[i]) != i) codes[i] = "OBS-" + (1000 + crypto.randomInt(9000)) + "-PU" + puNorm(want[i].u.pu) + "-" + abbr(st);
+      while (clash.has(codes[i]) || codes.indexOf(codes[i]) != i) codes[i] = "OBS-" + (1000 + crypto.randomInt(9000)) + "-P" + puNorm(want[i].u.pu) + "-" + abbr(st);
     await q(
       `insert into observers(code,room_id,name,state,lga,ward,pu,reg,pu_name)
        select t.c,$2,'',$3,t.l,t.w,t.p,t.r,t.n from unnest($1::text[],$4::text[],$5::text[],$6::text[],$7::int[],$8::text[]) as t(c,l,w,p,r,n)`,

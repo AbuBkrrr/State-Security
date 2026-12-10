@@ -194,8 +194,8 @@
         const obs = D.observers;
         opt("#s_lga", "All LGAs", uniq(obs.map((o) => o.lga)), SC.lga);
         opt("#s_ward", SC.lga ? "All wards" : "Ward (choose an LGA)", SC.lga ? uniq(obs.filter((o) => o.lga == SC.lga).map((o) => o.ward)) : [], SC.ward);
-        opt("#s_pu", SC.ward ? "All posts" : "Post (choose a ward)", SC.ward ? uniq(obs.filter((o) => o.lga == SC.lga && o.ward == SC.ward).map((o) => o.pu)) : [], SC.pu, (v) => "PU " + v);
-        $("#where").textContent = "· " + ([SC.lga, SC.ward, SC.pu && "PU " + SC.pu].filter(Boolean).join(" / ") || "all shared posts");
+        opt("#s_pu", SC.ward ? "All posts" : "Post (choose a ward)", SC.ward ? uniq(obs.filter((o) => o.lga == SC.lga && o.ward == SC.ward).map((o) => o.pu)) : [], SC.pu, (v) => "Post " + v);
+        $("#where").textContent = "· " + ([SC.lga, SC.ward, SC.pu && "Post " + SC.pu].filter(Boolean).join(" / ") || "all shared posts");
         // collation
         const pus = D.pus.filter(inScope),
           tot = Object.fromEntries(D.parties.map((p) => [p, 0]));
@@ -209,12 +209,12 @@
         // posts
         const lab = { pending: "No figures yet", single: "1 observer", partial: "Partial", matched: "Matched", disputed: "Disputed", resolved: "Resolved" };
         $("#pucount").textContent = pus.length + " shown";
-        $("#pus").innerHTML = pus.slice(0, 400).map((x) => `<div class="it ${SC.pu == x.pu && SC.ward == x.ward && SC.lga == x.lga ? "on" : ""}" onclick="openPU('${esc(x.key).replace(/'/g, "")}')"><div><b>PU ${esc(x.pu)}</b> ${esc(x.pu_name || "")}<small>${esc(x.lga)} / ${esc(x.ward)}</small></div><div style="text-align:right"><span class="pill ${x.verified ? "ok" : x.status == "disputed" ? "bad" : ""}">${x.verified ? "Verified" : lab[x.status] || x.status}</span><small>${x.total ? x.total.toLocaleString() + " votes" : ""}</small></div></div>`).join("") || '<div class="it muted">No posts here.</div>';
+        $("#pus").innerHTML = pus.slice(0, 400).map((x) => `<div class="it ${SC.pu == x.pu && SC.ward == x.ward && SC.lga == x.lga ? "on" : ""}" onclick="openPU('${esc(x.key).replace(/'/g, "")}')"><div><b>Post ${esc(x.pu)}</b> ${esc(x.pu_name || "")}<small>${esc(x.lga)} / ${esc(x.ward)}</small></div><div style="text-align:right"><span class="pill ${x.verified ? "ok" : x.status == "disputed" ? "bad" : ""}">${x.verified ? "Verified" : lab[x.status] || x.status}</span><small>${x.total ? x.total.toLocaleString() + " votes" : ""}</small></div></div>`).join("") || '<div class="it muted">No posts here.</div>';
         // feeds
         const fo = obs.filter(inScope),
           fresh = (o) => o.seen && Date.now() - new Date(o.seen) < 120000;
         $("#obscount").textContent = fo.filter(fresh).length + " online of " + fo.length;
-        $("#feeds").innerHTML = fo.slice(0, 400).map((o) => `<div class="it ${o.code == SEL ? "on" : ""}" onclick="pick('${o.code}')"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="dot ${o.streaming ? "s" : fresh(o) ? "a" : ""}"></span><div><b>${esc(o.code)}</b><small>${esc(o.lga)} / ${esc(o.ward)} / PU ${esc(o.pu)}</small></div></div><span class="pill">${o.streaming ? "Streaming" : fresh(o) ? "Online" : "Offline"}</span></div>`).join("") || '<div class="it muted">No observers here.</div>';
+        $("#feeds").innerHTML = fo.slice(0, 400).map((o) => `<div class="it ${o.code == SEL ? "on" : ""}" onclick="pick('${o.code}')"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="dot ${o.streaming ? "s" : fresh(o) ? "a" : ""}"></span><div><b>${esc(o.code)}</b><small>${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</small></div></div><span class="pill">${o.streaming ? "Streaming" : fresh(o) ? "Online" : "Offline"}</span></div>`).join("") || '<div class="it muted">No observers here.</div>';
         controls();
         // map
         layer.clearLayers();
@@ -223,7 +223,7 @@
           if (o.lat == null || o.lng == null) return;
           pts.push([o.lat, o.lng]);
           L.circleMarker([o.lat, o.lng], { radius: o.code == SEL ? 10 : 7, color: "#fff", weight: 2, fillColor: o.streaming ? "#ef4444" : fresh(o) ? "#22c55e" : "#64748b", fillOpacity: 1 })
-            .bindTooltip(o.code + " · " + o.lga + " PU " + o.pu)
+            .bindTooltip(o.code + " · " + o.lga + " Post " + o.pu)
             .on("click", () => pick(o.code))
             .addTo(layer);
         });
@@ -237,7 +237,7 @@
       function controls() {
         const o = D.observers.find((x) => x.code == SEL),
           i = D.observers.filter(inScope).findIndex((x) => x.code == SEL);
-        $("#feedname").textContent = o ? "· " + o.code + " · " + o.lga + " PU " + o.pu : "· choose an observer below or on the map";
+        $("#feedname").textContent = o ? "· " + o.code + " · " + o.lga + " Post " + o.pu : "· choose an observer below or on the map";
         $("#vc").innerHTML = !o
           ? ""
           : `${ROOM ? `<button class="r" onclick="stop();draw()"><i class="fas fa-stop"></i> Stop</button>` : `<button class="g" onclick="watch()" ${D.lk ? "" : "disabled"}><i class="fas fa-play"></i> Watch live</button>`}${D.talkback && ROOM ? `<button class="${MIC ? "r" : "o"}" onclick="talk()"><i class="fas fa-microphone${MIC ? "" : "-slash"}"></i> ${MIC ? "Talking — tap to mute" : "Talk to observer"}</button>` : ""}<button class="o" onclick="step(-1)" ${i > 0 ? "" : "disabled"}><i class="fas fa-chevron-left"></i> Previous</button><button class="o" onclick="step(1)" ${i >= 0 && i < D.observers.filter(inScope).length - 1 ? "" : "disabled"}>Next <i class="fas fa-chevron-right"></i></button>${D.lk ? "" : '<span class="muted" style="align-self:center">Live video is not enabled on this server.</span>'}`;

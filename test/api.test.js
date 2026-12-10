@@ -78,8 +78,8 @@ test("setup: two Command Centers, three rooms, observers", async () => {
   S.o2 = await gen(S.RA, "Kano", "Dala");
   S.o3 = await gen(S.RA2, "Kano", "Fagge");
   S.o4 = await gen(S.RB, "Kaduna", "Zaria");
-  assert.match(S.o1, /^OBS-\d{4}-PU001-KN$/);
-  assert.match(S.o4, /^OBS-\d{4}-PU001-KD$/);
+  assert.match(S.o1, /^OBS-\d{4}-P001-KN$/);
+  assert.match(S.o4, /^OBS-\d{4}-P001-KD$/);
   assert.match(S.RB.id, /^SR-KD-/);
 });
 

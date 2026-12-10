@@ -75,7 +75,7 @@
       k = kindOf(o);
     return `<div class="wt wt-${k}" data-code="${esc(o.code)}" onclick="Wall.open(this.dataset.code)" title="Click to expand"><div class="wslot"></div><div class="wph">${TEXT[k]}</div><span class="wb">${LABEL[k]}</span>${
       k == "live" ? `<button class="wm" data-code="${esc(o.code)}" title="Sound is off — click to listen" onclick="event.stopPropagation();Wall.mute(this.dataset.code)">🔇</button>` : ""
-    }<div class="wl"><b>PU ${esc(o.pu)}</b> ${esc(o.pu_name || "")}<span>${esc(o.ward || "")}${g.all.length > 1 ? " · " + esc(o.name || o.code.slice(-9)) + " (" + g.all.length + " observers)" : ""}</span></div></div>`;
+    }<div class="wl"><b>Post ${esc(o.pu)}</b> ${esc(o.pu_name || "")}<span>${esc(o.ward || "")}${g.all.length > 1 ? " · " + esc(o.name || o.code.slice(-9)) + " (" + g.all.length + " observers)" : ""}</span></div></div>`;
   };
 
   W.view = () => {
@@ -284,7 +284,7 @@
       k = kindOf(o),
       m = document.createElement("div");
     m.id = "wbig";
-    m.innerHTML = `<div class="wbc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px"><div><b style="font-size:16px">PU ${esc(o.pu)} ${esc(o.pu_name || "")}</b><div style="font-size:12px;color:#a0aec0">${esc(o.ward || "")} · ${esc(o.lga || "")} · ${esc(o.name || "")} <span class="mono">${esc(o.code)}</span></div></div><button id="wx">✕ Close</button></div>
+    m.innerHTML = `<div class="wbc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px"><div><b style="font-size:16px">Post ${esc(o.pu)} ${esc(o.pu_name || "")}</b><div style="font-size:12px;color:#a0aec0">${esc(o.ward || "")} · ${esc(o.lga || "")} · ${esc(o.name || "")} <span class="mono">${esc(o.code)}</span></div></div><button id="wx">✕ Close</button></div>
       <div style="position:relative"><video autoplay playsinline muted></video><div id="wmsg" style="position:absolute;inset:0;display:${k == "live" ? "none" : "flex"};align-items:center;justify-content:center;color:#a0aec0;text-align:center;padding:16px">${TEXT[k]}</div></div>
       <div class="wbm"><button id="wsnd">🔇 Sound off</button><button id="wtalk" ${k == "live" ? "" : "disabled"}>🎤 Hold to talk</button>${
         o.streaming ? '<button id="wend">⏹ End live video</button>' : o.bound ? '<button id="wreq">📡 Request live video</button>' : ""
