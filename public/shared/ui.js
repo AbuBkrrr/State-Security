@@ -777,7 +777,7 @@ function roomDash(rid, ro) {
     inc: DATA.inc.filter((i) => i.room_id == rid),
     units: DATA.units.filter((u) => u.room_id == rid),
   };
-  return `<div class="dashboard-grid"><div class="col">${cardSearch(0, all)}${cardMap(l, "<span>🔵 Patrol Unit</span>")}${cardDispatch(rid, ro)}</div><div class="col">${cardFeed(ro)}${cardColl()}${ro ? cardRadioView() : cardRadio()}${cardMsgs(ro ? null : [["robs:" + rid, "All my observers"], ...all.map((o) => ["obs:" + o.code, o.code]), ["CMD", "Command Center"]])}</div></div>`;
+  return `<div class="dashboard-grid"><div class="col">${cardSearch(0, all)}${cardMap(l, "<span>🔵 Patrol Unit</span>")}${cardDispatch(rid, ro)}</div><div class="col">${cardFeed(ro)}${ro ? cardRadioView() : cardRadio()}${cardMsgs(ro ? null : [["robs:" + rid, "All my observers"], ...all.map((o) => ["obs:" + o.code, o.code]), ["CMD", "Command Center"]])}</div></div>`;
 }
 // ---------- contacts / data / audit ----------
 function tabContacts() {
@@ -1218,7 +1218,7 @@ async function officerSheet() {
   w.innerHTML = `<div class="card" style="max-width:760px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><i class="fas fa-clipboard-check"></i> Officer sign-ins (${l.length})</h3></div>${l.length ? `<div style="overflow:auto"><table><tr><th>Level</th><th>Officer</th><th>Area</th><th>Code</th><th>Passcode</th><th></th></tr>${l.map((o, i) => `<tr><td><span class="otag otag-${o.level}">${esc(o.tag)}</span></td><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.phone || "")}</span></td><td>${esc([o.lga, o.ward].filter(Boolean).join(" › ") || o.state || "All states")}</td><td class="mono">${esc(o.code)}</td><td class="mono">${o.passcode ? esc(o.passcode) : '<span class="muted">changed</span>'}</td><td><button class="btn btn-sm btn-outline" data-i="${i}">Details</button></td></tr>`).join("")}</table></div>` : '<div class="muted">No collation officers yet. Name them when you create a Command Center, a Situation Room or observer codes.</div>'}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="osp"${l.length ? "" : " disabled"}><i class="fas fa-print"></i> Print all QR cards</button><button class="btn btn-outline" id="osc"${l.length ? "" : " disabled"}><i class="fas fa-copy"></i> Copy all</button><button class="btn btn-outline" id="osd">Close</button></div></div>`;
   document.body.appendChild(w);
   w.querySelector("#osd").onclick = () => w.remove();
-  w.querySelector("#osp").onclick = () => printCreds("Collation officer sign-in sheets", l.map(card));
+  w.querySelector("#osp").onclick = () => printCreds("Officer sign-in sheets", l.map(card));
   w.querySelector("#osc").onclick = () => {
     navigator.clipboard?.writeText(l.map((o) => credText(card(o))).join("\n\n"));
     toast("📋 All officer sign-ins copied");
