@@ -1,6 +1,6 @@
-const { qsys, crypto, SECRET, PARTIES, h, app, auth, bus, aud } = require("../core");
+const { qsys, crypto, SECRET, h, app, auth, bus, aud } = require("../core");
 // ---- Working without internet.
-// 1. Hold & forward: an observer's phone keeps its GPS trail and every action (tally, correction, incident) with the real time
+// 1. Hold & forward: an observer's phone keeps its GPS trail and every action (location, incident) with the real time
 //    it happened, and sends them when signal returns. Each action has an id, so it can never count twice.
 // 2. Phone-to-phone relay: with no signal, observer phones near each other (Bluetooth / Wi-Fi, Android app) pass each other's
 //    actions along. Each action is encrypted with a key only that observer and this server know, so the phones that carry it can
@@ -19,24 +19,6 @@ async function applyOp(o, op, via) {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat == 0 && lng == 0)) return false;
     await qsys("insert into loc_trail(code,room_id,lat,lng,acc,ts) values($1,$2,$3,$4,$5,to_timestamp($6/1000.0))", [o.code, o.room_id, lat, lng, acc, at]);
     await qsys("update observers set lat=$2,lng=$3,acc=$4,seen=to_timestamp($5/1000.0),via=$6 where code=$1 and (seen is null or seen<=to_timestamp($5/1000.0))", [o.code, lat, lng, acc, at, via]);
-    return true;
-  }
-  if (k == "tally") {
-    const party = String(op.party), v = op.v;
-    if (!PARTIES.includes(party) || !Number.isInteger(v) || v < 0 || v > 100000) return false;
-    const src = String(op.src || "manual").slice(0, 12), [r] = await qsys(
-      `insert into tallies(code,party,v,hist) values($1,$2,$3,jsonb_build_array(jsonb_build_object('v',$3::int,'add',$3::int,'ts',$4::bigint,'src',$5::text)))
-       on conflict (code,party) do update set v=tallies.v+excluded.v,
-         hist=tallies.hist||jsonb_build_array(jsonb_build_object('v',tallies.v+excluded.v,'add',excluded.v,'ts',$4::bigint,'src',$5::text)) returning v`, [o.code, party, v, at, src]);
-    await qsys("insert into tally_log(code,room_id,party,added,total,src,ts) values($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0))", [o.code, o.room_id, party, v, r.v, src, at]);
-    return true;
-  }
-  if (k == "edit") {
-    const party = String(op.party), v = op.v;
-    if (!PARTIES.includes(party) || !Number.isInteger(v) || v < 0 || v > 100000) return false;
-    const r = await qsys("update tallies set v=$3,edits=edits+1,hist=hist||$4::jsonb where code=$1 and party=$2 returning 1", [o.code, party, v, JSON.stringify([{ v, ts: at, src: "edit" }])]);
-    if (!r.length) return false;
-    await qsys("insert into tally_log(code,room_id,party,added,total,src,ts) values($1,$2,$3,0,$4,'edit',to_timestamp($5/1000.0))", [o.code, o.room_id, party, v, at]);
     return true;
   }
   if (k == "inc") {

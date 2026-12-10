@@ -39,11 +39,6 @@ if (E.JWT_SECRET && (E.JWT_SECRET.length < 24 || /change|changeme|example|placeh
     process.exit(1);
   } else console.warn("WARNING: " + msg);
 }
-// Mockup order first, then the other registered parties. Override with PARTIES=... (comma separated codes).
-const PARTIES = (E.PARTIES || "APC,PDP,NNPP,ADC,NDC,LP,SDP,APGA,YPP,AA,A,AAC,ADP,APM,APP,BP,NRM,PRP,YP,ZLP")
-  .split(",")
-  .map((s) => s.trim().toUpperCase())
-  .filter(Boolean);
 const STATES = [
   "Abia",
   "Adamawa",
@@ -137,7 +132,6 @@ const h = (f) => (req, res) =>
 const SCHEMA = `create table if not exists settings(k text primary key,v text);
 create table if not exists rooms(id text primary key,name text,state text,scope text,operator text,pass_hash text,status text default 'inactive',activated_at timestamptz,last_seen timestamptz);
 create table if not exists observers(code text primary key,room_id text references rooms(id),name text,state text,lga text,ward text,pu text,reg int default 500,active bool default true,lat float8,lng float8,seen timestamptz,streaming bool default false);
-create table if not exists tallies(code text references observers(code),party text,v int,edits int default 0,hist jsonb default '[]',primary key(code,party));
 create table if not exists incidents(id serial primary key,code text,room_id text,lga text,pu text,lat float8,lng float8,type text,note text,status text default 'new',unit text,ts timestamptz default now());
 create table if not exists messages(id serial primary key,from_id text,to_scope text,text text,cmd text,ts timestamptz default now(),ack jsonb default '[]');
 create table if not exists contacts(id serial primary key,room_id text,name text,phone text,role text,level text,state text,loc text);
@@ -149,8 +143,6 @@ create table if not exists locations(state text,lga text,ward text,pu text,reg i
 create index if not exists loc_i on locations(state,lga,ward);
 alter table locations add column if not exists name text;alter table observers add column if not exists pu_name text;alter table observers add column if not exists pend int default 0;
 create table if not exists officers(id serial primary key,tenant text,level text,name text,phone text,state text,lga text,ward text,code text unique,pass_hash text,active bool default true,seen timestamptz,ts timestamptz default now());
-create table if not exists officer_confirms(id serial primary key,tenant text,officer_id int references officers(id) on delete cascade,ckey text,act text,fig jsonb,orig jsonb,ts timestamptz default now(),unique(officer_id,ckey));
-create table if not exists officer_manual(id serial primary key,tenant text,officer_id int references officers(id) on delete cascade,area text,fig jsonb,boxes int,note text,revs int default 0,ts timestamptz default now(),unique(officer_id,area));
 alter table officers add column if not exists pass_enc text;
 alter table rooms add column if not exists pass_enc text;alter table observers add column if not exists via text;create table if not exists mesh_seen(code text,id text,ts timestamptz default now(),primary key(code,id));
 create table if not exists cmd_users(id serial primary key,name text unique,pass_hash text,active bool default true);
@@ -163,14 +155,11 @@ alter table rooms add column if not exists tenant text;alter table contacts add 
 alter table radio add column if not exists freq text,add column if not exists talkgroup text,add column if not exists unit text,add column if not exists audio_path text,add column if not exists code text;
 alter table observers add column if not exists device_hash text,add column if not exists pin_hash text,add column if not exists live_req bool default false;
 alter table cmd_users add column if not exists totp text,add column if not exists totp_pending text;
-create table if not exists pu_results(room_id text references rooms(id),state text,lga text,ward text,pu text,final jsonb,by_who text,note text,src text,ts timestamptz default now(),primary key(room_id,state,lga,ward,pu));
-create table if not exists ec8a(id serial primary key,code text,room_id text,state text,lga text,ward text,pu text,path text,sha256 text,ts timestamptz default now());
 create index if not exists obs_room_i on observers(room_id);create index if not exists obs_pu_i on observers(state,lga,ward,pu);
-create index if not exists tal_code_i on tallies(code);create index if not exists inc_room_i on incidents(room_id);
+create index if not exists inc_room_i on incidents(room_id);
 create index if not exists clip_room_i on clips(room_id);create index if not exists radio_room_i on radio(room_id,id);
 create index if not exists msg_tn_i on messages(tenant,id);create index if not exists aud_tn_i on audit(tenant,id);
-create index if not exists ec8a_room_i on ec8a(room_id,state,lga,ward,pu);
-alter table observers add column if not exists acc float8,add column if not exists ec_reg int,add column if not exists ec_acc int;
+alter table observers add column if not exists acc float8;
 alter table radio add column if not exists source text,add column if not exists system text;
 create table if not exists pitch_views(id serial primary key,ts timestamptz default now(),ref text,device text,os text,browser text,ua text,referrer text,screen text,tz text,iph text);
 create index if not exists pitch_ts on pitch_views(ts);
@@ -184,11 +173,9 @@ alter table tenants add column if not exists archived bool default false;alter t
 alter table pitch_views add column if not exists vid text,add column if not exists dsig text;alter table pitch_leads add column if not exists vid text;
 create table if not exists watch_views(sid text primary key,ts timestamptz default now(),updated timestamptz default now(),ref text,vid text,dsig text,device text,os text,browser text,referrer text,iph text,played bool default false,secs real default 0,max_pos real default 0,dur real default 0,cta bool default false);
 create index if not exists watch_ts on watch_views(ts);
-create table if not exists room_storage(room_id text primary key references rooms(id) on delete cascade,kind text default 'local',local_base text,local_sub text,s3_endpoint text,s3_region text,s3_bucket text,s3_prefix text,s3_key_id text,s3_secret text,quality text default 'standard',rec_video bool default true,rec_tally bool default true,rec_loc bool default true,tally_exp int default 0,loc_exp int default 0,last_ok timestamptz,last_err text,last_err_at timestamptz,last_export timestamptz,updated_at timestamptz default now());
+create table if not exists room_storage(room_id text primary key references rooms(id) on delete cascade,kind text default 'local',local_base text,local_sub text,s3_endpoint text,s3_region text,s3_bucket text,s3_prefix text,s3_key_id text,s3_secret text,quality text default 'standard',rec_video bool default true,rec_loc bool default true,loc_exp int default 0,last_ok timestamptz,last_err text,last_err_at timestamptz,last_export timestamptz,updated_at timestamptz default now());
 alter table room_storage add column if not exists oauth_provider text;alter table room_storage add column if not exists oauth_refresh text;alter table room_storage add column if not exists oauth_account text;
 alter table clips add column if not exists dest text default 'legacy',add column if not exists rkey text,add column if not exists bytes int default 0,add column if not exists seq int,add column if not exists started timestamptz;
-create table if not exists tally_log(id serial primary key,ts timestamptz default now(),code text,room_id text,party text,added int,total int,src text);
-create index if not exists tally_log_room on tally_log(room_id,id);
 create table if not exists loc_trail(id serial primary key,ts timestamptz default now(),code text,room_id text,lat float8,lng float8,acc int);
 create index if not exists loc_trail_room on loc_trail(room_id,id);
 create table if not exists radio_ctl(room_id text primary key references rooms(id),power bool default false,freq float8,mode text default 'fm',squelch int default 40,presets jsonb default '[]',updated_at timestamptz default now(),updated_by text,gw_seen timestamptz,gw_status jsonb);
@@ -210,18 +197,15 @@ ${[
   // per-Command-Center settings are keyed "name:TENANT"; platform-wide ones have no colon
   ["settings", "k !~ ':' or split_part(k,':',2)=coalesce(app_tn(),'')"],
   ["officers", "tenant=app_tn()"],
-  ["officer_confirms", "tenant=app_tn()"],
-  ["officer_manual", "tenant=app_tn()"],
   ["cmd_users", "tenant=app_tn()"],
   ["messages", "tenant=app_tn()"],
   ["audit", "tenant=app_tn()"],
   ["shares", "tenant=app_tn() and (app_room() is null or room_id=app_room())"],
   ["contacts", "tenant=app_tn() and (app_room() is null or room_id is null or room_id=app_room())"],
-  ...["observers", "incidents", "units", "clips", "radio", "radio_keys", "radio_ctl", "pu_results", "ec8a", "room_storage", "tally_log", "loc_trail"].map((t) => [
+  ...["observers", "incidents", "units", "clips", "radio", "radio_keys", "radio_ctl", "room_storage", "loc_trail"].map((t) => [
     t,
     "room_id in (select id from rooms)",
   ]),
-  ["tallies", "code in (select code from observers)"],
   ["citizen_reports", "tenant=app_tn()"],
   ["watchlist", "tenant=app_tn()"],
   ["watch_hits", "tenant=app_tn()"],
@@ -458,4 +442,4 @@ const unseal = (x) => {
     return null;
   }
 };
-module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,PARTIES,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};
+module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};

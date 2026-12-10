@@ -155,12 +155,11 @@
       function shell() {
         $("#app").innerHTML = `<div class="wrap"><div class="top"><h1><i class="fas fa-shield-halved" style="color:#3b82f6"></i><span id="ttl"></span></h1><div class="tags"><span class="tag live"><i class="fas fa-circle"></i> LIVE</span><span class="tag"><i class="fas fa-eye"></i> View only</span><span class="tag" id="clock"></span></div></div>
           <div class="nav"><select id="s_lga" onchange="go('lga',this.value)"></select><select id="s_ward" onchange="go('ward',this.value)"></select><select id="s_pu" onchange="go('pu',this.value)"></select></div>
+          <div class="muted" id="where" style="margin:0 0 6px"></div>
           <div class="grid"><div class="col">
-            <div class="card"><h2><span><i class="fas fa-chart-column"></i> Live collation <span class="muted" id="where"></span></span></h2><div class="stats" id="stats"></div><div id="bars"></div><div class="muted" style="margin-top:8px">Figures arrive as observers report them, highest first. A post is <b>verified</b> when two observers agree and a result-sheet photo is on file.</div></div>
-            <div class="card"><h2><span><i class="fas fa-list-check"></i> Posts</span><span class="muted" id="pucount"></span></h2><div class="list" id="pus" style="margin-top:0;max-height:300px"></div></div>
-          </div><div class="col">
             <div class="card"><h2><span><i class="fas fa-video"></i> Live feed <span class="muted" id="feedname"></span></span></h2><video id="vid" playsinline autoplay></video><div class="vc" id="vc"></div><div class="list" id="feeds"></div></div>
-            <div class="card"><h2><span><i class="fas fa-map-location-dot"></i> Observers on the map</span><span class="muted" id="obscount"></span></h2><div id="map"></div></div>
+          </div><div class="col">
+            <div class="card"><h2><span><i class="fas fa-map-location-dot"></i> Officers on the map</span><span class="muted" id="obscount"></span></h2><div id="map"></div></div>
           </div></div></div>`;
         map = L.map("map", { zoomControl: true, attributionControl: true }).setView([9.08, 8.68], 6);
         const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map),
@@ -175,14 +174,6 @@
         fitted = "";
         draw();
       }
-      function openPU(key) {
-        const p = D.pus.find((x) => x.key == key);
-        if (!p) return;
-        SC = { lga: p.lga, ward: p.ward, pu: p.pu };
-        fitted = "";
-        draw();
-        if (p.codes[0]) pick(p.codes[0]);
-      }
       function draw() {
         if (!D) return;
         $("#ttl").textContent = D.label;
@@ -196,20 +187,6 @@
         opt("#s_ward", SC.lga ? "All wards" : "Ward (choose an LGA)", SC.lga ? uniq(obs.filter((o) => o.lga == SC.lga).map((o) => o.ward)) : [], SC.ward);
         opt("#s_pu", SC.ward ? "All posts" : "Post (choose a ward)", SC.ward ? uniq(obs.filter((o) => o.lga == SC.lga && o.ward == SC.ward).map((o) => o.pu)) : [], SC.pu, (v) => "Post " + v);
         $("#where").textContent = "· " + ([SC.lga, SC.ward, SC.pu && "Post " + SC.pu].filter(Boolean).join(" / ") || "all shared posts");
-        // collation
-        const pus = D.pus.filter(inScope),
-          tot = Object.fromEntries(D.parties.map((p) => [p, 0]));
-        pus.forEach((x) => x.fig && Object.entries(x.fig).forEach(([p, v]) => (tot[p] = (tot[p] || 0) + v)));
-        const rows = Object.entries(tot).sort((a, b) => b[1] - a[1]).filter(([p, v], i) => v > 0 || i < 6),
-          max = Math.max(1, ...rows.map((r) => r[1])),
-          sum = rows.reduce((s, r) => s + r[1], 0),
-          rep = pus.filter((x) => x.status != "pending").length;
-        $("#stats").innerHTML = `<div><b>${sum.toLocaleString()}</b><span class="muted">votes counted</span></div><div><b>${rep}/${pus.length}</b><span class="muted">posts reporting</span></div><div><b>${pus.filter((x) => x.verified).length}</b><span class="muted">verified</span></div>`;
-        $("#bars").innerHTML = rows.map(([p, v]) => `<div class="row"><b>${esc(p)}</b><div class="bar"><div style="width:${Math.round((v / max) * 100)}%"></div></div><div class="num">${v.toLocaleString()}</div></div>`).join("");
-        // posts
-        const lab = { pending: "No figures yet", single: "1 observer", partial: "Partial", matched: "Matched", disputed: "Disputed", resolved: "Resolved" };
-        $("#pucount").textContent = pus.length + " shown";
-        $("#pus").innerHTML = pus.slice(0, 400).map((x) => `<div class="it ${SC.pu == x.pu && SC.ward == x.ward && SC.lga == x.lga ? "on" : ""}" onclick="openPU('${esc(x.key).replace(/'/g, "")}')"><div><b>Post ${esc(x.pu)}</b> ${esc(x.pu_name || "")}<small>${esc(x.lga)} / ${esc(x.ward)}</small></div><div style="text-align:right"><span class="pill ${x.verified ? "ok" : x.status == "disputed" ? "bad" : ""}">${x.verified ? "Verified" : lab[x.status] || x.status}</span><small>${x.total ? x.total.toLocaleString() + " votes" : ""}</small></div></div>`).join("") || '<div class="it muted">No posts here.</div>';
         // feeds
         const fo = obs.filter(inScope),
           fresh = (o) => o.seen && Date.now() - new Date(o.seen) < 120000;

@@ -1,6 +1,6 @@
 const {qsys,q,seal,unseal,DATA,fs,path,h,app,auth,aud,E,jwt,SECRET,crypto} = require("../core");
 const S = require("../storage"), D = require("../drivers"), dns = require("dns").promises, net = require("net");
-// ---- Recording storage: every video the observers stream, their tallies and their location trail are saved to the place the
+// ---- Recording storage: every video the observers stream and their location trail are saved to the place the
 // Situation Room chooses (a folder on the server / a mounted drive, or an S3-compatible cloud bucket). ----
 const QUAL = { low: 250, standard: 500, high: 1000 };
 const ROW = "select * from room_storage where room_id=$1";
@@ -74,17 +74,13 @@ async function retryPending() {
     } catch (e) { mark(c.room_id, e.message); }
   }
 }
-// ---- tally and location files (CSV), written in batches
+// ---- location files (CSV), written in batches
 const csvq = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
 const csv = (head, rows) => head.join(",") + "\n" + rows.map((r) => head.map((k) => csvq(r[k])).join(",")).join("\n") + "\n";
 async function exportRoom(rid) {
   await qsys("insert into room_storage(room_id) values($1) on conflict do nothing", [rid]);
-  const row = await getRow(rid), d = dest(row, rid), now = new Date(), out = { tally: 0, location: 0 };
+  const row = await getRow(rid), d = dest(row, rid), now = new Date(), out = { location: 0 };
   try {
-    if (row.rec_tally) {
-      const r = await qsys("select id,ts,code,party,added,total,src from tally_log where room_id=$1 and id>$2 order by id limit 20000", [rid, row.tally_exp]);
-      if (r.length) { await put(d, `tally/${day(now)}/${stamp(now)}_${r[0].id}-${r[r.length - 1].id}.csv`, Buffer.from(csv(["id", "ts", "code", "party", "added", "total", "src"], r)), "text/csv"); await qsys("update room_storage set tally_exp=$2 where room_id=$1", [rid, r[r.length - 1].id]); out.tally = r.length; }
-    }
     if (row.rec_loc) {
       const r = await qsys("select id,ts,code,lat,lng,acc from loc_trail where room_id=$1 and id>$2 order by id limit 50000", [rid, row.loc_exp]);
       if (r.length) { await put(d, `location/${day(now)}/${stamp(now)}_${r[0].id}-${r[r.length - 1].id}.csv`, Buffer.from(csv(["id", "ts", "code", "lat", "lng", "acc"], r)), "text/csv"); await qsys("update room_storage set loc_exp=$2 where room_id=$1", [rid, r[r.length - 1].id]); out.location = r.length; }
@@ -98,21 +94,21 @@ async function cycle() {
   if (busy) return; busy = true;
   try {
     await retryPending();
-    for (const r of await qsys("select r.id from rooms r where exists(select 1 from tally_log t where t.room_id=r.id) or exists(select 1 from loc_trail l where l.room_id=r.id)")) await exportRoom(r.id).catch(() => {});
+    for (const r of await qsys("select r.id from rooms r where exists(select 1 from loc_trail l where l.room_id=r.id)")) await exportRoom(r.id).catch(() => {});
   } catch (e) { console.error("storage cycle:", e.message); } finally { busy = false; }
 }
 if (!process.env.NO_STORAGE_TIMER) setInterval(cycle, +E.STORAGE_CYCLE_MS || 120000).unref();
 
 // ---- the Situation Room's settings
-const publicCfg = (r) => !r ? null : { kind: r.kind, local_base: r.local_base, local_sub: r.local_sub, s3_endpoint: r.s3_endpoint, s3_region: r.s3_region, s3_bucket: r.s3_bucket, s3_prefix: r.s3_prefix, s3_key_id: r.s3_key_id, has_secret: !!r.s3_secret, oauth_provider: r.oauth_provider, oauth_account: r.oauth_account, connected: !!(r.oauth_refresh && r.oauth_provider == r.kind), quality: r.quality, rec_video: r.rec_video, rec_tally: r.rec_tally, rec_loc: r.rec_loc, last_ok: r.last_ok, last_err: r.last_err, last_err_at: r.last_err_at, last_export: r.last_export };
-const DEF = { kind: "local", quality: "standard", rec_video: true, rec_tally: true, rec_loc: true };
+const publicCfg = (r) => !r ? null : { kind: r.kind, local_base: r.local_base, local_sub: r.local_sub, s3_endpoint: r.s3_endpoint, s3_region: r.s3_region, s3_bucket: r.s3_bucket, s3_prefix: r.s3_prefix, s3_key_id: r.s3_key_id, has_secret: !!r.s3_secret, oauth_provider: r.oauth_provider, oauth_account: r.oauth_account, connected: !!(r.oauth_refresh && r.oauth_provider == r.kind), quality: r.quality, rec_video: r.rec_video, rec_loc: r.rec_loc, last_ok: r.last_ok, last_err: r.last_err, last_err_at: r.last_err_at, last_export: r.last_export };
+const DEF = { kind: "local", quality: "standard", rec_video: true, rec_loc: true };
 app.get("/api/storage", auth("room"), h(async (req, res) => {
   const rid = req.u.id, row = await getRow(rid);
   const [st] = await qsys(`select (select count(*)::int from clips where room_id=$1 and ts>now()-interval '24 hours' and dest<>'lost') clips24,
       (select coalesce(sum(bytes),0)::float8 from clips where room_id=$1 and ts>now()-interval '24 hours') bytes24,
       (select count(*)::int from clips where room_id=$1 and dest='pending') waiting,
-      (select count(*)::int from tally_log where room_id=$1 and id>$2) tally_wait,(select count(*)::int from loc_trail where room_id=$1 and id>$3) loc_wait,
-      (select count(*)::int from tally_log where room_id=$1) tally_all,(select count(*)::int from loc_trail where room_id=$1) loc_all`, [rid, row?.tally_exp || 0, row?.loc_exp || 0]);
+      (select count(*)::int from loc_trail where room_id=$1 and id>$2) loc_wait,
+      (select count(*)::int from loc_trail where room_id=$1) loc_all`, [rid, row?.loc_exp || 0]);
   res.json({ cfg: publicCfg(row) || DEF, saved: !!row, bases: S.bases(DATA), where: !row || row.kind == "local" ? dest(row, rid).dir : "cloud", providers: Object.fromEntries(D.OAUTH.map((k) => [k, D.ready(k)])), stats: st, qualities: QUAL });
 }));
 async function checkEndpoint(url) {
@@ -127,7 +123,7 @@ async function checkEndpoint(url) {
 app.put("/api/storage", auth("room"), h(async (req, res) => {
   const rid = req.u.id, b = req.body || {}, old = await getRow(rid);
   const kind = ["s3", "gcs", ...D.OAUTH].includes(b.kind) ? b.kind : "local", quality = QUAL[b.quality] ? b.quality : "standard", flag = (v, d) => (typeof v == "boolean" ? v : d);
-  const v = { kind, quality, rec_video: flag(b.rec_video, true), rec_tally: flag(b.rec_tally, true), rec_loc: flag(b.rec_loc, true), local_base: null, local_sub: null, s3_endpoint: null, s3_region: null, s3_bucket: null, s3_prefix: null, s3_key_id: null, s3_secret: old?.s3_secret || null, oauth_provider: old?.oauth_provider || null, oauth_refresh: old?.oauth_refresh || null, oauth_account: old?.oauth_account || null };
+  const v = { kind, quality, rec_video: flag(b.rec_video, true), rec_loc: flag(b.rec_loc, true), local_base: null, local_sub: null, s3_endpoint: null, s3_region: null, s3_bucket: null, s3_prefix: null, s3_key_id: null, s3_secret: old?.s3_secret || null, oauth_provider: old?.oauth_provider || null, oauth_refresh: old?.oauth_refresh || null, oauth_account: old?.oauth_account || null };
   if (kind == "local") {
     const all = S.bases(DATA); v.local_base = all.includes(path.resolve(b.local_base || "")) ? path.resolve(b.local_base) : all[0]; v.local_sub = S.safe(b.local_sub) || null;
   } else if (D.OAUTH.includes(kind)) {
@@ -146,9 +142,9 @@ app.put("/api/storage", auth("room"), h(async (req, res) => {
     Object.assign(v, { s3_endpoint: ep, s3_region: String(b.s3_region || "us-east-1").trim().slice(0, 40), s3_bucket: bucket, s3_prefix: String(b.s3_prefix || "").trim().replace(/[^A-Za-z0-9/_.-]/g, "").slice(0, 80) || null, s3_key_id: String(b.s3_key_id).trim().slice(0, 128) });
     if (b.s3_secret) v.s3_secret = seal(String(b.s3_secret).slice(0, 256)); else if (!old?.s3_secret) return res.status(400).json({ error: "The secret key is needed" });
   }
-  await qsys(`insert into room_storage(room_id,kind,local_base,local_sub,s3_endpoint,s3_region,s3_bucket,s3_prefix,s3_key_id,s3_secret,quality,rec_video,rec_tally,rec_loc,oauth_provider,oauth_refresh,oauth_account,updated_at)
-    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now()) on conflict(room_id) do update set kind=$2,local_base=$3,local_sub=$4,s3_endpoint=$5,s3_region=$6,s3_bucket=$7,s3_prefix=$8,s3_key_id=$9,s3_secret=$10,quality=$11,rec_video=$12,rec_tally=$13,rec_loc=$14,oauth_provider=$15,oauth_refresh=$16,oauth_account=$17,updated_at=now()`,
-    [rid, v.kind, v.local_base, v.local_sub, v.s3_endpoint, v.s3_region, v.s3_bucket, v.s3_prefix, v.s3_key_id, v.s3_secret, v.quality, v.rec_video, v.rec_tally, v.rec_loc, v.oauth_provider, v.oauth_refresh, v.oauth_account]);
+  await qsys(`insert into room_storage(room_id,kind,local_base,local_sub,s3_endpoint,s3_region,s3_bucket,s3_prefix,s3_key_id,s3_secret,quality,rec_video,rec_loc,oauth_provider,oauth_refresh,oauth_account,updated_at)
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now()) on conflict(room_id) do update set kind=$2,local_base=$3,local_sub=$4,s3_endpoint=$5,s3_region=$6,s3_bucket=$7,s3_prefix=$8,s3_key_id=$9,s3_secret=$10,quality=$11,rec_video=$12,rec_loc=$13,oauth_provider=$14,oauth_refresh=$15,oauth_account=$16,updated_at=now()`,
+    [rid, v.kind, v.local_base, v.local_sub, v.s3_endpoint, v.s3_region, v.s3_bucket, v.s3_prefix, v.s3_key_id, v.s3_secret, v.quality, v.rec_video, v.rec_loc, v.oauth_provider, v.oauth_refresh, v.oauth_account]);
   aud(rid, "Recording storage set to " + (kind == "local" ? "server folder" : kind == "s3" ? "cloud bucket " + v.s3_bucket : D.NAMES[kind]));
   res.json({ ok: 1 });
 }));

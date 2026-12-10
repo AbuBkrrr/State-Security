@@ -1,4 +1,4 @@
-const {qsys,qx,LK,jwt,bcrypt,fs,path,crypto,E,SECRET,DATA,PARTIES,STATES,q,aud,h,app,rate,auth,cfgTenant,appName} = require("../core");
+const {qsys,qx,LK,jwt,bcrypt,fs,path,crypto,E,SECRET,DATA,STATES,q,aud,h,app,rate,auth,cfgTenant,appName} = require("../core");
 const { seal, unseal } = require("../core");
 const TOTP = require("../totp");
 // an APK is available if it was dropped in DATA_DIR or committed to the repo's apks/ folder by CI
@@ -33,7 +33,6 @@ app.get(
       }
     }
     res.json({
-      parties: PARTIES,
       states: STATES,
       ice,
       stt: !!E.STT_URL,

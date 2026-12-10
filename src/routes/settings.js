@@ -72,7 +72,6 @@ async function cloudSync(tn) {
       body: JSON.stringify({
         at: new Date(),
         observers: obs,
-        tallies: await q("select * from tallies where code=any($1)", [obs.map((x) => x.code)]),
         incidents: await q("select * from incidents where " + rs, [tn]),
       }),
       signal: AbortSignal.timeout(60000),

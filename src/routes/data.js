@@ -1,4 +1,4 @@
-const {express,fs,path,E,DATA,PARTIES,q,rnd,aud,h,app,auth,mine} = require("../core");
+const {express,fs,path,E,DATA,q,rnd,aud,h,app,auth,mine} = require("../core");
 // ---- export & clips ----
 app.get(
   "/api/export/:fmt",
@@ -12,15 +12,13 @@ app.get(
       o = (await q("select * from observers where " + rs + " order by code", pa)).map(
         ({ device_hash, pin_hash, ...x }) => x,
       ),
-      t = await q("select * from tallies where code=any($1)", [o.map((x) => x.code)]),
       inc = await q("select * from incidents where " + rs, pa);
     aud(u.id, "Exported " + req.params.fmt);
     if (req.params.fmt == "json") {
-      res.attachment("collation.json");
+      res.attachment("export.json");
       return res.json({
         exported: new Date(),
         observers: o,
-        tallies: t,
         incidents: inc,
         ...(u.role == "cmd"
           ? {
@@ -30,48 +28,16 @@ app.get(
           : {}),
       });
     }
-    const m = {};
-    t.forEach((x) => ((m[x.code] = m[x.code] || {})[x.party] = x));
     const c = (x) => '"' + String(x ?? "").replace(/"/g, '""') + '"';
     res
-      .attachment("tallies.csv")
+      .attachment("observers.csv")
       .type("text/csv")
       .send(
         [
-          [
-            "room",
-            "state",
-            "lga",
-            "ward",
-            "pu",
-            "code",
-            "registered",
-            ...PARTIES,
-            "total",
-            "edited",
-            "anomaly",
-          ]
-            .map(c)
-            .join(","),
-          ...o.map((x) => {
-            const r = m[x.code] || {},
-              s = Object.values(r).reduce((a, b) => a + b.v, 0);
-            return [
-              x.room_id,
-              x.state,
-              x.lga,
-              x.ward,
-              x.pu,
-              x.code,
-              x.reg,
-              ...PARTIES.map((p) => r[p]?.v),
-              s,
-              Object.values(r).filter((z) => z.edits).length,
-              s > x.reg ? "YES" : "",
-            ]
-              .map(c)
-              .join(",");
-          }),
+          ["room", "state", "lga", "ward", "post", "code", "name", "active", "last_seen", "lat", "lng"].map(c).join(","),
+          ...o.map((x) =>
+            [x.room_id, x.state, x.lga, x.ward, x.pu, x.code, x.name, x.active ? "yes" : "no", x.seen, x.lat, x.lng].map(c).join(","),
+          ),
         ].join("\n"),
       );
   }),

@@ -1,4 +1,4 @@
-const {qsys,qx,jwt,crypto,SECRET,PARTIES,STATES,q,abbr,aud,h,app,auth,own,bus} = require("../core");
+const {qsys,qx,jwt,crypto,SECRET,STATES,q,abbr,aud,h,app,auth,own,bus} = require("../core");
 // ---- observers ----
 app.get(
   "/api/obs",
@@ -12,18 +12,12 @@ app.get(
             ? ["code=$1", u.id]
             : ["room_id in (select id from rooms where tenant=$1 and not coalesce(archived,false))", u.tn];
     const o = await q(
-      "select code,room_id,name,state,lga,ward,pu,pu_name,reg,ec_reg,ec_acc,active,lat,lng,acc,seen,via,streaming,pend,live_req,(device_hash is not null) bound from observers where " +
+      "select code,room_id,name,state,lga,ward,pu,pu_name,reg,active,lat,lng,acc,seen,via,streaming,pend,live_req,(device_hash is not null) bound from observers where " +
         w[0] +
         " order by code",
       [w[1]],
     );
-    const t = await q("select code,party,v,edits," + (o.length <= 2000 || u.role == "obs" || req.query.full == "1" ? "hist" : "null hist") + " from tallies where code=any($1)", [
-        o.map((x) => x.code),
-      ]),
-      m = {};
-    const full = u.role == "obs" || req.query.full == "1" || o.length <= 2000;
-    t.forEach((x) => ((m[x.code] = m[x.code] || {})[x.party] = full ? { v: x.v, edits: x.edits, hist: x.hist } : { v: x.v, edits: x.edits }));
-    res.json(o.map((x) => ({ ...x, t: m[x.code] || {} })));
+    res.json(o);
   }),
 );
 app.post(
@@ -175,12 +169,11 @@ app.post(
         continue;
       }
       const [d] = await q(
-        `select (select count(*)::int from tallies where code=$1) + (select count(*)::int from ec8a where code=$1)
-              + (select count(*)::int from incidents where code=$1) + (select count(*)::int from clips where code=$1) n`,
+        `select (select count(*)::int from incidents where code=$1) + (select count(*)::int from clips where code=$1) n`,
         [code],
       );
       if (d.n) {
-        kept.push({ code, why: "has results or media — revoke it instead" });
+        kept.push({ code, why: "has incidents or media — revoke it instead" });
         continue;
       }
       await q("delete from observers where code=$1", [code]);
@@ -243,51 +236,6 @@ app.post(
 // (directly and through a neighbour's phone) and must count once, with its real time.
 const M = require("./mesh");
 const atOf = (b) => M.sane(b && b.at);
-app.post(
-  "/api/observer/tally",
-  auth("obs"),
-  h(async (req, res) => {
-    const { party, v } = req.body;
-    if (req.body.op && !(await M.claim(req.u.id, req.body.op))) return res.json({ ok: 1, dup: 1 });
-    if (!PARTIES.includes(party) || !Number.isInteger(v) || v < 0)
-      return res.status(400).json({ error: "Invalid party or number" });
-    if (v > 100000) return res.status(400).json({ error: "Number too large" });
-    // Each entry (spoken or typed) ADDS to the party's running total; the history keeps every entry.
-    // Entry is continuous: nothing locks. A hand correction (tap the row) just sets the total; later
-    // entries keep adding to it, and every change stays in the history for the room to see.
-    const src = String(req.body.src || "manual").slice(0, 12),
-      r = await qx(
-        `insert into tallies(code,party,v,hist) values($1,$2,$3,jsonb_build_array(jsonb_build_object('v',$3::int,'add',$3::int,'ts',$4::bigint,'src',$5::text)))
-         on conflict (code,party) do update set v=tallies.v+excluded.v,
-           hist=tallies.hist||jsonb_build_array(jsonb_build_object('v',tallies.v+excluded.v,'add',excluded.v,'ts',$4::bigint,'src',$5::text))
-         returning v`,
-        [req.u.id, party, v, atOf(req.body), src],
-      );
-    qsys("insert into tally_log(code,room_id,party,added,total,src,ts) values($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0))", [req.u.id, req.u.room, party, v, r.rows[0].v, src, atOf(req.body)]).catch(() => {});
-    const [x] = await q(
-      "select sum(v)::int s,(select reg from observers where code=$1) reg from tallies where code=$1",
-      [req.u.id],
-    );
-    res.json({ ok: 1, v: r.rows[0].v, added: v, anomaly: x.s > x.reg, total: x.s, reg: x.reg });
-  }),
-);
-app.post(
-  "/api/observer/tally/edit",
-  auth("obs"),
-  h(async (req, res) => {
-    const { party, v } = req.body;
-    if (!PARTIES.includes(party) || !Number.isInteger(v) || v < 0)
-      return res.status(400).json({ error: "Invalid party or number" });
-    if (req.body.op && !(await M.claim(req.u.id, req.body.op))) return res.json({ ok: 1, dup: 1 });
-    const r = await qx(
-      "update tallies set v=$3,edits=edits+1,hist=hist||$4::jsonb where code=$1 and party=$2",
-      [req.u.id, party, v, JSON.stringify([{ v, ts: atOf(req.body), src: "edit" }])],
-    );
-    if (!r.rowCount) return res.status(404).json({ error: "Enter a figure for " + party + " first" });
-    qsys("insert into tally_log(code,room_id,party,added,total,src,ts) values($1,$2,$3,$4,$5,'edit',to_timestamp($6/1000.0))", [req.u.id, req.u.room, party, 0, v, atOf(req.body)]).catch(() => {});
-    res.json({ ok: 1 });
-  }),
-);
 app.post(
   "/api/observer/incident",
   auth("obs"),

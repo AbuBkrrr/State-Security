@@ -1,5 +1,4 @@
-const {qsys,qx,hit,LK,als,jwt,bcrypt,crypto,E,SECRET,PARTIES,q,rnd,aud,h,app,auth,mine,appName,bus} = require("../core");
-const { puList } = require("./results");
+const {qsys,qx,hit,LK,als,jwt,bcrypt,crypto,E,SECRET,q,rnd,aud,h,app,auth,mine,appName,bus} = require("../core");
 const push = (pred, m) => require("../ws").push(pred, m);
 // ---- Shared live dashboard: a view-only page (map, collation, video + optional talk-back) for a chosen
 // set of observers, opened by anyone holding the link AND the passcode. It has no control endpoints:
@@ -124,18 +123,12 @@ app.get(
       set = new Set(obs.map((o) => o.code)),
       w = String(req.query.watching || "");
     if (w && set.has(w) && watching.has(w)) watching.get(w).t = Date.now();
-    // results of the polling units these observers cover
-    const pus = (await puList({ role: s.room_id ? "room" : "cmd", id: s.room_id || "share", tn: s.tenant }, {}))
-      .filter((x) => x.obs.some((o) => set.has(o.code)))
-      .map((x) => ({ key: x.key, state: x.state, lga: x.lga, ward: x.ward, pu: x.pu, pu_name: x.pu_name, status: x.status, fig: x.fig, total: x.total, verified: x.verified, ec8a: x.ec8a, codes: x.obs.map((o) => o.code).filter((c) => set.has(c)) }));
     res.json({
       label: s.label,
       talkback: s.talkback,
       lk: !!lkOn(),
-      parties: PARTIES,
       appName: await appName(s.tenant),
       observers: obs.map((o) => ({ code: o.code, lga: o.lga, ward: o.ward, pu: o.pu, pu_name: o.pu_name, lat: o.lat, lng: o.lng, acc: o.acc, seen: o.seen, streaming: o.streaming })),
-      pus,
     });
   }),
 );

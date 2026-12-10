@@ -238,7 +238,7 @@
         o ? offView(o.id) : toast("ℹ️ No Ward Officer has been assigned to this ward yet.");
       }
       const offView = (id) => officerCard(id);
-      // ---- Recording & storage: where this room's videos, tallies and location trail are kept ----
+      // ---- Recording & storage: where this room's videos and location trail are kept ----
       let STG = null, STK = null;
       async function stLoad() {
         try { STG = await A.get("storage"); STK = STG.cfg.kind; } catch (e) { STG = { err: e.message }; }
@@ -256,7 +256,7 @@
       function stKind(k) { STK = k; render(); }
       const stBody = () => ({
         kind: STK, local_base: $("#st_base")?.value, local_sub: $("#st_sub")?.value, s3_endpoint: $("#st_ep")?.value, s3_region: $("#st_rg")?.value, s3_bucket: $("#st_bk")?.value,
-        s3_prefix: $("#st_pf")?.value, gcs_key: $("#st_gk")?.value || undefined, s3_key_id: $("#st_kid")?.value, s3_secret: $("#st_sec")?.value, quality: $("#st_q").value, rec_video: $("#st_v").checked, rec_tally: $("#st_t").checked, rec_loc: $("#st_l").checked,
+        s3_prefix: $("#st_pf")?.value, gcs_key: $("#st_gk")?.value || undefined, s3_key_id: $("#st_kid")?.value, s3_secret: $("#st_sec")?.value, quality: $("#st_q").value, rec_video: $("#st_v").checked, rec_loc: $("#st_l").checked,
       });
       async function stSave() {
         try { await A.f("storage", { method: "PUT", body: stBody() }); toast("✅ Saved. New recordings go to the place you chose."); await stLoad(); } catch (e) { toast("❌ " + e.message); }
@@ -274,7 +274,7 @@
       const STN = { gcs: ["Google Cloud Storage"], gdrive: ["Google Drive"], onedrive: ["OneDrive"], dropbox: ["Dropbox"] };
       (() => { const m = new URLSearchParams(location.search).get("storage"); if (m) { history.replaceState(null, "", location.pathname); setTimeout(() => toast(m.startsWith("ok:") ? "✅ Connected. Press Save & test connection to check it." : "❌ " + m), 1200); } })();
       async function stExport() {
-        try { const r = await A.post("storage/export"); toast("✅ Saved " + r.tally + " activity entries and " + r.location + " location points."); await stLoad(); } catch (e) { toast("❌ " + e.message); }
+        try { const r = await A.post("storage/export"); toast("✅ Saved " + r.location + " location points."); await stLoad(); } catch (e) { toast("❌ " + e.message); }
       }
       function rRec() {
         if (!STG) { stLoad(); return '<div class="card"><div class="muted">Loading…</div></div>'; }
@@ -284,7 +284,7 @@
         const ok = c.last_err && (!c.last_ok || new Date(c.last_err_at) > new Date(c.last_ok)) ? false : true;
         return `<div class="dashboard-grid"><div class="col">
           <div class="card"><div class="card-header"><h3><i class="fas fa-hard-drive"></i> Where recordings are kept</h3></div>
-            <div class="muted" style="margin-bottom:10px">Everything your observers <b>stream</b> is recorded without a gap and saved here — not just the last minute. Their <b>activity log</b> and <b>location trail</b> are saved here too, in files you can open in Excel.</div>
+            <div class="muted" style="margin-bottom:10px">Everything your officers <b>stream</b> is recorded without a gap and saved here — not just the last minute. Their <b>location trail</b> is saved here too, in files you can open in Excel.</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px">${[["local", "Server / local drive", "hard-drive"], ["s3", "S3-compatible cloud", "cloud"], ["gcs", "Google Cloud Storage", "cloud"], ["gdrive", "Google Drive", "folder-open"], ["onedrive", "OneDrive", "folder-open"], ["dropbox", "Dropbox", "box-archive"]].map(([id, nm, ic]) => `<button class="btn ${k == id ? "btn-primary" : "btn-outline"}" style="justify-content:flex-start" onclick="stKind('${id}')"><i class="fas fa-${ic}"></i> ${nm}</button>`).join("")}</div>
             ${k == "local" ? `<label class="muted">Drive</label><select class="fi" id="st_base">${STG.bases.map((b) => `<option value="${esc(b)}" ${b == c.local_base ? "selected" : ""}>${esc(b)}${b.startsWith("/recordings") ? "  (external drive mounted on the server)" : "  (the server's own disk)"}</option>`).join("")}</select>
               <label class="muted" style="margin-top:8px;display:block">Folder name (optional)</label><input class="fi" id="st_sub" placeholder="${esc(ME.id.toLowerCase())}" value="${esc(c.local_sub || "")}">
@@ -310,8 +310,7 @@
               <div class="muted" style="margin-top:8px">Works with any S3-compatible cloud: Amazon S3, Cloudflare R2, Wasabi, Backblaze B2, DigitalOcean Spaces, MinIO. Create a bucket and a key that may write to it. The secret key is stored encrypted and never shown again.</div>`}
           </div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-sliders"></i> What to keep</h3></div>
-            <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="st_v" ${c.rec_video ? "checked" : ""}> Video and sound of every observer who streams</label>
-            <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="st_t" ${c.rec_tally ? "checked" : ""}> Every activity entry (what was logged, when)</label>
+            <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="st_v" ${c.rec_video ? "checked" : ""}> Video and sound of every officer who streams</label>
             <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="st_l" ${c.rec_loc ? "checked" : ""}> Location trail (GPS points)</label>
             <label class="muted">Video quality</label><select class="fi" id="st_q">${["low", "standard", "high"].map((q) => `<option value="${q}" ${q == c.quality ? "selected" : ""}>${q == "low" ? "Low — saves data" : q == "standard" ? "Standard" : "High — clearest picture"} (${per[q]} per observer per hour)</option>`).join("")}</select>
             <div class="muted" style="margin-top:6px">Plan your space: 100 observers streaming 8 hours at Standard is about 180 GB.</div>
@@ -324,12 +323,12 @@
               <div><div style="font-size:26px;font-weight:700" class="mono">${st.clips24 || 0}</div><div class="muted" style="font-size:12px">recordings, last 24 h</div></div>
               <div><div style="font-size:26px;font-weight:700" class="mono">${mb(st.bytes24 || 0)}</div><div class="muted" style="font-size:12px">video, last 24 h</div></div>
               <div><div style="font-size:26px;font-weight:700" class="mono">${st.waiting || 0}</div><div class="muted" style="font-size:12px">waiting to reach the cloud</div></div></div>
-            <h4 style="margin:16px 0 6px;font-size:13px">Tallies &amp; locations</h4>
-            <div class="muted">${st.tally_all || 0} activity entries and ${st.loc_all || 0} location points so far · <b>${(st.tally_wait || 0) + (st.loc_wait || 0)}</b> not yet written to files (written automatically every 2 minutes) · last written ${ago(c.last_export)}.</div>
-            <button class="btn btn-outline" style="margin-top:10px" onclick="stExport()"><i class="fas fa-file-export"></i> Write tallies &amp; locations now</button>
+            <h4 style="margin:16px 0 6px;font-size:13px">Location trail</h4>
+            <div class="muted">${st.loc_all || 0} location points so far · <b>${st.loc_wait || 0}</b> not yet written to files (written automatically every 2 minutes) · last written ${ago(c.last_export)}.</div>
+            <button class="btn btn-outline" style="margin-top:10px" onclick="stExport()"><i class="fas fa-file-export"></i> Write locations now</button>
           </div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-folder-tree"></i> How the files are named</h3></div>
-            <div class="mono" style="font-size:12px;line-height:1.7">video/&lt;observer code&gt;/2026-12-06/<br>&nbsp;&nbsp;143005_12_stream.webm &nbsp;(30-second pieces)<br>activity/2026-12-06/…csv<br>location/2026-12-06/…csv</div>
+            <div class="mono" style="font-size:12px;line-height:1.7">video/&lt;observer code&gt;/2026-12-06/<br>&nbsp;&nbsp;143005_12_stream.webm &nbsp;(30-second pieces)<br>location/2026-12-06/…csv</div>
             <div class="muted" style="margin-top:8px">Pieces play in any browser or VLC; play them in order to watch the whole stream. A piece marked <i>incident</i> or <i>requested</i> shows where it was flagged.</div>
           </div></div></div>`;
       }
