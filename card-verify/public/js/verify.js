@@ -22,7 +22,7 @@ function showQuota(c, q) {
     <div class="big">${esc(q.lga)} ${q.used} / ${q.max}</div>
     <p>All places for <b>${esc(q.lga)}</b> have been filled. This bearer <b>cannot be admitted</b> on a ${esc(q.lga)} place.</p>
     <p style="font-size:13px;color:#666">Only the super admin can raise the limit for ${esc(q.lga)}.</p></div>
-    <a class="btn ghost" href="/admin#bearers:${encodeURIComponent(q.lga)}">View the ${esc(q.lga)} bearers</a>
+    ${me && me.role === "super" ? `<a class="btn ghost" href="/admin#bearers:${encodeURIComponent(q.lga)}">View the ${esc(q.lga)} bearers</a>` : ""}
     <a class="btn red" href="/admin">Back to dashboard</a>`;
 }
 function showVerified(c, fresh) {

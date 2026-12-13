@@ -192,7 +192,8 @@ function createApp({ dataDir, baseUrl }) {
     const verified = groups.reduce((s, g) => s + g.used, 0);
     res.json({ total: L.TOTAL, verified, unused: L.TOTAL - verified, quotaTotal: groups.reduce((s, g) => s + g.max, 0), fullGroups: groups.filter((g) => g.full).length, groups });
   });
-  app.get("/api/bearers", auth(), (req, res) => {
+  // The full list of bearers (names, phones, photos) is for the super admin only.
+  app.get("/api/bearers", auth("super"), (req, res) => {
     const { lga, q } = req.query;
     let sql = bearerQ + " WHERE 1=1";
     const args = [];

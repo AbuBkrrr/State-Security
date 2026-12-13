@@ -41,6 +41,10 @@ test("scan, verify, quota, fake card", async () => {
     assert.equal((await call("login", { username: "gate.a", password: "Gate12345" })).s, 200);
     assert.equal((await call("quotas", { Ajingi: 50 }, "PUT")).s, 403);
     assert.equal((await call("print")).s, 403);
+    for (const p of ["bearers", "admins", "audit", "cards", "export.csv"]) assert.equal((await call(p)).s, 403, p);
+    assert.equal((await call("cards/K0101/lga", { lga: "Dala" }, "PUT")).s, 403);
+    assert.equal((await call("cards/K0101/verification", null, "DELETE")).s, 403);
+    assert.equal((await call("cards/K0101")).s, 200);
     assert.equal((await call("stats")).d.verified, 1);
   } finally { srv.close(); }
 });

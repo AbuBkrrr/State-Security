@@ -16,7 +16,7 @@ const tabs = {
       </div>
       <div class="h2">Max bearers per LGA ${isSuper() ? `<span class="tools"><input id="all" type="number" min="0" placeholder="Set every LGA to…" style="width:170px"><button class="btn sm ghost" id="setall">Apply</button><button class="btn sm" id="save">Save limits</button></span>` : ""}</div>
       <div class="tablewrap"><table><thead><tr><th>LGA</th><th>Max bearers</th><th>Cards</th><th>Verified</th><th>Places left</th><th>Status</th></tr></thead><tbody>
-      ${s.groups.map((g) => `<tr><td><a href="#bearers:${encodeURIComponent(g.lga)}">${esc(g.lga)}</a></td>
+      ${s.groups.map((g) => `<tr><td>${isSuper() ? `<a href="#bearers:${encodeURIComponent(g.lga)}">${esc(g.lga)}</a>` : esc(g.lga)}</td>
         <td>${isSuper() ? `<input type="number" min="0" data-lga="${esc(g.lga)}" value="${g.max}">` : g.max}</td>
         <td>${g.cards}</td><td>${g.used}</td><td>${Math.max(0, g.max - g.used)}</td>
         <td>${g.full ? '<span class="full">FULL</span>' : "Open"}</td></tr>`).join("")}
