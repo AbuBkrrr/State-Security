@@ -1,7 +1,9 @@
 const P = new URLSearchParams(location.search);
 const W = Math.max(60, Math.min(300, Number(P.get("w")) || 150)), H = +(W * 642 / 1026).toFixed(2);
 const layout = P.get("layout") === "a4" ? "a4" : "card", both = P.get("both") === "1";
-const cardW = layout === "a4" ? 95 : W, cardH = +(cardW * 642 / 1026).toFixed(2);
+// A4: 2 columns × 5 rows = 10 cards of 88 × 55 mm (about business-card size), centred with ~11 mm margins.
+const PER_SHEET = 10;
+const cardW = layout === "a4" ? 88 : W, cardH = +(cardW * 642 / 1026).toFixed(2);
 document.documentElement.style.setProperty("--w", cardW + "mm");
 document.documentElement.style.setProperty("--h", cardH + "mm");
 $("#pagesize").textContent = layout === "a4" ? "@page { size: A4; margin: 0 }" : `@page { size: ${W}mm ${H}mm; margin: 0 }`;
@@ -17,10 +19,15 @@ function qrSvg(text) {
   const list = (await api(`print?from=${P.get("from") || 1}&to=${P.get("to") || 1300}`)).data;
   const front = (c) => `<div class="card"><img src="/img/card-qr-side.jpg" alt=""><div class="qrbox">${qrSvg(c.qr)}<div class="no">No. ${c.code}</div></div></div>`;
   const back = `<div class="card"><img src="/img/card-title-side.jpg" alt=""></div>`;
-  const items = list.flatMap((c) => (both ? [front(c), back] : [front(c)]));
-  let html;
-  if (layout === "a4") { html = ""; for (let i = 0; i < items.length; i += 8) html += `<div class="a4">${items.slice(i, i + 8).join("")}</div>`; }
-  else html = `<div class="single">${items.join("")}</div>`;
+  let html = "";
+  if (layout === "a4") {
+    // each sheet of 10 QR sides is followed, if asked, by a sheet of 10 title sides for duplex printing
+    for (let i = 0; i < list.length; i += PER_SHEET) {
+      const batch = list.slice(i, i + PER_SHEET);
+      html += `<div class="a4">${batch.map(front).join("")}</div>`;
+      if (both) html += `<div class="a4">${batch.map(() => back).join("")}</div>`;
+    }
+  } else html = `<div class="single">${list.flatMap((c) => (both ? [front(c), back] : [front(c)])).join("")}</div>`;
   $("#cards").innerHTML = html;
   await Promise.all([...document.images].map((i) => i.complete || new Promise((r) => (i.onload = i.onerror = r))));
   $("#status").textContent = `${list.length} cards ready (${list[0].code}–${list[list.length - 1].code})`;
