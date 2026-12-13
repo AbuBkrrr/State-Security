@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--g:#006b36;--gd:#004d27;--mint:#ccffcc;--red:#ff0000;--blue:#29abe2;--gold:#d4a017}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#888;display:flex;flex-wrap:wrap;gap:30px;padding:30px;align-items:flex-start}
+.phone{width:390px;min-height:820px;background:var(--mint);position:relative;overflow:hidden;border-radius:0}
+.corner{position:absolute;width:160px;height:160px;border-radius:28px;transform:rotate(45deg)}
+.c1{background:var(--red);top:-95px;right:-60px;box-shadow:0 14px 0 #fff,0 26px 0 var(--blue)}
+.c2{background:var(--red);bottom:-110px;left:-80px;box-shadow:0 -14px 0 #fff,0 -26px 0 var(--blue)}
+.inner{position:relative;z-index:2;padding:22px}
+.badge{width:120px;display:block;margin:10px auto 6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))}
+.badge.sm{width:56px;margin:0}
+h1{font-family:Impact,"Arial Black",sans-serif;font-weight:900;text-align:center;line-height:1;letter-spacing:.5px}
+h1 .a{color:var(--g);font-size:30px;display:block}
+h1 .b{color:var(--red);font-size:26px;display:block}
+h1 .c{color:#111;font-size:20px;display:block}
+.card{background:#fff;border-radius:16px;padding:18px;margin-top:16px;border:3px solid var(--g);box-shadow:0 8px 24px rgba(0,77,39,.18)}
+label{display:block;font-size:13px;font-weight:700;color:var(--gd);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.4px}
+input,select{width:100%;padding:12px 13px;border:2px solid #b9dcc5;border-radius:10px;font-size:16px;background:#f7fff8}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:800;color:#fff;background:var(--g);margin-top:18px;text-align:center;letter-spacing:.5px}
+.btn.red{background:var(--red)}.btn.ghost{background:#fff;color:var(--g);border:2px solid var(--g)}
+.stripe{height:6px;background:linear-gradient(90deg,var(--g) 0 33%,#fff 33% 40%,var(--red) 40% 70%,#fff 70% 74%,var(--blue) 74%)}
+.top{display:flex;align-items:center;gap:10px;background:var(--g);color:#fff;padding:10px 14px}
+.top b{font-size:15px}.top small{display:block;opacity:.85;font-size:12px}
+.serial{display:flex;justify-content:space-between;align-items:center;background:#e9fbe9;border:2px dashed var(--g);border-radius:12px;padding:10px 12px;font-weight:800;color:var(--gd)}
+.pill{font-size:11px;padding:4px 9px;border-radius:20px;background:var(--g);color:#fff;font-weight:700}
+.cam{height:200px;border-radius:12px;background:#1b1b1b;display:flex;align-items:center;justify-content:center;color:#fff;position:relative;overflow:hidden}
+.cam .face{width:120px;height:150px;border:3px dashed rgba(255,255,255,.7);border-radius:50%}
+.cam .shoot{position:absolute;bottom:10px;width:52px;height:52px;border-radius:50%;background:#fff;border:5px solid var(--red)}
+.quota{font-size:13px;margin-top:6px;color:var(--gd);font-weight:600}
+.bar{height:8px;background:#dfeee3;border-radius:6px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--g)}
+.alert{background:#fff;border:4px solid var(--red);border-radius:16px;padding:20px;text-align:center;margin-top:20px}
+.alert .ic{width:70px;height:70px;border-radius:50%;background:var(--red);color:#fff;font-size:44px;font-weight:900;margin:0 auto 10px;line-height:70px}
+.alert h2{color:var(--red);font-family:Impact,sans-serif;font-size:26px}
+.alert p{margin-top:8px;color:#333;font-size:15px}
+.big{font-size:36px;font-weight:900;color:var(--red)}
+.pass{background:#fff;border-radius:16px;overflow:hidden;border:3px solid var(--g);margin-top:14px}
+.pass .hd{background:var(--g);color:#fff;padding:12px;display:flex;gap:10px;align-items:center}
+.pass .bd{padding:14px;display:flex;gap:14px}
+.photo{width:110px;height:130px;border-radius:10px;background:linear-gradient(#cfd8d3,#9fb0a6);border:3px solid var(--gold);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.photo span{width:70px;height:90px;background:#6e7f75;border-radius:40px 40px 0 0}
+.kv{font-size:13px;line-height:1.55}.kv b{color:var(--gd)}
+.ok{background:var(--g);color:#fff;text-align:center;padding:10px;font-weight:900;letter-spacing:2px}
+.row{display:flex;gap:10px}.row .btn{margin-top:12px;font-size:14px;padding:12px}
+/* desktop */
+.desk{width:1180px;background:#f2fbf3;min-height:760px}
+.desk .top{padding:12px 22px}
+.side{width:220px;background:var(--gd);color:#cfe;min-height:700px;padding:18px 0}
+.side a{display:block;padding:11px 22px;font-weight:600;font-size:14px}
+.side a.on{background:var(--mint);color:var(--gd);border-left:6px solid var(--red)}
+.main{flex:1;padding:22px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{background:#fff;border-radius:14px;padding:14px;border-top:5px solid var(--g)}
+.stat:nth-child(2){border-color:var(--red)}.stat:nth-child(3){border-color:var(--blue)}.stat:nth-child(4){border-color:var(--gold)}
+.stat small{color:#567;font-weight:700;font-size:12px;text-transform:uppercase}.stat div{font-size:30px;font-weight:900;color:var(--gd)}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;margin-top:16px;font-size:14px}
+th{background:var(--g);color:#fff;text-align:left;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+td{padding:9px 12px;border-bottom:1px solid #e3efe6}
+td input{width:80px;padding:6px 8px;font-size:14px}
+.full{color:var(--red);font-weight:800}
+.h2{font-size:20px;font-weight:900;color:var(--gd);margin:20px 0 0;display:flex;justify-content:space-between;align-items:center}
+.h2 .btn{width:auto;display:inline-block;margin:0 0 0 8px;padding:9px 16px;font-size:13px}
+</style></head><body>
+
+<!-- 1 LOGIN -->
+<div class="phone" id="s1">
+ <div class="corner c1"></div><div class="corner c2"></div>
+ <div class="inner">
+  <img class="badge" src="badge.png">
+  <h1><span class="a">TINUBU AGAIN</span><span class="b">MOVEMENT</span><span class="c">HUMANITARIAN</span></h1>
+  <div class="card">
+   <div class="serial"><span>Card scanned: K0001</span><span class="pill">UNUSED</span></div>
+   <label>Admin username</label><input value="admin.dala">
+   <label>Password</label><input type="password" value="password123">
+   <div class="btn">SIGN IN TO VERIFY</div>
+   <p style="font-size:12px;color:#567;margin-top:12px;text-align:center">Only authorised admins can verify cards.<br>Bearers cannot open this form.</p>
+  </div>
+ </div>
+</div>
+
+<!-- 2 FORM -->
+<div class="phone" id="s2">
+ <div class="top"><img class="badge sm" src="badge.png"><div><b>Verify Card Bearer</b><small>Signed in: admin.dala · Gate A</small></div></div>
+ <div class="stripe"></div>
+ <div class="inner" style="padding-top:14px">
+  <div class="serial"><span>CARD No. K0001</span><span class="pill">NOT YET VERIFIED</span></div>
+  <label>Bearer's full name</label><input value="Aminu Musa Dantata">
+  <label>Phone number</label><input value="0803 123 4567">
+  <label>Local Government Area</label><select><option>Dala</option></select>
+  <div class="quota">Dala: 21 of 30 verified · 9 places left</div><div class="bar"><i style="width:70%"></i></div>
+  <label>Bearer's photo</label>
+  <div class="cam"><div class="face"></div><div class="shoot"></div></div>
+  <div class="btn">✔ VERIFY &amp; SAVE</div>
+ </div>
+</div>
+
+<!-- 3 QUOTA FULL -->
+<div class="phone" id="s3">
+ <div class="top"><img class="badge sm" src="badge.png"><div><b>Verify Card Bearer</b><small>Signed in: admin.dala · Gate A</small></div></div>
+ <div class="stripe"></div>
+ <div class="inner">
+  <div class="serial"><span>CARD No. K0874</span><span class="pill" style="background:var(--red)">BLOCKED</span></div>
+  <div class="alert">
+   <div class="ic">!</div>
+   <h2>LGA QUOTA REACHED</h2>
+   <div class="big">Ungogo 40 / 40</div>
+   <p>All places for <b>Ungogo</b> have been filled. This bearer <b>cannot be admitted</b> on an Ungogo slot.</p>
+   <p style="font-size:13px;color:#666">Last Ungogo bearer verified 11:42 by admin.gateB</p>
+  </div>
+  <div class="btn ghost">View the 40 Ungogo bearers</div>
+  <div class="btn red">Back to scanner</div>
+ </div>
+</div>
+
+<!-- 4 ALREADY USED -->
+<div class="phone" id="s4">
+ <div class="top"><img class="badge sm" src="badge.png"><div><b>Card Already Verified</b><small>Signed in: admin.dala · Gate A</small></div></div>
+ <div class="stripe"></div>
+ <div class="inner">
+  <div class="pass">
+   <div class="hd"><img class="badge sm" src="badge.png"><div><b>ENTRY PASS · K0001</b><br><small>Tinubu Again Movement Humanitarian</small></div></div>
+   <div class="bd"><div class="photo"><span></span></div>
+    <div class="kv"><b>Name</b><br>Aminu Musa Dantata<br><b>Phone</b><br>0803 123 4567<br><b>LGA</b><br>Dala<br><b>Verified</b><br>13 Dec 2026, 10:15<br>by admin.dala</div></div>
+   <div class="ok">✔ VERIFIED</div>
+  </div>
+  <p style="font-size:13px;margin-top:12px;color:var(--gd);font-weight:600;text-align:center">If a different person holds this card, compare their face with the photo before admitting them.</p>
+  <div class="row"><div class="btn">⬇ Download</div><div class="btn" style="background:#25d366">Share</div></div>
+ </div>
+</div>
+
+<!-- 5 DASHBOARD -->
+<div class="desk" id="s5">
+ <div class="top"><img class="badge sm" src="badge.png"><div><b style="font-size:18px">TINUBU AGAIN MOVEMENT HUMANITARIAN · Verification Admin</b><small>Kano State · 44 LGAs · 1,300 cards</small></div></div>
+ <div class="stripe"></div>
+ <div style="display:flex">
+  <div class="side"><a>Overview</a><a class="on">LGA Quotas</a><a>Verified Bearers</a><a>Cards (1,300)</a><a>Admins</a><a>Export</a></div>
+  <div class="main">
+   <div class="stats"><div class="stat"><small>Verified</small><div>612</div></div><div class="stat"><small>Quota-full LGAs</small><div>3</div></div><div class="stat"><small>Cards unused</small><div>688</div></div><div class="stat"><small>Total quota set</small><div>1,300</div></div></div>
+   <div class="h2">Max bearers per LGA <span><span class="btn ghost">Set all to…</span><span class="btn">Save quotas</span></span></div>
+   <table><tr><th>LGA</th><th>Max bearers</th><th>Verified</th><th>Remaining</th><th>Status</th></tr>
+    <tr><td>Dala</td><td><input value="30"></td><td>21</td><td>9</td><td>Open</td></tr>
+    <tr><td>Fagge</td><td><input value="30"></td><td>30</td><td>0</td><td class="full">FULL</td></tr>
+    <tr><td>Gwale</td><td><input value="30"></td><td>17</td><td>13</td><td>Open</td></tr>
+    <tr><td>Kano Municipal</td><td><input value="45"></td><td>38</td><td>7</td><td>Open</td></tr>
+    <tr><td>Nassarawa</td><td><input value="45"></td><td>45</td><td>0</td><td class="full">FULL</td></tr>
+    <tr><td>Tarauni</td><td><input value="30"></td><td>12</td><td>18</td><td>Open</td></tr>
+    <tr><td>Ungogo</td><td><input value="40"></td><td>40</td><td>0</td><td class="full">FULL</td></tr>
+    <tr><td colspan="5" style="color:#678;text-align:center">… 37 more LGAs (Ajingi to Warawa)</td></tr>
+   </table>
+  </div>
+ </div>
+</div>
+</body></html>
