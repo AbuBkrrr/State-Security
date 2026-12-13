@@ -5,9 +5,8 @@ signs in, takes the bearer's name, phone and photo, and saves. Each LGA has a li
 
 | Cards | Printed for |
 |---|---|
-| K0001–K0100 | State Chapter (limit 100) |
 | K0101–K1200 | 25 per LGA, alphabetically: Ajingi K0101–K0125 … Wudil K1176–K1200 (limit 25 each) |
-| K1201–K1300 | Reserve (limit 0: move a card to an LGA, or raise the Reserve limit, to use it) |
+| K0001–K0100 and K1201–K1300 | State Chapter (200 cards, limit 200) |
 
 ## Run
 Needs **Node.js 22.13 or newer** (uses the built-in SQLite).

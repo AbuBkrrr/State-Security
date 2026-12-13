@@ -112,7 +112,8 @@ const tabs = {
       <div class="box" style="margin-top:0;max-width:700px">
         <p>Opens a print-ready page of cards with their own QR code and card number, using the QR side of the card artwork. In the print window choose <b>Save as PDF</b> to send to the printer.</p>
         <div class="row"><div><label>Which cards</label><select id="grp"><option value="1-1300">All 1,300 cards</option>
-          ${groups.map((g, i) => { const from = i === 0 ? 1 : g === "Reserve" ? 1201 : 101 + (i - 1) * 25, to = i === 0 ? 100 : g === "Reserve" ? 1300 : from + 24; return `<option value="${from}-${to}">${esc(g)} (K${String(from).padStart(4, "0")}–K${String(to).padStart(4, "0")})</option>`; }).join("")}</select></div>
+          <option value="1-100">State Chapter, part 1 (K0001–K0100)</option><option value="1201-1300">State Chapter, part 2 (K1201–K1300)</option>
+          ${groups.slice(1).map((g, i) => { const from = 101 + i * 25, to = from + 24; return `<option value="${from}-${to}">${esc(g)} (K${String(from).padStart(4, "0")}–K${String(to).padStart(4, "0")})</option>`; }).join("")}</select></div>
         <div><label>Layout</label><select id="lay"><option value="card">One card per page (card size)</option><option value="a4">A4 sheet, 8 cards per page, with crop marks</option></select></div></div>
         <div class="row"><div><label>Card width (mm)</label><input id="w" type="number" value="150" min="60" max="300"></div>
         <div><label>Include the title side</label><select id="both"><option value="0">No, QR side only</option><option value="1">Yes, alternate pages (duplex)</option></select></div></div>

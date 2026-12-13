@@ -34,6 +34,14 @@ function open(dataDir) {
       id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')), admin_id INTEGER, action TEXT NOT NULL,
       card_code TEXT, detail TEXT NOT NULL DEFAULT '');
   `);
+  // Earlier version: K1201–K1300 were a "Reserve" group. They now belong to the State Chapter.
+  if (db.prepare("SELECT 1 FROM groups_ WHERE name = 'Reserve'").get()) tx(db, () => {
+    db.exec(`UPDATE cards SET printed_lga = '${L.STATE}' WHERE printed_lga = 'Reserve';
+      UPDATE cards SET lga = '${L.STATE}' WHERE lga = 'Reserve';
+      UPDATE bearers SET lga = '${L.STATE}' WHERE lga = 'Reserve';
+      UPDATE groups_ SET max_bearers = max_bearers + 100 WHERE name = '${L.STATE}' AND max_bearers = 100;
+      DELETE FROM groups_ WHERE name = 'Reserve';`);
+  });
   const ins = db.prepare("INSERT OR IGNORE INTO groups_ (name, max_bearers, sort) VALUES (?, ?, ?)");
   L.GROUPS.forEach((g, i) => ins.run(g, L.defaultMax(g), i));
   if (db.prepare("SELECT count(*) n FROM cards").get().n < L.TOTAL) {

@@ -25,8 +25,8 @@ test("scan, verify, quota, fake card", async () => {
     assert.equal(c.d.lga, "Ajingi"); assert.equal(c.d.status, "unused");
     assert.equal((await call("scan/K0101-AAAAAAAA")).d.error, "fake");
     assert.equal((await call("cards/K1200")).d.lga, "Wudil");
-    assert.equal((await call("cards/K1300")).d.lga, "Reserve");
-    assert.equal((await call("cards/K1201")).d.quota.full, true);
+    assert.equal((await call("cards/K1300")).d.lga, "State Chapter");
+    assert.equal((await call("cards/K1201")).d.quota.max, 200);
     assert.equal((await call("cards/K0100")).d.lga, "State Chapter");
     const photo = "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(3000)]).toString("base64");
     const v = await call("cards/K0101/verify", { name: "Aminu Musa", phone: "+234 803 123 4567", photo });
