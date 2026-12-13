@@ -114,14 +114,15 @@ const tabs = {
         <div class="row"><div><label>Which cards</label><select id="grp"><option value="1-1300">All 1,300 cards</option>
           <option value="1-100">State Chapter, part 1 (K0001–K0100)</option><option value="1201-1300">State Chapter, part 2 (K1201–K1300)</option>
           ${groups.slice(1).map((g, i) => { const from = 101 + i * 25, to = from + 24; return `<option value="${from}-${to}">${esc(g)} (K${String(from).padStart(4, "0")}–K${String(to).padStart(4, "0")})</option>`; }).join("")}</select></div>
-        <div><label>Layout</label><select id="lay"><option value="a4">A4 sheet, 10 cards per page (84 × 52.6 mm), 5 mm cutting gaps</option><option value="card">One card per page (card size)</option></select></div></div>
-        <div class="row"><div><label>Card width (mm, one-per-page only)</label><input id="w" type="number" value="150" min="60" max="300"></div>
+        <div><label>Layout</label><select id="lay"><option value="a4">A4 sheet, 10 ID cards per page, 4 mm cutting gaps</option><option value="card">One card per page (for a PVC ID-card printer)</option></select></div></div>
+        <p class="note" style="text-align:left">Card size: standard ID card, 85.6 × 54 mm.</p>
+        <div class="row">
         <div><label>Include the title side</label><select id="both"><option value="0">No, QR side only</option><option value="1">Yes, alternate pages (duplex)</option></select></div></div>
         <button class="btn" id="open">Open print page</button>
       </div>`;
     $("#open").onclick = () => {
       const [from, to] = $("#grp").value.split("-");
-      window.open(`/print?from=${from}&to=${to}&layout=${$("#lay").value}&w=${$("#w").value}&both=${$("#both").value}`, "_blank");
+      window.open(`/print?from=${from}&to=${to}&layout=${$("#lay").value}&both=${$("#both").value}`, "_blank");
     };
   },
 
