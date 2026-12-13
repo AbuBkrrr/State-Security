@@ -9,7 +9,8 @@ document.documentElement.style.setProperty("--h", cardH + "mm");
 $("#pagesize").textContent = layout === "a4" ? "@page { size: A4; margin: 0 }" : `@page { size: ${W}mm ${H}mm; margin: 0 }`;
 
 function qrSvg(text) {
-  const q = qrcode(0, "Q");
+  // Error correction M (15%): with this URL it gives a 29×29 code, so each dot is bigger than with Q (33×33).
+  const q = qrcode(0, "M");
   q.addData(text, "Alphanumeric"); q.make();
   const n = q.getModuleCount(), m = 1; let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;

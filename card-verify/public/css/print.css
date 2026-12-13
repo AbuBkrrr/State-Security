@@ -6,8 +6,8 @@ body { font-family: Arial, sans-serif; background: #ddd; }
 .card > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* white QR box of the artwork, as fractions of the card */
 .qrbox { position: absolute; left: 47.76%; top: 51.25%; width: 25.15%; height: 40.65%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; }
-.qrbox svg { width: 86%; height: auto; display: block; }
-.qrbox .no { font-weight: 800; color: #111; font-size: calc(var(--w) * 0.024); margin-top: 1.5%; letter-spacing: .5px; white-space: nowrap; }
+.qrbox svg { width: 91%; height: auto; display: block; }
+.qrbox .no { font-weight: 800; color: #111; font-size: calc(var(--w) * 0.02); line-height: 1; margin-top: 0.5%; letter-spacing: .5px; white-space: nowrap; }
 .sheet .card, .single .card { margin: 10px auto; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .a4 { display: grid; grid-template-columns: repeat(2, var(--w)); grid-template-rows: repeat(5, var(--h)); gap: 4mm; justify-content: center; align-content: center; width: 210mm; height: 297mm; background: #fff; margin: 10px auto; }
 /* thin cut guide drawn just outside each card, in the gap, so it falls on the offcut */
