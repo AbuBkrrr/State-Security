@@ -1,9 +1,9 @@
 const P = new URLSearchParams(location.search);
 const W = Math.max(60, Math.min(300, Number(P.get("w")) || 150)), H = +(W * 642 / 1026).toFixed(2);
 const layout = P.get("layout") === "a4" ? "a4" : "card", both = P.get("both") === "1";
-// A4: 2 columns × 5 rows = 10 cards of 88 × 55 mm (about business-card size), centred with ~11 mm margins.
+// A4: 2 columns × 5 rows = 10 cards of 84 × 52.6 mm with a 5 mm cutting gap between them, centred (~7 mm margins).
 const PER_SHEET = 10;
-const cardW = layout === "a4" ? 88 : W, cardH = +(cardW * 642 / 1026).toFixed(2);
+const cardW = layout === "a4" ? 84 : W, cardH = +(cardW * 642 / 1026).toFixed(2);
 document.documentElement.style.setProperty("--w", cardW + "mm");
 document.documentElement.style.setProperty("--h", cardH + "mm");
 $("#pagesize").textContent = layout === "a4" ? "@page { size: A4; margin: 0 }" : `@page { size: ${W}mm ${H}mm; margin: 0 }`;

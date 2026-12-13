@@ -9,8 +9,9 @@ body { font-family: Arial, sans-serif; background: #ddd; }
 .qrbox svg { width: 86%; height: auto; display: block; }
 .qrbox .no { font-weight: 800; color: #111; font-size: calc(var(--w) * 0.024); margin-top: 1.5%; letter-spacing: .5px; white-space: nowrap; }
 .sheet .card, .single .card { margin: 10px auto; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.a4 { display: grid; grid-template-columns: repeat(2, var(--w)); grid-template-rows: repeat(5, var(--h)); gap: 0; justify-content: center; align-content: center; width: 210mm; height: 297mm; background: #fff; margin: 10px auto; }
-.a4 .card { outline: 0.2mm dashed #999; }
+.a4 { display: grid; grid-template-columns: repeat(2, var(--w)); grid-template-rows: repeat(5, var(--h)); gap: 5mm; justify-content: center; align-content: center; width: 210mm; height: 297mm; background: #fff; margin: 10px auto; }
+/* thin cut guide drawn just outside each card, in the gap, so it falls on the offcut */
+.a4 .card { box-shadow: 0 0 0 0.25mm #9a9a9a; }
 @media print {
   body { background: #fff; } .no-print { display: none !important; }
   .single .card, .sheet .card { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
