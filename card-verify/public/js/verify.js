@@ -36,19 +36,26 @@ function showVerified(c, fresh) {
     <a class="btn" href="/pass/${esc(c.code)}">Download or share pass</a>
     <a class="btn ghost" href="/admin">Back to dashboard</a>`;
 }
+let groups = [];
+const groupOptions = () => `<option value="">Select LGA or State Chapter…</option>` + groups.map((g) =>
+  `<option value="${esc(g.lga)}" ${g.full ? "disabled" : ""}>${esc(g.lga)} · ${g.full ? "FULL" : Math.max(0, g.max - g.used) + " left"}</option>`).join("");
 function showForm(c) {
   view.innerHTML = serial(c, manual ? "TYPED IN · CHECK CARD" : "NOT YET VERIFIED", manual ? "gold" : "") +
     `<form id="f" novalidate>
       <label for="name">Bearer's full name</label><input id="name" autocomplete="off" autocapitalize="words" required>
       <label for="phone">Phone number</label><input id="phone" type="tel" inputmode="tel" placeholder="0803 123 4567" required>
-      <label>Local Government Area</label><div class="lgabox">${esc(c.lga)}</div>
-      ${quotaLine(c.quota)}
+      <label for="lga">Bearer's LGA or State Chapter</label><select id="lga" required>${groupOptions()}</select>
+      <div id="q"></div>
       <label>Bearer's photo</label>
       <div class="cam" id="cam" role="button" tabindex="0"><div class="hint"><i>📷</i>Tap to take the bearer's photo</div></div>
       <input id="file" type="file" accept="image/*" capture="user" class="hidden">
       <div class="err hidden" id="err"></div>
       <button class="btn" id="go">✔ VERIFY &amp; SAVE</button>
     </form>`;
+  $("#lga").onchange = () => {
+    const g = groups.find((x) => x.lga === $("#lga").value);
+    $("#q").innerHTML = g ? quotaLine({ lga: g.lga, used: g.used, max: g.max, left: Math.max(0, g.max - g.used), full: g.full }) : "";
+  };
   $("#cam").onclick = () => $("#file").click();
   $("#cam").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("#file").click(); };
   $("#file").onchange = async () => {
@@ -79,12 +86,13 @@ function shrink(file) {
 }
 
 async function submit(allowSamePhone) {
-  const name = $("#name").value.trim(), phone = $("#phone").value.trim();
+  const name = $("#name").value.trim(), phone = $("#phone").value.trim(), lga = $("#lga").value;
   if (name.length < 3) return err("Enter the bearer's full name.");
   if (phone.replace(/\D/g, "").length < 10) return err("Enter the bearer's phone number.");
+  if (!lga) return err("Choose the bearer's LGA or State Chapter.");
   if (!photo) return err("Take the bearer's photo.");
   $("#go").disabled = true; $("#go").textContent = "Saving…";
-  const r = await api("cards/" + card.code + "/verify", { body: { name, phone, photo, via: manual ? "manual" : "qr", allowSamePhone } });
+  const r = await api("cards/" + card.code + "/verify", { body: { name, phone, photo, lga, via: manual ? "manual" : "qr", allowSamePhone } });
   $("#go").disabled = false; $("#go").innerHTML = "✔ VERIFY &amp; SAVE";
   if (r.ok) { toast("Verified and saved"); card = r.data; return showVerified(card, true); }
   const d = r.data;
@@ -107,6 +115,6 @@ async function submit(allowSamePhone) {
   if (!r.ok) return manual ? showFake(r.data.error) : showFake(r.data.message);
   card = r.data;
   if (card.status === "verified") return showVerified(card);
-  if (card.quota.full) return showQuota(card, card.quota);
+  groups = (await api("stats")).data.groups;
   showForm(card);
 })().catch((e) => { if (e.message !== "signin") view.innerHTML = `<div class="err">Could not load the card. Check your internet connection and reload.</div>`; });

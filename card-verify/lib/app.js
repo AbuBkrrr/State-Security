@@ -144,7 +144,7 @@ function createApp({ dataDir, baseUrl }) {
   };
   app.post("/api/cards/:code/verify", auth(), (req, res) => {
     const code = String(req.params.code).toUpperCase();
-    const { name, phone, photo, via, allowSamePhone } = req.body || {};
+    const { name, phone, photo, via, allowSamePhone, lga } = req.body || {};
     const fullName = String(name || "").replace(/\s+/g, " ").trim();
     const ph = normPhone(phone);
     if (fullName.length < 3) return res.status(400).json({ error: "Enter the bearer's full name." });
@@ -152,14 +152,17 @@ function createApp({ dataDir, baseUrl }) {
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(photo || ""));
     const img = m && Buffer.from(m[1], "base64");
     if (!img || img.length < 2000 || img[0] !== 0xff || img[1] !== 0xd8) return res.status(400).json({ error: "Take the bearer's photo." });
+    // Any card can be given to anyone: the admin picks the bearer's LGA (or State Chapter) when verifying.
+    const group = String(lga || "");
+    if (!L.GROUPS.includes(group)) return res.status(400).json({ error: "Choose the bearer's LGA or State Chapter." });
     try {
       const out = D.tx(db, () => {
         const card = db.prepare("SELECT * FROM cards WHERE code = ?").get(code);
         if (!card) return { s: 404, body: { error: "No card with that number." } };
         if (db.prepare("SELECT 1 FROM bearers WHERE card_code = ?").get(code)) return { s: 409, body: { error: "already", card: cardOut(code) } };
-        const q = groupInfo(card.lga);
+        const q = groupInfo(group);
         if (q.full) {
-          audit(req.admin.id, "quota_block", code, `${card.lga} ${q.used}/${q.max}`);
+          audit(req.admin.id, "quota_block", code, `${group} ${q.used}/${q.max}`);
           return { s: 409, body: { error: "quota", quota: q } };
         }
         const same = db.prepare("SELECT card_code, full_name FROM bearers WHERE phone = ?").get(ph);
@@ -167,8 +170,9 @@ function createApp({ dataDir, baseUrl }) {
         const file = code + "-" + crypto.randomBytes(4).toString("hex") + ".jpg";
         fs.writeFileSync(path.join(PHOTOS, file), img);
         db.prepare("INSERT INTO bearers (card_code, full_name, phone, lga, photo, verified_by, via) VALUES (?, ?, ?, ?, ?, ?, ?)")
-          .run(code, fullName, ph, card.lga, file, req.admin.id, via === "manual" ? "manual" : "qr");
-        audit(req.admin.id, "verify", code, `${fullName} · ${ph} · ${card.lga}` + (same ? ` · same phone as ${same.card_code}` : ""));
+          .run(code, fullName, ph, group, file, req.admin.id, via === "manual" ? "manual" : "qr");
+        db.prepare("UPDATE cards SET lga = ? WHERE code = ?").run(group, code);
+        audit(req.admin.id, "verify", code, `${fullName} · ${ph} · ${group}` + (same ? ` · same phone as ${same.card_code}` : ""));
         return { s: 200, body: cardOut(code) };
       });
       res.status(out.s).json(out.body);
@@ -241,6 +245,7 @@ function createApp({ dataDir, baseUrl }) {
     const b = db.prepare("SELECT * FROM bearers WHERE card_code = ?").get(code);
     if (!b) return res.status(404).json({ error: "This card is not verified." });
     db.prepare("DELETE FROM bearers WHERE card_code = ?").run(code);
+    db.prepare("UPDATE cards SET lga = printed_lga WHERE code = ?").run(code);
     // the photo is kept on disk for the record; only the verification is undone
     audit(req.admin.id, "undo_verify", code, `${b.full_name} · ${b.phone} · photo ${b.photo}`);
     res.json(cardOut(code));

@@ -29,12 +29,14 @@ test("scan, verify, quota, fake card", async () => {
     assert.equal((await call("cards/K1201")).d.quota.max, 200);
     assert.equal((await call("cards/K0100")).d.lga, "State Chapter");
     const photo = "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(3000)]).toString("base64");
-    const v = await call("cards/K0101/verify", { name: "Aminu Musa", phone: "+234 803 123 4567", photo });
-    assert.equal(v.s, 200); assert.equal(v.d.bearer.phone, "08031234567");
-    assert.equal((await call("cards/K0101/verify", { name: "Someone Else", phone: "08031112222", photo })).d.error, "already");
-    assert.equal((await call("cards/K0102/verify", { name: "Second", phone: "08031234567", photo })).d.error, "phone");
-    assert.equal((await call("quotas", { Ajingi: 1 }, "PUT")).s, 200);
-    const q = await call("cards/K0102/verify", { name: "Third Person", phone: "08039998888", photo });
+    assert.equal((await call("cards/K0101/verify", { name: "Aminu Musa", phone: "08031234567", photo })).s, 400, "LGA is required");
+    // any card can be given to anyone: K0101 was printed in the Ajingi range but the admin assigns Dala
+    const v = await call("cards/K0101/verify", { name: "Aminu Musa", phone: "+234 803 123 4567", photo, lga: "Dala" });
+    assert.equal(v.s, 200); assert.equal(v.d.bearer.phone, "08031234567"); assert.equal(v.d.bearer.lga, "Dala");
+    assert.equal((await call("cards/K0101/verify", { name: "Someone Else", phone: "08031112222", photo, lga: "Dala" })).d.error, "already");
+    assert.equal((await call("cards/K0102/verify", { name: "Second", phone: "08031234567", photo, lga: "Fagge" })).d.error, "phone");
+    assert.equal((await call("quotas", { Dala: 1 }, "PUT")).s, 200);
+    const q = await call("cards/K0102/verify", { name: "Third Person", phone: "08039998888", photo, lga: "Dala" });
     assert.equal(q.d.error, "quota"); assert.equal(q.d.quota.used, 1);
     // a gate admin can verify but not change limits
     assert.equal((await call("admins", { username: "gate.a", password: "Gate12345" })).s, 200);
@@ -46,5 +48,8 @@ test("scan, verify, quota, fake card", async () => {
     assert.equal((await call("cards/K0101/verification", null, "DELETE")).s, 403);
     assert.equal((await call("cards/K0101")).s, 200);
     assert.equal((await call("stats")).d.verified, 1);
+    // a State Chapter card can go to an LGA bearer, and the other way round
+    assert.equal((await call("cards/K0001/verify", { name: "Fourth Person", phone: "08035556666", photo, lga: "Wudil" })).d.bearer.lga, "Wudil");
+    assert.equal((await call("cards/K1200/verify", { name: "Fifth Person", phone: "08035557777", photo, lga: "State Chapter" })).d.bearer.lga, "State Chapter");
   } finally { srv.close(); }
 });
