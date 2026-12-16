@@ -133,7 +133,9 @@ app.post(
     const hd = split(lines[0]).map((x) => x.toLowerCase());
     let added = 0, skipped = 0;
     for (const l of lines.slice(1, 5001)) {
-      const v = split(l), r = Object.fromEntries(hd.map((k, i) => [k, v[i] || ""]));
+      const v = split(l), r0 = Object.fromEntries(hd.map((k, i) => [k, v[i] || ""]));
+      // every column is optional except a name or a plate: missing ones read as empty
+      const r = new Proxy(r0, { get: (o, k) => String(o[k] ?? "") });
       const kind = r.kind == "vehicle" || (!r.name && r.plate) ? "vehicle" : "person";
       if (!r.name && !r.plate) { skipped++; continue; }
       await q(

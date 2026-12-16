@@ -170,6 +170,7 @@ function signInCard(msg) {
 fetch("/api/citizen/states").then((r) => r.json()).then((j) => { S.states = j.states || []; draw(); }).catch(() => {});
 if (location.hash == "#report") S.view = "report";
 draw(); load();
+function quickReport(t) { const k = { kidnapping: "Kidnap", "missing person": "Missing person", "suspicious activity": "Suspicious activity" }[t] || t[0].toUpperCase() + t.slice(1); S.picked = TYPES.some(([x]) => x == k) ? k : "Other"; S.view = "report"; draw(); setTimeout(() => $("#note")?.focus(), 50); }
 if (window.A11Y) { A11Y.cmd(/^(bounty|bounty hunt)$/, () => { S.view = "bounty"; draw(); }); A11Y.cmd(/^my reports?$/, () => { S.view = "mine"; draw(); }); A11Y.cmd(/^(alerts|safety alerts|news)$/, () => { S.view = "com"; draw(); }); A11Y.cmd(/^(earnings|my earnings)$/, () => { S.view = "earn"; draw(); }); A11Y.cmd(/^(report( an)? incident|new report)$/, () => { S.view = "report"; draw(); }); A11Y.cmd(/^(sos|emergency)$/, () => { S.picked = "Emergency"; S.view = "report"; draw(); }); }
 </script>
 </body>

@@ -73,6 +73,8 @@ services:
       STT_URL: ${STT_URL:-}
       GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
+      PAYSTACK_SECRET: ${PAYSTACK_SECRET:-}
+      FLW_SECRET: ${FLW_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       APP_NAME: ${APP_NAME:-State Security}
       DATA_DIR: /data

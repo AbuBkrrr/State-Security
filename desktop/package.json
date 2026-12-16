@@ -1,0 +1,23 @@
+{
+  "name": "state-security-admin",
+  "productName": "State Security Admin",
+  "version": "1.0.0",
+  "description": "State Security Command Center and Super Admin portal for Windows",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "ng.com.statesecurity.admin",
+    "productName": "State Security Admin",
+    "files": ["main.js", "preload.js", "settings.html"],
+    "win": { "target": "nsis", "artifactName": "StateSecurityAdmin-Setup-${version}.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "State Security Admin" }
+  }
+}

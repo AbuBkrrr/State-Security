@@ -4,3 +4,4 @@ data/
 .env.docker
 public/models/
 *.log
+desktop/dist/

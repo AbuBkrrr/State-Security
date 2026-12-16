@@ -66,6 +66,9 @@ html.a11y-hc .muted{color:#1a202c!important}`;
     [/^(normal contrast|high contrast off)$/, () => set("hc", false)],
     [/^(sos|emergency|help me|panic)$/, () => clickText(/^(SOS|🚨|Emergency)/i) || toastV("No SOS button on this page")],
     [/^(report( an)? incident|new report|make a report)$/, () => clickText(/^(Report|Send report|New report)/i)],
+    [/^report (a |an )?(fire|robbery|kidnap|kidnapping|accident|fight|burglary|emergency|traffic|missing person|suspicious activity)$/, (m) => (window.quickReport ? quickReport(m[2]) : clickText(/^(Report|REPORT INCIDENT)/i))],
+    [/^(call dispatch|call control|call the command)$/, () => clickText(/Call Dispatch/i) || toastV("No dispatch number on this page")],
+    [/^(emergency (radio )?alert|radio emergency)$/, () => clickText(/^Emergency$/i) || toastV("No radio emergency button here")],
     [/^(go )?home$/, () => clickText(/^(Home|Overview)$/i)],
     [/^(log ?out|sign ?out)$/, () => clickText(/^(Logout|Sign out)/i)],
     [/^(search|find) (.+)$/, (m) => {
@@ -82,28 +85,49 @@ html.a11y-hc .muted{color:#1a202c!important}`;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return toastV("Voice commands need Chrome, Edge or the Android app");
     if (rec) {
+      rec._on = false;
       rec.stop();
+      toastV("🎙 Voice commands off");
       return;
     }
     rec = new SR();
     rec.lang = "en-NG";
+    rec.continuous = true; // keeps listening until Voice Command is switched off
     rec.interimResults = false;
     rec.maxAlternatives = 3;
     rec.onresult = (e) => {
-      const alts = [...e.results[0]].map((a) => a.transcript.toLowerCase().trim().replace(/[.?!]$/, ""));
+      const res = e.results[e.results.length - 1];
+      const alts = [...res].map((a) => a.transcript.toLowerCase().trim().replace(/[.?!]$/, ""));
       for (const t of alts)
         for (const [re, fn] of [...CMDS, ...BUILT]) {
           const m = t.match(re);
           if (m) {
             toastV("🎙 “" + t + "”");
+            // spoken confirmation, so a user who cannot see the screen knows it worked
+            if (!/^(stop|read)/.test(t)) say("OK: " + t);
             fn(m);
             return;
           }
         }
-      toastV("🎙 Didn't catch a command: “" + alts[0] + "”. Try “open incidents”, “report incident”, “read aloud”.");
+      toastV("🎙 Didn't catch a command: “" + alts[0] + "”. Try “open incidents”, “report fire”, “read aloud”.");
+      say("Sorry, I did not catch that.");
     };
-    rec.onend = () => ((rec = null), paint());
-    rec.onerror = (e) => toastV(e.error == "not-allowed" ? "Allow the microphone to use voice commands" : "Voice: " + e.error);
+    rec.onend = () => {
+      // browsers end a session after a silence: restart while the user still has it switched on
+      if (rec && rec._on) {
+        try {
+          return rec.start();
+        } catch {}
+      }
+      rec = null;
+      paint();
+    };
+    rec._on = true;
+    rec.onerror = (e) => {
+      if (e.error == "no-speech" || e.error == "aborted") return;
+      if (e.error == "not-allowed") rec._on = false;
+      toastV(e.error == "not-allowed" ? "Allow the microphone to use voice commands" : "Voice: " + e.error);
+    };
     rec.start();
     toastV("🎙 Listening… say a command");
     paint();
