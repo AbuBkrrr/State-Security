@@ -659,7 +659,17 @@
         ${l.length ? `<div class="tw"><table><tr><th>When</th><th>Type</th><th>Area</th><th>Details</th><th>Contact</th><th>Status</th><th></th></tr>${l.map((r) => `<tr${r.status == "new" ? ' style="background:rgba(229,62,62,.06)"' : ""}><td>${DT(r.ts)}</td><td><b>${esc(r.type)}</b></td><td>${esc([r.state, r.lga].filter(Boolean).join(" · "))}${r.lat != null ? ` <a href="https://maps.google.com/?q=${r.lat},${r.lng}" target="_blank" rel="noopener">📍</a>` : ""}</td><td style="max-width:320px">${esc(r.note)}</td><td>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '<span class="muted">—</span>'}${r.name ? `<div class="muted">${esc(r.name)}</div>` : ""}</td><td>${pill(r.status)}</td><td style="white-space:nowrap">${CZ_NEXT[r.status] ? `<button class="btn btn-sm btn-primary" onclick="czSet(${r.id},'${CZ_NEXT[r.status]}')">${CZ_NEXT[r.status] == "reviewing" ? "Review" : CZ_NEXT[r.status] == "dispatched" ? "Dispatch" : "Close"}</button> ` : ""}${r.status != "closed" ? `<button class="btn btn-sm btn-outline" onclick="czSet(${r.id},'closed')">Close</button>` : ""}</td></tr>`).join("")}</table></div>` : '<div class="muted">No citizen reports yet. They appear here the moment someone files one for this command\'s area.</div>'}</div>`;
       };
       // ---------- Developer / inter-agency API ----------
-      let DEVP = null, DEVNEW = null, DEVVIEW = null; // partners list, just-created secrets, open spec/log panel
+      let DEVP = null, DEVNEW = null, DEVVIEW = null, DEVSC = null; // partners list, just-created secrets, open spec/log panel, open shares editor
+      // share scopes the admin can grant a partner over the API (State Security has no tally source)
+      const SCOPE_OPTS = [["incidents", "Incidents"], ["video", "Video"], ["map", "Map"]];
+      function scopeChecks(idp, cur) {
+        const all = (cur || []).includes("all");
+        return `<label style="margin-right:14px"><input type="checkbox" id="${idp}_all" ${all ? "checked" : ""} onchange="scopeAllToggle('${idp}')"> <b>All</b></label>` +
+          SCOPE_OPTS.map(([k, lbl]) => `<label style="margin-right:14px"><input type="checkbox" class="sc_${idp}" value="${k}" ${all || (cur || []).includes(k) ? "checked" : ""} ${all ? "disabled" : ""}> ${lbl}</label>`).join("");
+      }
+      function scopeAllToggle(idp) { const on = $("#" + idp + "_all").checked; document.querySelectorAll(".sc_" + idp).forEach((x) => { x.disabled = on; if (on) x.checked = true; }); }
+      function readScopes(idp) { if ($("#" + idp + "_all") && $("#" + idp + "_all").checked) return ["all"]; const v = [...document.querySelectorAll(".sc_" + idp)].filter((x) => x.checked).map((x) => x.value); return v.length ? v : ["incidents"]; }
+      const scopePills = (sc) => (sc || ["incidents"]).map((s) => `<span class="pill b">${esc(s)}</span>`).join(" ");
       async function devLoad(force) {
         if (DEVP && !force) return;
         try { DEVP = await A.get("integrations/partners"); } catch (e) { DEVP = { error: e.message }; }
@@ -673,17 +683,19 @@
         <div class="card"><div class="card-header"><h3><i class="fas fa-plug"></i> Inter-agency integrations (${DEVP.length})</h3></div>
           <div class="muted" style="margin-bottom:10px">Connect this Command Center to a partner system — a government agency or another centre. Each partner can receive your incidents (<b>outbound</b>), send you incidents (<b>inbound</b>), or both. Inbound keys show once on creation — copy them then. Incidents are signed with a shared secret (<code>X-Signature</code>) so partners can verify authenticity.</div>
           ${DEVNEW ? devSecretBox() : ""}
-          <div class="tw"><table><tr><th>Partner</th><th>Direction</th><th>Transport / Auth</th><th>Endpoint</th><th>Last in / out</th><th>Actions</th></tr>
+          <div class="tw"><table><tr><th>Partner</th><th>Direction</th><th>Shares (outbound)</th><th>Transport / Auth</th><th>Endpoint</th><th>Last in / out</th><th>Actions</th></tr>
           ${DEVP.map((p) => `<tr>
             <td><b>${esc(p.name)}</b>${p.agency ? `<br><span class="muted">${esc(p.agency)}</span>` : ""}<br><span class="pill ${p.enabled ? "g" : "r"}">${p.enabled ? "enabled" : "disabled"}</span></td>
             <td>${dir(p.direction)}</td>
+            <td>${p.direction === "in" ? '<span class="muted">—</span>' : scopePills(p.scopes)}${p.direction !== "in" ? ` <button class="btn btn-sm btn-outline" onclick="devScopes(${p.id})">Edit</button>` : ""}</td>
             <td>${esc(p.transport)} · ${esc(p.auth_type)}</td>
             <td style="max-width:200px;word-break:break-all" class="muted">${esc(p.endpoint || "—")}</td>
             <td class="muted" style="font-size:12px">${p.last_in ? DT(p.last_in) : "—"}<br>${p.last_out ? DT(p.last_out) : "—"}</td>
-            <td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="devSpec(${p.id})">Spec</button> <button class="btn btn-sm btn-outline" onclick="devLog(${p.id})">Log</button> ${p.direction !== "in" ? `<button class="btn btn-sm btn-outline" onclick="devTest(${p.id})">Test</button> ` : ""}<button class="btn btn-sm btn-outline" onclick="devRotate(${p.id})">Rotate</button> <button class="btn btn-sm ${p.enabled ? "btn-warn" : "btn-success"}" onclick="devToggle(${p.id},${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button> <button class="btn btn-sm btn-danger" onclick="devDel(${p.id},'${esc(p.name).replace(/'/g, "")}')">Delete</button></td></tr>`).join("") || '<tr><td colspan="6" class="muted">No partners yet — add one below.</td></tr>'}
+            <td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="devSpec(${p.id})">Spec</button> <button class="btn btn-sm btn-outline" onclick="devLog(${p.id})">Log</button> ${p.direction !== "in" ? `<button class="btn btn-sm btn-outline" onclick="devTest(${p.id})">Test</button> ` : ""}<button class="btn btn-sm btn-outline" onclick="devRotate(${p.id})">Rotate</button> <button class="btn btn-sm ${p.enabled ? "btn-warn" : "btn-success"}" onclick="devToggle(${p.id},${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button> <button class="btn btn-sm btn-danger" onclick="devDel(${p.id},'${esc(p.name).replace(/'/g, "")}')">Delete</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">No partners yet — add one below.</td></tr>'}
           </table></div>
         </div>
         ${DEVVIEW ? devViewBox() : ""}
+        ${DEVSC ? devScopesBox() : ""}
         <div class="card"><div class="card-header"><h3><i class="fas fa-circle-plus"></i> Add a partner</h3></div>
           <div class="dashboard-grid"><div class="col">
             <input class="fi" id="dv_name" placeholder="Name (e.g. NEMA incident desk)">
@@ -700,8 +712,17 @@
             <input class="fi" id="dv_ohdr" placeholder="Their key header name (default X-Api-Key)">
             <textarea class="fi" id="dv_fm" rows="2" placeholder='Field map (optional JSON): {"type":"category","note":"description"}'></textarea>
           </div></div>
-          <button class="btn btn-primary" onclick="devAdd()"><i class="fas fa-plus"></i> Create partner</button>
+          <div class="muted" style="margin:10px 0 4px">Share over the API — what this partner receives outbound (tick <b>All</b> for everything)</div>
+          <div id="dv_sc_wrap" style="font-size:13.5px;padding:8px 10px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px">${scopeChecks("dv_sc", ["incidents"])}</div>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="devAdd()"><i class="fas fa-plus"></i> Create partner</button>
         </div>`;
+      }
+      function devScopesBox() {
+        const p = DEVSC;
+        return `<div class="card" style="border:2px solid #3182ce"><div class="card-header"><h3><i class="fas fa-share-nodes"></i> What to share with ${esc(p.name)}</h3><button class="btn btn-sm btn-outline" onclick="DEVSC=null;render()">Cancel</button></div>
+          <div class="muted" style="margin-bottom:8px">Choose the data kinds sent to this partner over the API. <b>Incidents</b> = reports &amp; dispatch/resolve. <b>Video</b> = clip metadata as observers record. <b>Map</b> = observer GPS trail. <b>All</b> = every kind, including future ones.</div>
+          <div style="font-size:13.5px;padding:8px 10px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px">${scopeChecks("dvE" + p.id, p.scopes)}</div>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="devScopesSave(${p.id})"><i class="fas fa-check"></i> Save sharing</button></div>`;
       }
       const devCopy = (s) => { try { navigator.clipboard.writeText(s); toast("Copied"); } catch (e) {} };
       function devSecretBox() {
@@ -719,7 +740,7 @@
         </div>`;
       }
       async function devAdd() {
-        const body = { name: $("#dv_name").value, agency: $("#dv_agency").value, direction: $("#dv_dir").value, transport: $("#dv_tr").value, auth_type: $("#dv_auth").value, endpoint: $("#dv_ep").value, out_key: $("#dv_okey").value, out_header: $("#dv_ohdr").value, field_map: $("#dv_fm").value || undefined };
+        const body = { name: $("#dv_name").value, agency: $("#dv_agency").value, direction: $("#dv_dir").value, transport: $("#dv_tr").value, auth_type: $("#dv_auth").value, endpoint: $("#dv_ep").value, out_key: $("#dv_okey").value, out_header: $("#dv_ohdr").value, field_map: $("#dv_fm").value || undefined, scopes: readScopes("dv_sc") };
         if (!body.name.trim()) return toast("Name is required.");
         try { const r = await A.post("integrations/partners", body); DEVNEW = { name: body.name, secrets: r.secrets }; await devLoad(true); toast("✅ Partner created"); } catch (e) { toast("⚠️ " + e.message); }
       }
@@ -727,6 +748,8 @@
       async function devTest(id) { try { const r = await A.post("integrations/partners/" + id + "/test"); toast("✅ Test delivered (HTTP " + r.code + ")"); } catch (e) { toast("⚠️ " + e.message); } }
       async function devToggle(id, on) { try { await A.f("integrations/partners/" + id, { method: "PATCH", body: { enabled: on } }); devLoad(true); } catch (e) { toast("⚠️ " + e.message); } }
       async function devDel(id, nm) { if (!confirm("Delete partner " + nm + "? This stops all sharing with them.")) return; try { await A.del("integrations/partners/" + id); devLoad(true); toast("Deleted"); } catch (e) { toast("⚠️ " + e.message); } }
+      function devScopes(id) { DEVSC = DEVP.find((p) => p.id === id); DEVVIEW = null; render(); }
+      async function devScopesSave(id) { const scopes = readScopes("dvE" + id); try { await A.f("integrations/partners/" + id, { method: "PATCH", body: { scopes } }); DEVSC = null; await devLoad(true); toast("✅ Sharing updated"); } catch (e) { toast("⚠️ " + e.message); } }
       async function devSpec(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { spec: await A.get("integrations/partners/" + id + "/spec") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
       async function devLog(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { deliveries: await A.get("integrations/partners/" + id + "/deliveries") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
       start("cmd", () => ({

@@ -19,6 +19,7 @@ async function applyOp(o, op, via) {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat == 0 && lng == 0)) return false;
     await qsys("insert into loc_trail(code,room_id,lat,lng,acc,ts) values($1,$2,$3,$4,$5,to_timestamp($6/1000.0))", [o.code, o.room_id, lat, lng, acc, at]);
     await qsys("update observers set lat=$2,lng=$3,acc=$4,seen=to_timestamp($5/1000.0),via=$6 where code=$1 and (seen is null or seen<=to_timestamp($5/1000.0))", [o.code, lat, lng, acc, at, via]);
+    bus.share("map", o.room_id, { code: o.code, lat, lng, acc });
     return true;
   }
   if (k == "inc") {
