@@ -66,7 +66,12 @@ function parseLocations(d) {
   return { rows: out, skip };
 }
 async function loadLocations(data, append) {
-  const { rows, skip } = parseLocations(data);
+  let { rows, skip } = parseLocations(data);
+  // Only ever seed locations for states this deployment serves. Normally that is every state, so
+  // this is a no-op; when LOCK_STATE collapses STATES to one state it drops everything else
+  // (including rows reached through the FCT aliases in SMAP).
+  const allow = new Set(STATES);
+  rows = rows.filter((r) => allow.has(r[0]));
   if (!rows.length) throw new Error("No valid rows found — check the file format");
   const c = await pool.connect();
   try {

@@ -1,0 +1,21 @@
+# Air-gapped reverse proxy. Same routes as the hosted Caddyfile, but TLS is a self-signed
+# internal certificate ({$CADDY_TLS} = "tls internal") because the offline LAN cannot reach
+# Let's Encrypt. Clients on the LAN will see a certificate-trust prompt once (or install the
+# Caddy local CA root), after which https works normally.
+{$DOMAIN} {
+	{$CADDY_TLS}
+	header {
+		-Server
+		-X-Powered-By
+	}
+	# LiveKit signalling (wss) and media negotiation
+	handle_path /lk/* {
+		reverse_proxy livekit:7880
+	}
+	# app: REST API, the /ws live-updates WebSocket, and the web apps
+	reverse_proxy app:3000
+	encode gzip
+	request_body {
+		max_size 320MB
+	}
+}

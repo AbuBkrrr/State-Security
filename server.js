@@ -1,4 +1,4 @@
-const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
+const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app,APPLIANCE} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
 for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt", "rewards", "payouts", "accounts", "overview", "intel", "field", "platform"]) require("./src/routes/" + r);
 // front-end libraries are served from this PC (no CDN dependency on operation day)
@@ -64,9 +64,12 @@ const { server } = require("./src/ws");
   await q("insert into tenants values('CC-MAIN','Main Command Center') on conflict do nothing");
   for (const t of ["rooms", "contacts", "messages", "audit", "cmd_users"])
     await q("update " + t + " set tenant='CC-MAIN' where tenant is null");
-  await q(
-    "update cmd_users set su=true where id=(select min(id) from cmd_users) and not exists(select 1 from cmd_users where su)",
-  );
+  // Promote the first Command Center user to platform administrator — but NOT in an appliance build,
+  // which has no platform administrator by design (a single state-scoped Command Center only).
+  if (!APPLIANCE)
+    await q(
+      "update cmd_users set su=true where id=(select min(id) from cmd_users) and not exists(select 1 from cmd_users where su)",
+    );
   const [lc] = await q("select count(*)::int n from locations");
   if (!lc.n && E.SEED_LOCATIONS != "0" && fs.existsSync(SEED)) {
     try {
@@ -87,7 +90,9 @@ const { server } = require("./src/ws");
       hh = await bcrypt.hash(p, 10);
       console.log("\n*** COMMAND CENTER LOGIN  operator: admin  passcode (shown once): " + p + " ***\n");
     }
-    await q("insert into cmd_users(name,pass_hash,tenant,su) values('admin',$1,'CC-MAIN',true)", [hh]);
+    // In an appliance build the bootstrap admin is an ordinary Command Center admin (su=false),
+    // so no platform administrator ("superadmin", all-state control) is ever created on the image.
+    await q("insert into cmd_users(name,pass_hash,tenant,su) values('admin',$1,'CC-MAIN',$2)", [hh, !APPLIANCE]);
   }
   server.listen(PORT, () =>
     console.log((server instanceof https.Server ? "https" : "http") + "://0.0.0.0:" + PORT),

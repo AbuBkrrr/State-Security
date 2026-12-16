@@ -20,6 +20,16 @@ const E = process.env,
   PORT = +E.PORT || 3000,
   DATA = path.resolve(E.DATA_DIR || "./data");
 fs.mkdirSync(DATA, { recursive: true });
+// Appliance build (shipped as a self-contained image, e.g. air-gapped single-state deployments):
+//   APPLIANCE=1   -> no platform administrator ("superadmin") exists at all. The su gate denies
+//                    everyone, so the whole cross-tenant / platform surface (tenant management,
+//                    admin vault, watch/pitch analytics) is inert. The single Command Center only
+//                    ever manages its own state. Default off -> the hosted multi-state product is
+//                    unchanged.
+//   LOCK_STATE=Kano -> this deployment is limited to one state: STATES (and therefore every state
+//                    dropdown, validation and the bundled locations seed) collapses to that state.
+const APPLIANCE = /^(1|true|yes|on)$/i.test(E.APPLIANCE || "");
+const LOCK_STATE = String(E.LOCK_STATE || "").trim();
 // JWT secret: env, else a random secret persisted on this PC so restarts keep sessions valid
 const SECRET =
   E.JWT_SECRET ||
@@ -39,7 +49,7 @@ if (E.JWT_SECRET && (E.JWT_SECRET.length < 24 || /change|changeme|example|placeh
     process.exit(1);
   } else console.warn("WARNING: " + msg);
 }
-const STATES = [
+const ALL_STATES = [
   "Abia",
   "Adamawa",
   "Akwa Ibom",
@@ -78,6 +88,17 @@ const STATES = [
   "Yobe",
   "Zamfara",
 ];
+// When LOCK_STATE is set this deployment serves exactly one state (the Command Center is limited to
+// a state). An unknown LOCK_STATE would leave no valid states, so fall back to the full list and warn.
+const STATES = (() => {
+  if (!LOCK_STATE) return ALL_STATES;
+  const only = ALL_STATES.filter((s) => s.toLowerCase() === LOCK_STATE.toLowerCase());
+  if (!only.length) {
+    console.warn("WARNING: LOCK_STATE='" + LOCK_STATE + "' is not a known state; ignoring and serving all states.");
+    return ALL_STATES;
+  }
+  return only;
+})();
 const pool = new Pool({
   max: +E.PG_POOL || 40,
   connectionString: E.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/collation",
@@ -410,8 +431,11 @@ const auth =
       res.status(401).json({ error: "Unauthorized" });
     }
   };
+// Platform-administrator ("superadmin") gate. In appliance builds there is no platform administrator,
+// so this denies everyone — even if a stray su row were present in a copied database — making the
+// whole cross-tenant / platform surface unreachable on the shipped image.
 const su = (req, res, next) =>
-  req.u.su ? next() : res.status(403).json({ error: "Platform administrator only" });
+  !APPLIANCE && req.u.su ? next() : res.status(403).json({ error: "Platform administrator only" });
 const own = async (u, code) => {
   const [o] = await q("select o.*,r.tenant from observers o join rooms r on r.id=o.room_id where o.code=$1", [
     code,
@@ -494,4 +518,4 @@ const unseal = (x) => {
     return null;
   }
 };
-module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};
+module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,APPLIANCE,LOCK_STATE,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};

@@ -1,0 +1,90 @@
+# State Security — Kano appliance, AIR-GAPPED runtime compose.
+#
+# This file runs on the OFFLINE server. It never builds and never pulls: every image is loaded
+# from the bundle's images.tar first (see load-and-run.sh). All images are referenced by a fixed
+# local tag so Docker finds the loaded copies.
+#
+# What makes this the "Kano appliance":
+#   APPLIANCE=1       -> no platform administrator (superadmin). One state-scoped Command Center only.
+#   LOCK_STATE=Kano   -> every state dropdown, validation and the bundled locations seed is Kano-only.
+#   Caddy internal TLS-> self-signed HTTPS on the LAN (no Let's Encrypt; the offline box has no internet).
+#   No egress/coturn/cloud backup -> those need the public internet and are intentionally absent.
+services:
+  db:
+    image: postgres:16.15-alpine
+    command: ["postgres","-c","max_connections=200","-c","shared_buffers=512MB","-c","synchronous_commit=on"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: collation
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d collation"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+
+  livekit:
+    image: livekit/livekit-server:v1.13.9
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: "${LK_KEY}: ${LK_SECRET}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          node_ip: ${PUBLIC_IP}
+          use_external_ip: false
+        redis:
+          address: redis:6379
+    ports: ["7881:7881", "7882:7882/udp"]
+    depends_on: [redis]
+
+  app:
+    # Pre-loaded from images.tar — NOT built here. build-bundle.sh tags it exactly this.
+    image: statesecurity-app:kano-airgap
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/collation
+      JWT_SECRET: ${JWT_SECRET}
+      COMMAND_PASSCODE: ${COMMAND_PASSCODE}
+      # --- appliance profile ---
+      APPLIANCE: "1"
+      LOCK_STATE: ${LOCK_STATE:-Kano}
+      APP_NAME: ${APP_NAME:-State Security — Kano}
+      # --- intra-site live video (LAN only) ---
+      TURN_HOST: ${DOMAIN}
+      TURN_SECRET: ${TURN_SECRET}
+      LIVEKIT_URL: wss://${DOMAIN}/lk
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+      LIVEKIT_API_KEY: ${LK_KEY}
+      LIVEKIT_API_SECRET: ${LK_SECRET}
+      # --- maps: offline by default; set a LAN tile URL if you run one ---
+      GOOGLE_MAPS_KEY: ""
+      MAPBOX_TOKEN: ""
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      DATA_DIR: /data
+      BACKUP_MINS: ${BACKUP_MINS:-30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-96}
+      PG_POOL: ${PG_POOL:-40}
+      # cloud backup drivers (gdrive/onedrive/dropbox/gcs) deliberately unset: they require the internet.
+    volumes: ["./data/app:/data", "${RECORD_HOST_DIR:-./data/recordings}:/recordings"]
+
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      # Self-signed internal CA — no ACME / Let's Encrypt reachability needed on an air-gapped LAN.
+      CADDY_TLS: "tls internal"
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddydata:/data"]
+    depends_on: [app, livekit]
+
+volumes: {pgdata: {}, caddydata: {}}

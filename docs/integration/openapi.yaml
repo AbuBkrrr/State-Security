@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: State Security — Inter-Agency Integration API
+  version: "1.0.0"
+  description: >
+    Contract for exchanging incidents between State Security and a partner agency's system.
+    There are two directions, configured per partner by a State Security Command Center admin:
+
+      * INBOUND  — the partner POSTs incidents to State Security (endpoint below).
+      * OUTBOUND — State Security POSTs incidents to a webhook the PARTNER implements
+                   (see the "PartnerWebhook" section; the partner hosts that URL).
+
+    Both directions authenticate every request and may additionally carry an HMAC signature over
+    the raw request body. State Security issues the inbound API key, the shared HMAC secret and the
+    inbound URL to the partner once, at setup.
+servers:
+  - url: https://{host}
+    description: The State Security deployment
+    variables:
+      host:
+        default: your-state-security-host
+paths:
+  /api/integrations/in/{token}/incident:
+    post:
+      summary: Inbound — partner submits an incident to State Security
+      description: >
+        The partner calls this to push an incident into State Security. The {token} is part of the
+        unique URL issued to the partner at setup. Authenticate with the issued API key in the
+        `X-Api-Key` header. If a shared HMAC secret was issued, also send `X-Signature` =
+        `sha256=<hex HMAC-SHA256 of the exact raw request body>`.
+        Send `ext_id` (your own id) to make retries idempotent: a repeat of the same `ext_id`
+        returns the already-created incident instead of duplicating it.
+      operationId: submitIncident
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+          description: Opaque routing token, part of the URL issued to you.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./incident.schema.json" }
+            examples:
+              native:
+                summary: Native field names
+                value:
+                  type: "Armed robbery"
+                  note: "Three men, motorbike, headed north on Zoo Road"
+                  lga: "Nassarawa"
+                  pu: "012"
+                  lat: 12.01
+                  lng: 8.52
+                  ext_id: "NPF-2026-000481"
+      responses:
+        "200":
+          description: Accepted (or de-duplicated).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: integer, example: 1 }
+                  incident_id: { type: integer, example: 1234 }
+                  dedupe:
+                    type: integer
+                    description: Present and 1 when this ext_id already existed; no new incident was created.
+                    example: 1
+        "401":
+          description: Missing/invalid API key, or bad HMAC signature.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404":
+          description: Unknown token, partner disabled, or partner is outbound-only.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "409":
+          description: No active Situation Room is available to attach the incident to.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: The inbound API key issued to the partner (format "sk_...").
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    HmacHeader:
+      type: string
+      description: >
+        Optional on inbound, always sent on outbound. Value is
+        "sha256=" + lowercase hex HMAC-SHA256(rawBody, sharedSecret).
+      example: "sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
+# ---------------------------------------------------------------------------
+# OUTBOUND (State Security -> partner). The PARTNER implements this webhook;
+# it is documented here as a reference so the partner can build the receiver.
+# ---------------------------------------------------------------------------
+x-partner-webhook:
+  summary: Outbound — State Security POSTs incidents to the partner's endpoint
+  description: >
+    State Security sends an incident to the partner's HTTPS endpoint (the partner provides the URL;
+    it must be public HTTPS — private/loopback addresses are rejected). Headers:
+      content-type: application/json
+      user-agent: statesecurity-connector/1
+      x-signature: sha256=<hex HMAC-SHA256 of the raw body with the shared secret>   # always
+      <partner auth>: either "X-Api-Key: <key>" (or a custom header) or "Authorization: Bearer <token>"
+    The partner MUST verify x-signature over the raw body, then respond 2xx to acknowledge.
+    Non-2xx (except 408/429) is treated as permanent; 408/429/5xx are retried with exponential
+    backoff (0, 30s, 2m, 10m, 30m, 1h, 2h, 6h).
+  method: POST
+  body:
+    $ref: "./incident.schema.json"
+  example:
+    source: "statesecurity"
+    kind: "incidents"
+    event: "created"
+    id: 123
+    type: "Incident Report"
+    note: "Crowd gathering at Kofar Mata"
+    status: "new"
+    lga: "Dala"
+    pu: "012"
+    lat: 12.01
+    lng: 8.52
+    code: "OBS-ABCD"
+    room_id: "SR-KN-AB3"
+    ts: "2026-12-16T10:00:00.000Z"
+  responses:
+    "2xx": Acknowledged — delivery marked delivered.
+    "408 / 429 / 5xx": Retried with backoff.
+    "other 4xx": Permanent failure — not retried.
