@@ -1,0 +1,92 @@
+# State Security — multi-tenant VPS deployment (behind the shared edge-caddy proxy).
+#
+# This runs State Security as its OWN isolated stack, alongside other apps on the
+# same server (e.g. the My Collation Center / mysituationroom stack). It does NOT
+# start this repo's own `caddy` (the shared edge-caddy terminates TLS for every
+# site) and does NOT start `coturn` (which would fight another stack's TURN on
+# host port 3478). LiveKit media is remapped to free host ports 7883/7884 so it
+# never collides with another LiveKit on 7881/7882.
+#
+# Deploy (from the repo root, with a populated .env):
+#   docker network create edge_statesecurity   # once
+#   docker compose -p statesecurity -f docker-compose.edge.yml up -d --build
+#
+# edge-caddy must be joined to the external `edge_statesecurity` network and have a
+# vhost that reverse-proxies command.statesecurity.com.ng -> statesecurity-app:3000
+# and /lk/* -> statesecurity-livekit:7880.
+
+services:
+  db:
+    image: postgres:16.15-alpine
+    command: ["postgres","-c","max_connections=200","-c","shared_buffers=512MB","-c","synchronous_commit=on"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: collation
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d collation"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    networks: [internal]
+
+  livekit:
+    image: livekit/livekit-server:v1.13.9
+    container_name: statesecurity-livekit
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: "${LK_KEY}: ${LK_SECRET}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7883
+          udp_port: 7884
+          node_ip: ${PUBLIC_IP}
+        redis:
+          address: redis:6379
+    ports: ["7883:7883", "7884:7884/udp"]
+    depends_on: [redis]
+    networks: [internal, edge]
+
+  app:
+    build: .
+    container_name: statesecurity-app
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/collation
+      JWT_SECRET: ${JWT_SECRET}
+      COMMAND_PASSCODE: ${COMMAND_PASSCODE}
+      PARTIES: ${PARTIES}
+      TURN_HOST: ${DOMAIN}
+      TURN_SECRET: ${TURN_SECRET}
+      LIVEKIT_URL: wss://${DOMAIN}/lk
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+      LIVEKIT_API_KEY: ${LK_KEY}
+      LIVEKIT_API_SECRET: ${LK_SECRET}
+      STT_URL: ${STT_URL:-}
+      GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
+      MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      APP_NAME: ${APP_NAME:-State Security}
+      DATA_DIR: /data
+      BACKUP_MINS: ${BACKUP_MINS:-30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-96}
+      PG_POOL: ${PG_POOL:-40}
+    volumes: ["./data/app:/data", "${RECORD_HOST_DIR:-./data/recordings}:/recordings"]
+    networks: [internal, edge]
+
+networks:
+  internal: {}
+  edge:
+    external: true
+    name: edge_statesecurity
+
+volumes:
+  pgdata: {}
