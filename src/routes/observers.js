@@ -203,6 +203,7 @@ function trail(code, room, lat, lng, acc) {
   if (p && now - p.t < 60000 && Math.abs(p.lat - lat) < 0.00014 && Math.abs(p.lng - lng) < 0.00014) return;
   lastPt[code] = { t: now, lat, lng };
   qsys("insert into loc_trail(code,room_id,lat,lng,acc) values($1,$2,$3,$4,$5)", [code, room, lat, lng, acc]).catch(() => {});
+  bus.share("map", room, { code, lat, lng, acc }); // share GPS position if a partner opted into "map"
 }
 app.post(
   "/api/observer/heartbeat",

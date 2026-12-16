@@ -16,10 +16,25 @@ const now = () => new Date();
 const rand = (n) => crypto.randomBytes(n).toString("hex");
 const B64 = (s) => Buffer.from(String(s)).toString("base64url");
 
+// This deployment's name on the wire, and the data kinds an admin can choose to share.
+const SOURCE = "statesecurity";
+const SHARE_KINDS = ["incidents", "tally", "video", "map"]; // "all" = every kind
+// Normalise an admin-supplied scopes value to a clean array of known kinds (or ["all"]).
+function cleanScopes(v) {
+  let a = v;
+  if (typeof a === "string") { try { a = JSON.parse(a); } catch { a = a.split(",").map((s) => s.trim()); } }
+  if (!Array.isArray(a)) a = [];
+  a = a.map((s) => String(s).toLowerCase().trim());
+  if (a.includes("all")) return ["all"];
+  const out = SHARE_KINDS.filter((k) => a.includes(k));
+  return out.length ? out : ["incidents"]; // never leave a partner with nothing to share
+}
+
 // ---- our canonical incident shape on the wire (what we send, and accept) ----
 function wireIncident(event, row) {
   return {
-    source: "statesecurity",
+    source: SOURCE,
+    kind: "incidents",
     event, // created | dispatched | resolved
     id: row.id,
     type: row.type,
@@ -87,7 +102,7 @@ async function deliver(partner, payloadObj) {
   }
   await assertSafe(partner.endpoint);
   const body = JSON.stringify(payloadObj);
-  const headers = { "content-type": "application/json", "user-agent": "mysituationroom-connector/1" };
+  const headers = { "content-type": "application/json", "user-agent": "statesecurity-connector/1" };
 
   // shared HMAC signature (always sent when a secret exists) — lets the partner verify authenticity
   const hmac = unseal(partner.hmac_enc);
@@ -157,31 +172,59 @@ async function drainOutbox() {
 }
 setInterval(drainOutbox, 15000).unref();
 
-// ---- the hook called from incident routes (set on the shared bus) ----
-bus.incident = async (event, row) => {
+// ---- share-scope gate -------------------------------------------------------
+// Admins pick, per partner, what to share: incidents / tally / video / map / all.
+// `liveScopes` is the union of kinds any enabled outbound partner currently wants,
+// refreshed on partner changes and every 60 s. High-volume emitters (tally/map/…)
+// check it first, so they cost nothing at all until an admin opts a partner in.
+let liveScopes = new Set(["incidents"]);
+async function refreshScopes() {
   try {
-    if (!row || !row.room_id) return;
-    const [r] = await qsys("select tenant from rooms where id=$1", [row.room_id]);
+    const rows = await qsys(
+      "select distinct jsonb_array_elements_text(scopes) k from integration_partners where enabled and direction in ('out','both')",
+    );
+    const s = new Set(rows.map((r) => r.k));
+    if (s.has("all")) SHARE_KINDS.forEach((k) => s.add(k));
+    liveScopes = s;
+  } catch (e) {
+    console.error("refreshScopes:", e.message);
+  }
+}
+refreshScopes();
+setInterval(refreshScopes, 60000).unref();
+
+// Fan one payload of a given kind out to every enabled outbound partner whose
+// scopes include that kind (or "all"). Tenant is derived from the room.
+async function emitShare(kind, roomId, payload) {
+  try {
+    if (!liveScopes.has(kind) || !roomId) return;
+    const [r] = await qsys("select tenant from rooms where id=$1", [roomId]);
     const tn = r && r.tenant;
     if (!tn) return;
     const partners = await qsys(
-      "select id from integration_partners where tenant=$1 and enabled and direction in ('out','both')",
-      [tn],
+      "select id from integration_partners where tenant=$1 and enabled and direction in ('out','both') and (scopes @> $2::jsonb or scopes @> '[\"all\"]'::jsonb)",
+      [tn, JSON.stringify([kind])],
     );
     if (!partners.length) return;
-    const payload = wireIncident(event, row);
     for (const p of partners)
       await qsys("insert into integration_outbox(tenant,partner_id,event,payload) values($1,$2,$3,$4)", [
         tn,
         p.id,
-        event,
+        payload.event || kind,
         payload,
       ]);
     setImmediate(drainOutbox); // deliver promptly instead of waiting for the next tick
   } catch (e) {
-    console.error("bus.incident:", e.message);
+    console.error("emitShare(" + kind + "):", e.message);
   }
-};
+}
+
+// ---- hooks called from the app's routes (set on the shared bus) ----
+bus.incident = (event, row) => emitShare("incidents", row && row.room_id, wireIncident(event, row));
+// Generic sharer for the other kinds (tally / video / map). Callers pass a small
+// payload; we stamp source/kind/ts so partners get a consistent envelope.
+bus.share = (kind, roomId, payload) =>
+  emitShare(kind, roomId, { source: SOURCE, kind, room_id: roomId, ...payload, ts: (payload && payload.ts) || new Date().toISOString() });
 
 // =================== admin API (Command Center) ===================
 const pub = (p) => ({
@@ -193,6 +236,7 @@ const pub = (p) => ({
   auth_type: p.auth_type,
   endpoint: p.endpoint,
   field_map: p.field_map,
+  scopes: p.scopes || ["incidents"],
   enabled: p.enabled,
   in_token: p.in_token,
   has_key: !!p.key_hash,
@@ -236,8 +280,9 @@ app.post(
     } catch {
       return res.status(400).json({ error: "field_map must be valid JSON" });
     }
+    const scopes = cleanScopes(b.scopes); // what this partner receives: incidents/tally/video/map, or all
     const [row] = await q(
-      "insert into integration_partners(tenant,name,agency,direction,transport,auth_type,endpoint,field_map,in_token,key_hash,hmac_enc,auth_enc,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *",
+      "insert into integration_partners(tenant,name,agency,direction,transport,auth_type,endpoint,field_map,scopes,in_token,key_hash,hmac_enc,auth_enc,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *",
       [
         req.u.tn,
         name,
@@ -247,6 +292,7 @@ app.post(
         auth_type,
         b.endpoint ? String(b.endpoint).slice(0, 500) : null,
         JSON.stringify(field_map),
+        JSON.stringify(scopes),
         in_token,
         apiKey ? await bcrypt.hash(apiKey, 8) : null,
         seal(hmac),
@@ -255,6 +301,7 @@ app.post(
       ],
     );
     aud(req.u.tn, "Added integration partner " + name);
+    refreshScopes();
     // secrets returned ONCE
     res.json({
       ...pub(row),
@@ -282,6 +329,7 @@ app.patch(
     if (["rest", "soap", "email_sftp"].includes(b.transport)) up.transport = b.transport;
     if (["apikey", "bearer", "oauth2", "mtls", "ip"].includes(b.auth_type)) up.auth_type = b.auth_type;
     if (b.agency !== undefined) up.agency = String(b.agency || "").slice(0, 80) || null;
+    if (b.scopes !== undefined) up.scopes = JSON.stringify(cleanScopes(b.scopes));
     if (b.field_map !== undefined) {
       try {
         up.field_map = JSON.stringify(typeof b.field_map === "string" ? JSON.parse(b.field_map) : b.field_map || {});
@@ -304,6 +352,7 @@ app.patch(
       [p.id, ...keys.map((k) => up[k])],
     );
     aud(req.u.tn, "Updated integration partner " + row.name);
+    refreshScopes();
     res.json(pub(row));
   }),
 );
@@ -332,6 +381,7 @@ app.delete(
   h(async (req, res) => {
     const [p] = await q("delete from integration_partners where id=$1 returning name", [req.params.id]);
     if (p) aud(req.u.tn, "Removed integration partner " + p.name);
+    refreshScopes();
     res.json({ ok: 1 });
   }),
 );
@@ -385,6 +435,7 @@ app.get(
     res.json({
       partner: p.name,
       direction: p.direction,
+      shares: p.scopes || ["incidents"], // the data kinds this partner receives outbound
       inbound: p.direction === "out" ? null : {
         url: inboundUrl(req, p.in_token),
         method: "POST",
@@ -497,4 +548,4 @@ function express0() {
 }
 
 // exported for unit tests (the HTTP routes are registered as a side effect of require)
-module.exports = { isPrivateIp, assertSafe, wireIncident };
+module.exports = { isPrivateIp, assertSafe, wireIncident, cleanScopes };

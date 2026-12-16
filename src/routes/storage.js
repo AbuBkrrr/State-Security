@@ -1,4 +1,4 @@
-const {qsys,q,seal,unseal,DATA,fs,path,h,app,auth,aud,E,jwt,SECRET,crypto} = require("../core");
+const {qsys,q,seal,unseal,DATA,fs,path,h,app,auth,aud,E,jwt,SECRET,crypto,bus} = require("../core");
 const S = require("../storage"), D = require("../drivers"), dns = require("dns").promises, net = require("net");
 // ---- Recording storage: every video the observers stream and their location trail are saved to the place the
 // Situation Room chooses (a folder on the server / a mounted drive, or an S3-compatible cloud bucket). ----
@@ -56,6 +56,7 @@ async function saveClip(u, kind, seq, startedMs, buf) {
     fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); where = "pending"; rkey = f; mark(u.room, e.message);
   }
   await q("insert into clips(code,room_id,kind,path,dest,rkey,bytes,seq,started) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [u.id, u.room, kind, where == "local" || where == "pending" ? rkey : null, where, rkey, buf.length, seq || null, t]);
+  if (bus.share) bus.share("video", u.room, { code: u.id, kind, seq: seq || null, bytes: buf.length, dest: where }); // share clip metadata if a partner opted into "video"
   return where;
 }
 async function openClip(c) {                           // -> {stream|file}
