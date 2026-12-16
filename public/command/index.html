@@ -658,6 +658,77 @@
         <div class="muted" style="margin-bottom:10px">Reports filed by the public at <span class="mono">${location.origin.replace(/^https?:\/\//, "")}/report</span> for this command's area. Share that link (or a QR to it) with the community.</div>
         ${l.length ? `<div class="tw"><table><tr><th>When</th><th>Type</th><th>Area</th><th>Details</th><th>Contact</th><th>Status</th><th></th></tr>${l.map((r) => `<tr${r.status == "new" ? ' style="background:rgba(229,62,62,.06)"' : ""}><td>${DT(r.ts)}</td><td><b>${esc(r.type)}</b></td><td>${esc([r.state, r.lga].filter(Boolean).join(" · "))}${r.lat != null ? ` <a href="https://maps.google.com/?q=${r.lat},${r.lng}" target="_blank" rel="noopener">📍</a>` : ""}</td><td style="max-width:320px">${esc(r.note)}</td><td>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '<span class="muted">—</span>'}${r.name ? `<div class="muted">${esc(r.name)}</div>` : ""}</td><td>${pill(r.status)}</td><td style="white-space:nowrap">${CZ_NEXT[r.status] ? `<button class="btn btn-sm btn-primary" onclick="czSet(${r.id},'${CZ_NEXT[r.status]}')">${CZ_NEXT[r.status] == "reviewing" ? "Review" : CZ_NEXT[r.status] == "dispatched" ? "Dispatch" : "Close"}</button> ` : ""}${r.status != "closed" ? `<button class="btn btn-sm btn-outline" onclick="czSet(${r.id},'closed')">Close</button>` : ""}</td></tr>`).join("")}</table></div>` : '<div class="muted">No citizen reports yet. They appear here the moment someone files one for this command\'s area.</div>'}</div>`;
       };
+      // ---------- Developer / inter-agency API ----------
+      let DEVP = null, DEVNEW = null, DEVVIEW = null; // partners list, just-created secrets, open spec/log panel
+      async function devLoad(force) {
+        if (DEVP && !force) return;
+        try { DEVP = await A.get("integrations/partners"); } catch (e) { DEVP = { error: e.message }; }
+        render();
+      }
+      function cDev() {
+        if (DEVP === null) { setTimeout(() => devLoad(), 0); return '<div class="muted">Loading integrations…</div>'; }
+        if (DEVP.error) return empty("Could not load integrations: " + esc(DEVP.error));
+        const dir = (d) => d === "both" ? '<span class="pill b">in + out</span>' : d === "in" ? '<span class="pill">inbound</span>' : '<span class="pill">outbound</span>';
+        return `
+        <div class="card"><div class="card-header"><h3><i class="fas fa-plug"></i> Inter-agency integrations (${DEVP.length})</h3></div>
+          <div class="muted" style="margin-bottom:10px">Connect this Command Center to a partner system — a government agency or another centre. Each partner can receive your incidents (<b>outbound</b>), send you incidents (<b>inbound</b>), or both. Inbound keys show once on creation — copy them then. Incidents are signed with a shared secret (<code>X-Signature</code>) so partners can verify authenticity.</div>
+          ${DEVNEW ? devSecretBox() : ""}
+          <div class="tw"><table><tr><th>Partner</th><th>Direction</th><th>Transport / Auth</th><th>Endpoint</th><th>Last in / out</th><th>Actions</th></tr>
+          ${DEVP.map((p) => `<tr>
+            <td><b>${esc(p.name)}</b>${p.agency ? `<br><span class="muted">${esc(p.agency)}</span>` : ""}<br><span class="pill ${p.enabled ? "g" : "r"}">${p.enabled ? "enabled" : "disabled"}</span></td>
+            <td>${dir(p.direction)}</td>
+            <td>${esc(p.transport)} · ${esc(p.auth_type)}</td>
+            <td style="max-width:200px;word-break:break-all" class="muted">${esc(p.endpoint || "—")}</td>
+            <td class="muted" style="font-size:12px">${p.last_in ? DT(p.last_in) : "—"}<br>${p.last_out ? DT(p.last_out) : "—"}</td>
+            <td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="devSpec(${p.id})">Spec</button> <button class="btn btn-sm btn-outline" onclick="devLog(${p.id})">Log</button> ${p.direction !== "in" ? `<button class="btn btn-sm btn-outline" onclick="devTest(${p.id})">Test</button> ` : ""}<button class="btn btn-sm btn-outline" onclick="devRotate(${p.id})">Rotate</button> <button class="btn btn-sm ${p.enabled ? "btn-warn" : "btn-success"}" onclick="devToggle(${p.id},${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button> <button class="btn btn-sm btn-danger" onclick="devDel(${p.id},'${esc(p.name).replace(/'/g, "")}')">Delete</button></td></tr>`).join("") || '<tr><td colspan="6" class="muted">No partners yet — add one below.</td></tr>'}
+          </table></div>
+        </div>
+        ${DEVVIEW ? devViewBox() : ""}
+        <div class="card"><div class="card-header"><h3><i class="fas fa-circle-plus"></i> Add a partner</h3></div>
+          <div class="dashboard-grid"><div class="col">
+            <input class="fi" id="dv_name" placeholder="Name (e.g. NEMA incident desk)">
+            <input class="fi" id="dv_agency" placeholder="Agency (optional, e.g. NEMA)">
+            <div class="muted" style="margin:6px 0 2px">Direction</div>
+            <select class="fi" id="dv_dir"><option value="both">Both — send and receive</option><option value="out">Outbound — we send to them</option><option value="in">Inbound — they send to us</option></select>
+            <div class="muted" style="margin:6px 0 2px">Transport</div>
+            <select class="fi" id="dv_tr"><option value="rest">REST / webhook (JSON)</option><option value="soap">SOAP (adapter per spec)</option><option value="email_sftp">Email / SFTP (adapter per spec)</option></select>
+          </div><div class="col">
+            <div class="muted" style="margin:6px 0 2px">Their auth (for outbound)</div>
+            <select class="fi" id="dv_auth"><option value="apikey">API key header</option><option value="bearer">Bearer token</option><option value="oauth2">OAuth2 (adapter per spec)</option><option value="mtls">mutual-TLS (adapter per spec)</option><option value="ip">IP allowlist only</option></select>
+            <input class="fi" id="dv_ep" placeholder="Their endpoint URL (outbound, https://…)">
+            <input class="fi" id="dv_okey" placeholder="Their API key / token (if any)">
+            <input class="fi" id="dv_ohdr" placeholder="Their key header name (default X-Api-Key)">
+            <textarea class="fi" id="dv_fm" rows="2" placeholder='Field map (optional JSON): {"type":"category","note":"description"}'></textarea>
+          </div></div>
+          <button class="btn btn-primary" onclick="devAdd()"><i class="fas fa-plus"></i> Create partner</button>
+        </div>`;
+      }
+      const devCopy = (s) => { try { navigator.clipboard.writeText(s); toast("Copied"); } catch (e) {} };
+      function devSecretBox() {
+        const s = DEVNEW, row = (label, val) => val ? `<div class="muted" style="margin-top:6px">${label}</div><div class="search-bar"><input class="fi" readonly value="${esc(val)}"><button class="btn btn-sm btn-primary" onclick="devCopy(this.previousElementSibling.value)">Copy</button></div>` : "";
+        return `<div class="card" style="border:2px solid #38a169;background:#f0fff4;margin-bottom:12px"><div class="card-header"><h3><i class="fas fa-key"></i> Credentials for ${esc(s.name)} — copy now, shown once</h3><button class="btn btn-sm btn-outline" onclick="DEVNEW=null;render()">Dismiss</button></div>${row("Inbound URL (give to the partner)", s.secrets.inbound_url)}${row("API key (sent as header X-Api-Key)", s.secrets.api_key)}${row("Shared HMAC secret (verifies X-Signature both ways)", s.secrets.hmac_secret)}</div>`;
+      }
+      function devViewBox() {
+        const v = DEVVIEW;
+        if (v.loading) return '<div class="card"><div class="muted">Loading…</div></div>';
+        if (v.spec) return `<div class="card"><div class="card-header"><h3><i class="fas fa-file-lines"></i> Shareable spec — ${esc(v.spec.partner)}</h3><button class="btn btn-sm btn-outline" onclick="DEVVIEW=null;render()">Close</button></div><div class="muted" style="margin-bottom:6px">Hand this to the partner's developers. It describes how they call you and what we send them.</div><pre style="white-space:pre-wrap;background:#0d1117;color:#c9d1d9;padding:12px;border-radius:8px;overflow:auto;font-size:12px">${esc(JSON.stringify(v.spec, null, 2))}</pre></div>`;
+        const d = v.deliveries;
+        return `<div class="card"><div class="card-header"><h3><i class="fas fa-list-check"></i> Delivery log</h3><button class="btn btn-sm btn-outline" onclick="DEVVIEW=null;render()">Close</button></div>
+          <h4 style="font-size:13px;margin:6px 0">Outbound (we → them)</h4><div class="tw"><table><tr><th>When</th><th>Event</th><th>Status</th><th>Tries</th><th>Last result</th></tr>${(d.outbound || []).map((o) => `<tr><td>${DT(o.created_at)}</td><td>${esc(o.event)}</td><td>${esc(o.status)}</td><td>${o.attempts}</td><td class="muted">${o.last_code || ""} ${esc(o.last_error || "")}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">None.</td></tr>'}</table></div>
+          <h4 style="font-size:13px;margin:12px 0 6px">Inbound (them → us)</h4><div class="tw"><table><tr><th>When</th><th>Their ID</th><th>Incident</th><th>OK</th><th>Note</th></tr>${(d.inbound || []).map((i) => `<tr><td>${DT(i.ts)}</td><td>${esc(i.ext_id || "—")}</td><td>${i.incident_id || "—"}</td><td>${i.ok ? "✅" : "❌"}</td><td class="muted">${esc(i.note || "")}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">None.</td></tr>'}</table></div>
+        </div>`;
+      }
+      async function devAdd() {
+        const body = { name: $("#dv_name").value, agency: $("#dv_agency").value, direction: $("#dv_dir").value, transport: $("#dv_tr").value, auth_type: $("#dv_auth").value, endpoint: $("#dv_ep").value, out_key: $("#dv_okey").value, out_header: $("#dv_ohdr").value, field_map: $("#dv_fm").value || undefined };
+        if (!body.name.trim()) return toast("Name is required.");
+        try { const r = await A.post("integrations/partners", body); DEVNEW = { name: body.name, secrets: r.secrets }; await devLoad(true); toast("✅ Partner created"); } catch (e) { toast("⚠️ " + e.message); }
+      }
+      async function devRotate(id) { if (!confirm("Rotate keys? The old key and secret stop working immediately.")) return; try { const r = await A.post("integrations/partners/" + id + "/rotate"); DEVNEW = { name: "(rotated keys)", secrets: r }; render(); toast("✅ Keys rotated"); } catch (e) { toast("⚠️ " + e.message); } }
+      async function devTest(id) { try { const r = await A.post("integrations/partners/" + id + "/test"); toast("✅ Test delivered (HTTP " + r.code + ")"); } catch (e) { toast("⚠️ " + e.message); } }
+      async function devToggle(id, on) { try { await A.f("integrations/partners/" + id, { method: "PATCH", body: { enabled: on } }); devLoad(true); } catch (e) { toast("⚠️ " + e.message); } }
+      async function devDel(id, nm) { if (!confirm("Delete partner " + nm + "? This stops all sharing with them.")) return; try { await A.del("integrations/partners/" + id); devLoad(true); toast("Deleted"); } catch (e) { toast("⚠️ " + e.message); } }
+      async function devSpec(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { spec: await A.get("integrations/partners/" + id + "/spec") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
+      async function devLog(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { deliveries: await A.get("integrations/partners/" + id + "/deliveries") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
       start("cmd", () => ({
         ...(ME.su ? { tn: ["Command Centers", "sitemap", cTn] } : {}),
         rooms: ["Situation Rooms", "building-columns", cRooms],
@@ -672,6 +743,7 @@
         share: ["Share Live View", "share-nodes", tabShare],
         ...(ME.su ? { loc: ["Locations", "map", cLoc], arch: ["Archive", "box-archive", cArchive], mkt: ["Marketing", "chart-line", cMkt] } : {}),
         aud: ["Audit Log", "clipboard-list", tabAudit],
+        dev: ["Developer / API", "plug", cDev],
         set: ["App Settings", "gear", cSet],
         help: ["Help", "circle-question", tabHelp],
       }));

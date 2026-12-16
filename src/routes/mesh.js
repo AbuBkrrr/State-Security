@@ -23,7 +23,8 @@ async function applyOp(o, op, via) {
   }
   if (k == "inc") {
     const lat = Number.isFinite(+op.lat) ? +op.lat : null, lng = Number.isFinite(+op.lng) ? +op.lng : null;
-    await qsys("insert into incidents(code,room_id,lga,pu,lat,lng,type,note,ts) values($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9/1000.0))", [o.code, o.room_id, o.lga, o.pu, lat, lng, op.silent ? "SILENT SOS" : "Incident Report", String(op.note || "").slice(0, 500) + (via ? " (relayed by neighbouring phones)" : ""), at]);
+    const [inc] = await qsys("insert into incidents(code,room_id,lga,pu,lat,lng,type,note,ts) values($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9/1000.0)) returning *", [o.code, o.room_id, o.lga, o.pu, lat, lng, op.silent ? "SILENT SOS" : "Incident Report", String(op.note || "").slice(0, 500) + (via ? " (relayed by neighbouring phones)" : ""), at]);
+    bus.incident("created", inc); // fan out to any inter-agency partners
     return true;
   }
   return false;

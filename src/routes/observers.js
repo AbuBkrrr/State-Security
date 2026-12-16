@@ -244,7 +244,7 @@ app.post(
       [o] = await q("select * from observers where code=$1", [req.u.id]);
     if (b.op && !(await M.claim(req.u.id, b.op))) return res.json({ dup: 1 });
     const [i] = await q(
-      "insert into incidents(code,room_id,lga,pu,lat,lng,type,note,ts) values($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9/1000.0)) returning id",
+      "insert into incidents(code,room_id,lga,pu,lat,lng,type,note,ts) values($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9/1000.0)) returning *",
       [
         o.code,
         o.room_id,
@@ -258,6 +258,7 @@ app.post(
       ],
     );
     aud(o.code, "Incident " + i.id);
+    bus.incident("created", i); // fan out to any inter-agency partners
     res.json(i);
   }),
 );

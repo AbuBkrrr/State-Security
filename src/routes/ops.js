@@ -1,4 +1,4 @@
-const {q,aud,h,app,auth,mine,roomScope} = require("../core");
+const {q,aud,h,app,auth,mine,roomScope,bus} = require("../core");
 app.get(
   "/api/incidents",
   auth(),
@@ -22,9 +22,11 @@ app.post(
         "DISPATCH " + (unit || "unit") + " → " + i.lga + " PU " + i.pu,
       ]);
       aud(i.room_id, "Dispatched " + unit + " to incident " + i.id);
+      bus.incident("dispatched", { ...i, status: "dispatched", unit });
     } else {
       await q("update incidents set status='resolved' where id=$1", [i.id]);
       if (i.unit) await q("update units set st='free' where room_id=$1 and name=$2", [i.room_id, i.unit]);
+      bus.incident("resolved", { ...i, status: "resolved" });
     }
     res.json({ ok: 1 });
   }),
