@@ -85,6 +85,15 @@ test("officer sign-up needs a valid invite and approval; then signs in by phone"
   ok(await api("field/status", { tok: offTok, body: { duty: "on", avail: "available", lat: 12.0, lng: 8.5 } }));
   const me = ok(await api("field/me", { tok: offTok }));
   assert.equal(me.duty, "on");
+  // the officer edits their own contact details and password, and posts a status line on their net
+  ok(await api("field/me", { tok: offTok, body: { email: "aminu@example.com", photo: "data:image/jpeg;base64,AAAA" } }));
+  assert.equal((await api("field/me", { tok: offTok, body: { old_pass: "wrong", new_pass: "officer456" } })).s, 400);
+  ok(await api("field/me", { tok: offTok, body: { old_pass: "officer123", new_pass: "officer456" } }));
+  const me2 = ok(await api("field/me", { tok: offTok }));
+  assert.equal(me2.email, "aminu@example.com");
+  assert.ok(me2.photo.startsWith("data:image/jpeg"));
+  ok(await api("login/officer", { body: { code: "08031112222", pass: "officer456" } }));
+  ok(await api("field/me", { tok: offTok, body: { old_pass: "officer456", new_pass: "officer123" } }));
 });
 
 test("officer SOS creates a critical incident; dispatch/accept/arrive/resolve; officer earns points not cash", async () => {
@@ -156,7 +165,12 @@ test("face match compares descriptors only against enrolled entries and is logge
 test("organizations: a pending sign-up cannot sign in; approval creates its admin; tenants are isolated", async () => {
   const r = ok(await api("signup", { body: { kind: "organization", org_name: "Kaduna Vigilance", org_type: "Vigilance Group", region: "Kaduna", name: "Ibrahim Sani", phone: "08037778888", email: "a@example.com", password: "orgpass123" } }));
   assert.equal(r.status, "pending");
+  const pend = await api("login/command", { body: { id: "08037778888", pass: "orgpass123" } });
+  assert.equal(pend.s, 403, "pending organization: told it awaits approval");
+  assert.match(pend.j.error, /waiting/);
   const ap = ok(await api("admin/orgs/" + r.org_id + "/approve", { tok: A, body: { seats: 10 } }));
+  ok(await api("login/command", { body: { id: "08037778888", pass: "orgpass123" } }), "the organization admin signs in with the phone they registered");
+  ok(await api("login/command", { body: { id: "A@example.com", pass: "orgpass123" } }), "or with the email");
   const T = ok(await api("login/command", { body: { id: ap.operator, pass: "orgpass123" } })).token;
   const mine = ok(await api("watchlist", { tok: T }));
   assert.equal(mine.length, 0, "the new organization sees none of the first one's watchlist");

@@ -721,14 +721,14 @@ function render() {
   const tb = {
     ...TABS(),
     ...(A.role == "cmd" && DRILL
-      ? { drill: ["Room: " + DRILL + " (read-only)", "eye", () => roomDash(DRILL, true)] }
+      ? { drill: [(DATA.rooms?.find((r) => r.id == DRILL)?.name || "Room") + " · " + DRILL + " (read-only)", "eye", () => roomDash(DRILL, true)] }
       : {}),
   };
   if (!tb[TAB]) TAB = Object.keys(tb)[0];
   MS = null;
   CR = null;
   $("#app").innerHTML =
-    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? esc(ME.tenant || "Command Center") : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs" role="tablist" aria-label="Sections">${Object.entries(
+    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : esc(ME.tenant || "Command Center")) : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs" role="tablist" aria-label="Sections">${Object.entries(
       tb,
     )
       .map(
@@ -752,7 +752,7 @@ function loginView(role) {
   const LC = takeCreds(role);
   if (LC && LC.p) setTimeout(doLogin, 50); // arrived by QR: sign straight in
   $("#app").innerHTML =
-    `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${role == "cmd" ? "Command Center" : "Situation Room"}</span></h1></div></div><div class="card" style="max-width:420px">${portalBar(role)}<input class="fi" id="li" name="${role}-id" autocomplete="off" placeholder="${role == "room" ? "Room ID (e.g. SR-KN-AB3)" : "Operator name (e.g. admin)"}" value="${esc(LC?.u || "")}" autocapitalize="none"><input class="fi" id="lp" name="${role}-pass" autocomplete="new-password" type="password" placeholder="${role == "cmd" ? "Command passcode" : "Room passcode"}" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&doLogin()">${role == "cmd" ? `<input class="fi" id="lo" inputmode="numeric" maxlength="6" placeholder="6-digit code (only if two-step login is on)" onkeydown="event.key=='Enter'&&doLogin()">` : ""}<button class="btn btn-primary" onclick="doLogin()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('${role}',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;doLogin()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">${role == "cmd" ? "First login: operator <b>admin</b>; the passcode is printed once in the server console (or set COMMAND_PASSCODE)." : "Your room must be activated by Command Center. Passcode is issued by Command Center."}</div></div></div>`;
+    `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : "Command Center") : "Situation Room"}</span></h1></div></div><div class="card" style="max-width:420px">${portalBar(role)}<input class="fi" id="li" name="${role}-id" autocomplete="off" placeholder="${role == "room" ? "Room ID (e.g. SR-KN-AB3)" : "Operator name, or phone / email used at sign-up"}" value="${esc(LC?.u || "")}" autocapitalize="none"><input class="fi" id="lp" name="${role}-pass" autocomplete="new-password" type="password" placeholder="${role == "cmd" ? "Command passcode" : "Room passcode"}" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&doLogin()">${role == "cmd" ? `<input class="fi" id="lo" inputmode="numeric" maxlength="6" placeholder="6-digit code (only if two-step login is on)" onkeydown="event.key=='Enter'&&doLogin()">` : ""}<button class="btn btn-primary" onclick="doLogin()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('${role}',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;doLogin()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">${role == "cmd" ? "First login: operator <b>admin</b>; the passcode is printed once in the server console (or set COMMAND_PASSCODE)." : "Your room must be activated by Command Center. Passcode is issued by Command Center."}</div></div></div>`;
 }
 async function doLogin() {
   try {
@@ -762,6 +762,7 @@ async function doLogin() {
       otp: $("#lo")?.value.trim(),
     });
     sessionStorage.setItem("t", r.token);
+    document.activeElement?.blur(); // the dashboard skips redraws while a field has focus: leave the password box first
     start(A.role, TABS);
   } catch (e) {
     toast("❌ " + e.message);
@@ -773,7 +774,7 @@ async function start(role, tabsFn) {
   TABS = tabsFn;
   try {
     CFG = await A.get("config");
-    document.title = CFG.appName + " · " + (role == "cmd" ? "Command Center" : "Situation Room");
+    document.title = CFG.appName + " · " + (role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : "Command Center") : "Situation Room");
   } catch {}
   if (!A.tok) return loginView(role);
   try {

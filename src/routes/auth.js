@@ -48,13 +48,26 @@ app.post(
   "/api/login/command",
   rate,
   h(async (req, res) => {
-    const nm = String(req.body.user || req.body.id || "admin").trim(),
-      [c] = await q(
-        "select c.*,t.active ta from cmd_users c join tenants t on t.id=c.tenant where lower(c.name)=lower($1) and c.active",
-        [nm],
+    const nm = String(req.body.user || req.body.id || "admin").trim();
+    let [c] = await q(
+      "select c.*,t.active ta from cmd_users c join tenants t on t.id=c.tenant where lower(c.name)=lower($1) and c.active",
+      [nm],
+    );
+    // an organization admin may sign in with the phone number or email they registered the organization with
+    if (!c && /[@\d]/.test(nm)) {
+      let ph = nm.replace(/[^\d+]/g, "");
+      if (/^0\d{10}$/.test(ph)) ph = "+234" + ph.slice(1);
+      if (/^234\d{10}$/.test(ph)) ph = "+" + ph;
+      const [t] = await qsys(
+        "select id,status,name from tenants where (contact_phone=$1 and $1<>'') or (lower(contact_email)=lower($2) and $2 like '%@%') order by (status='active') desc limit 1",
+        [ph, nm],
       );
+      if (t && t.status == "pending") return res.status(403).json({ error: t.name + " is waiting for the platform administrator to approve it" });
+      if (t && t.status == "rejected") return res.status(403).json({ error: t.name + " was not approved — contact the platform administrator" });
+      if (t) [c] = await qsys("select c.*,true ta from cmd_users c where c.tenant=$1 and c.active order by c.id limit 1", [t.id]);
+    }
     if (!c || !c.ta || !(await bcrypt.compare(String(req.body.pass || ""), c.pass_hash)))
-      return res.status(401).json({ error: "Wrong operator name or passcode, or Command Center disabled" });
+      return res.status(401).json({ error: "Wrong operator name / phone or passcode, or Command Center disabled" });
     if (c.totp && !TOTP.verify(c.totp, req.body.otp))
       return res.status(401).json({ error: "Enter the 6-digit code from your authenticator app", otp: true });
     aud("CMD:" + c.name, "Command Center login", c.tenant);

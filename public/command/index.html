@@ -21,6 +21,7 @@
     <script src="/shared/a11y.js"></script>
     <script src="/shared/ui.js"></script>
     <script src="/shared/face.js"></script>
+    <script src="/shared/cam.js"></script>
     <script src="/shared/cmd-extra.js"></script>
     <script>
       const cRooms =
@@ -596,7 +597,14 @@
           reason: $("#wl_reason").value,
           danger: $("#wl_danger").value,
         };
-        A.post("watchlist", b).then(() => { toast("✅ BOLO added"); ["wl_name", "wl_alias", "wl_plate", "wl_descr", "wl_reason"].forEach((i) => ($("#" + i).value = "")); loadAll(); }).catch((e) => toast("⚠️ " + e.message));
+        const bounty = Math.max(0, Math.round(+$("#wl_bounty").value || 0)), photo = $("#wl_photo").checked && b.kind == "person";
+        A.post("watchlist", b).then(async (r) => {
+          if (bounty && r?.id) await A.post("watchlist/" + r.id + "/bounty", { amount: bounty }).catch((e) => toast("⚠️ Bounty: " + e.message));
+          toast("✅ BOLO added" + (bounty ? " with a ₦" + bounty.toLocaleString() + " bounty" : ""));
+          ["wl_name", "wl_alias", "wl_plate", "wl_descr", "wl_reason", "wl_bounty"].forEach((i) => ($("#" + i).value = ""));
+          loadAll();
+          if (photo && r?.id) faceEnroll(r.id);
+        }).catch((e) => toast("⚠️ " + e.message));
       }
       function wlStatus(id, s) { A.post("watchlist/" + id + "/status", { status: s }).then(() => { toast("Updated"); loadAll(); }).catch((e) => toast("⚠️ " + e.message)); }
       function wlDel(id) { if (confirm("Remove this BOLO entry?")) A.del("watchlist/" + id).then(() => { toast("Removed"); loadAll(); }).catch((e) => toast("⚠️ " + e.message)); }
@@ -621,13 +629,13 @@
         render();
       }
       const dangerPill = (d) => `<span class="pill ${d == "high" ? "r" : d == "medium" ? "b" : "s"}">${esc(d)}</span>`;
-      const wlRow = (w) => `<tr${w.status != "active" ? ' style="opacity:.5"' : ""}><td><i class="fas fa-${w.kind == "vehicle" ? "car" : "user"}"></i></td><td><b>${esc(w.name || "—")}</b>${w.alias ? `<div class="muted">a.k.a. ${esc(w.alias)}</div>` : ""}</td><td class="mono">${esc(w.plate || "")}</td><td>${dangerPill(w.danger)}</td><td style="max-width:260px">${esc(w.reason || "")}</td><td>${pill(w.status)}</td><td style="white-space:nowrap"><button class="btn btn-sm btn-primary" onclick="wlHit(${w.id})" title="Record a sighting">Sighting</button> ${w.status == "active" ? `<button class="btn btn-sm btn-outline" onclick="wlStatus(${w.id},'cleared')">Clear</button>` : `<button class="btn btn-sm btn-outline" onclick="wlStatus(${w.id},'active')">Reopen</button>`} <button class="btn btn-sm btn-danger" onclick="wlDel(${w.id})"><i class="fas fa-trash"></i></button></td></tr>`;
+      const wlRow = (w) => `<tr${w.status != "active" ? ' style="opacity:.5"' : ""}><td><i class="fas fa-${w.kind == "vehicle" ? "car" : "user"}"></i></td><td><b>${esc(w.name || "—")}</b>${w.alias ? `<div class="muted">a.k.a. ${esc(w.alias)}</div>` : ""}</td><td class="mono">${esc(w.plate || "")}</td><td>${dangerPill(w.danger)}</td><td style="max-width:260px">${esc(w.reason || "")}</td><td>${w.bounty ? `<span class="pill g">₦${Number(w.bounty).toLocaleString()}</span>` : '<span class="muted">—</span>'}</td><td>${pill(w.status)}</td><td style="white-space:nowrap"><button class="btn btn-sm btn-primary" onclick="wlHit(${w.id})" title="Record a sighting">Sighting</button> <button class="btn btn-sm btn-outline" onclick="bountyDlg(${w.id},${w.bounty || 0})" title="Set the bounty"><i class="fas fa-sack-dollar"></i> Bounty</button>${w.kind != "vehicle" ? ` <button class="btn btn-sm btn-outline" onclick="faceEnroll(${w.id})" title="${w.has_photo ? "Replace" : "Add"} the suspect's photo"><i class="fas fa-camera"></i>${w.has_photo ? " ✓" : ""}</button>` : ""} ${w.status == "active" ? `<button class="btn btn-sm btn-outline" onclick="wlStatus(${w.id},'cleared')">Clear</button>` : `<button class="btn btn-sm btn-outline" onclick="wlStatus(${w.id},'active')">Reopen</button>`} <button class="btn btn-sm btn-danger" onclick="wlDel(${w.id})"><i class="fas fa-trash"></i></button></td></tr>`;
       const cWatch = () => {
         const l = DATA.wl || [], hits = DATA.wh || [], ic = DATA.ic || [], active = l.filter((w) => w.status == "active").length;
         return `<div class="dashboard-grid"><div class="col">
           <div class="card"><div class="card-header"><h3><i class="fas fa-magnifying-glass"></i> Check a name or plate</h3></div>
           <div class="muted" style="margin-bottom:8px">Type a name, alias or plate to see whether it is on this command's active BOLO list. Each check is written to the audit log. This is a manual look-up — there is no face recognition or automatic plate reading.</div>
-          <div style="display:flex;gap:8px"><input class="fi" id="wl_q" placeholder="Name, alias or plate…" value="${esc(WLQ)}" onkeydown="event.key=='Enter'&&wlSearch()" style="margin:0"><button class="btn btn-primary" onclick="wlSearch()">Check</button></div>
+          <div style="display:flex;gap:8px"><input class="fi" id="wl_q" placeholder="Name, alias or plate…" value="${esc(WLQ)}" onkeydown="event.key=='Enter'&&wlSearch()" style="margin:0;flex:1;min-width:0;width:auto"><button class="btn btn-primary" style="flex-shrink:0" onclick="wlSearch()"><i class="fas fa-magnifying-glass"></i> Check</button></div>
           ${WLR ? `<div style="margin-top:12px">${WLR.matches.length ? WLR.matches.map((w) => `<div class="card" style="border-left:4px solid ${w.danger == "high" ? "#e53e3e" : w.danger == "medium" ? "#dd6b20" : "#718096"};margin-bottom:8px"><div style="display:flex;justify-content:space-between"><b>${esc(w.name || w.plate)}</b> ${dangerPill(w.danger)}</div>${w.alias ? `<div class="muted">a.k.a. ${esc(w.alias)}</div>` : ""}${w.plate ? `<div class="mono">${esc(w.plate)}</div>` : ""}${w.descr ? `<div style="font-size:13px;margin-top:4px">${esc(w.descr)}</div>` : ""}${w.reason ? `<div class="muted" style="font-size:12px;margin-top:4px">Reason: ${esc(w.reason)}</div>` : ""}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="wlHit(${w.id})">Record sighting</button><button class="btn btn-sm btn-outline" onclick="idVerify(${w.id})"><i class="fas fa-id-card"></i> Verify identity before acting</button></div><div class="muted" style="font-size:11px;margin-top:6px">Confirm the person is who their ID says before any action — a resemblance match is not an identification.</div></div>`).join("") : `<div class="card" style="margin-bottom:0"><b style="color:#38a169">No match</b> — “${esc(WLR.q)}” is not on the active BOLO list.</div>`}</div>` : ""}
           </div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-plus"></i> Add to BOLO</h3></div>
@@ -638,11 +646,13 @@
             <input class="fi" id="wl_plate" placeholder="Plate number (vehicle)" style="margin:0">
             <input class="fi" id="wl_descr" placeholder="Description / distinguishing features" style="margin:0">
             <input class="fi" id="wl_reason" placeholder="Reason wanted / reference" style="margin:0">
+            <input class="fi" id="wl_bounty" type="number" min="0" step="1000" placeholder="Bounty ₦ (optional — paid to the citizen or informant whose tip is confirmed)" style="margin:0">
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:#4a5568"><input type="checkbox" id="wl_photo" checked style="width:auto"> Take / add the suspect's photo after saving (person)</label>
             <button class="btn btn-primary" onclick="wlAdd()"><i class="fas fa-user-shield"></i> Add BOLO entry</button>
           </div></div>
         </div><div class="col">
           <div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> BOLO list (${active} active)</h3><button class="btn btn-sm btn-outline" onclick="loadAll()"><i class="fas fa-rotate"></i></button></div>
-          ${l.length ? `<div class="tw"><table><tr><th></th><th>Name</th><th>Plate</th><th>Risk</th><th>Reason</th><th>Status</th><th></th></tr>${l.map(wlRow).join("")}</table></div>` : '<div class="muted">No BOLO entries yet.</div>'}</div>
+          ${l.length ? `<div class="tw"><table><tr><th></th><th>Name</th><th>Plate</th><th>Risk</th><th>Reason</th><th>Bounty</th><th>Status</th><th></th></tr>${l.map(wlRow).join("")}</table></div>` : '<div class="muted">No BOLO entries yet.</div>'}</div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-location-crosshairs"></i> Recent sightings (${hits.length})</h3></div>
           ${hits.length ? `<div class="contact-list">${hits.map((x) => `<div class="contact-item"><div class="info"><div class="role">${esc(x.name || x.plate || "#" + x.watch_id)} ${dangerPill(x.danger)}</div><div class="loc">${DT(x.ts)} · by ${esc(x.by_who)}${x.note ? " · " + esc(x.note) : ""}${x.lat != null ? ` · <a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">📍</a>` : ""}</div></div></div>`).join("")}</div>` : '<div class="muted">No sightings logged yet.</div>'}</div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-id-card"></i> Identity checks (${ic.length})</h3><button class="btn btn-sm btn-outline" onclick="idVerify(null)"><i class="fas fa-plus"></i> Record a check</button></div>
@@ -755,9 +765,23 @@
       async function devScopesSave(id) { const scopes = readScopes("dvE" + id); try { await A.f("integrations/partners/" + id, { method: "PATCH", body: { scopes } }); DEVSC = null; await devLoad(true); toast("✅ Sharing updated"); } catch (e) { toast("⚠️ " + e.message); } }
       async function devSpec(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { spec: await A.get("integrations/partners/" + id + "/spec") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
       async function devLog(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { deliveries: await A.get("integrations/partners/" + id + "/deliveries") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
-      start("cmd", () => ({
+      // the Super Admin app (/admin/) shows only the platform tabs; the Command Center (/command/) only the centre's own work
+      const SA_ONLY = () => `<div class="card" style="max-width:560px"><div class="card-header"><h3><i class="fas fa-crown"></i> Super Admin</h3></div><div class="muted">This app is for the platform administrator. Your sign-in belongs to a Command Center.</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn btn-primary" href="/command/">Open the Command Center</a><button class="btn btn-outline" onclick="sessionStorage.removeItem('t');location.reload()">Sign out</button></div></div>`;
+      const SA_LINK = () => `<div class="card" style="max-width:620px"><div class="card-header"><h3><i class="fas fa-crown"></i> Super Admin app</h3></div><div class="muted">Platform administration — organizations and approvals, every user, system health, the security log, all payouts, locations, archive and marketing — now has its own app. It is also what the Windows desktop app opens.</div><a class="btn btn-primary" style="margin-top:12px" href="/admin/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> Open Super Admin</a></div>`;
+      if (window.ADMIN_APP) PORTALS.cmd = ["SUPER ADMIN", "#744210", "/admin/"];
+      start("cmd", () => window.ADMIN_APP ? (ME.su ? {
+        plat: ["Platform", "crown", cPlatform],
+        tn: ["Command Centers", "sitemap", cTn],
+        allr: ["All Situation Rooms", "building-columns", () => admRoomsCard()],
+        loc: ["Locations", "map", cLoc],
+        arch: ["Archive", "box-archive", cArchive],
+        mkt: ["Marketing", "chart-line", cMkt],
+        aud: ["Audit Log", "clipboard-list", tabAudit],
+        set: ["Settings & Backups", "gear", cSet],
+        help: ["Help", "circle-question", tabHelp],
+      } : { deny: ["Super Admin", "crown", SA_ONLY] }) : ({
         ov: ["Overview", "gauge-high", cOverview],
-        ...(ME.su ? { plat: ["Platform", "crown", cPlatform], tn: ["Command Centers", "sitemap", cTn] } : {}),
+        ...(ME.su ? { sa: ["Super Admin ↗", "crown", SA_LINK] } : {}),
         org: ["Organization", "building", cOrg],
         rooms: ["Situation Rooms", "building-columns", cRooms],
         obs: ["Informants & Map", "location-dot", cObs],
@@ -773,7 +797,6 @@
         con: ["Contacts", "address-book", tabContacts],
         radio: ["Radio", "tower-broadcast", cRadio],
         share: ["Share Live View", "share-nodes", tabShare],
-        ...(ME.su ? { loc: ["Locations", "map", cLoc], arch: ["Archive", "box-archive", cArchive], mkt: ["Marketing", "chart-line", cMkt] } : {}),
         aud: ["Audit Log", "clipboard-list", tabAudit],
         dev: ["Developer / API", "plug", cDev],
         set: ["App Settings", "gear", cSet],

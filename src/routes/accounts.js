@@ -95,8 +95,9 @@ app.post(
   "/api/login/citizen",
   rate,
   h(async (req, res) => {
-    const [c] = await qsys("select * from citizens where phone=$1", [normPhone(req.body.phone)]);
-    if (!c || !(await bcrypt.compare(String(req.body.pass || ""), c.pass_hash))) return res.status(401).json({ error: "Wrong phone number or password" });
+    const id = String(req.body.phone || "").trim();
+    const [c] = id.includes("@") ? await qsys("select * from citizens where lower(email)=lower($1)", [id]) : await qsys("select * from citizens where phone=$1", [normPhone(id)]);
+    if (!c || !(await bcrypt.compare(String(req.body.pass || ""), c.pass_hash))) return res.status(401).json({ error: "Wrong phone number / email or password (no account? tap Create an account)" });
     if (!c.active) return res.status(403).json({ error: "This account is switched off" });
     await qsys("update citizens set seen=now() where id=$1", [c.id]);
     res.json({ token: cTok(c), citizen: cPub(c) });

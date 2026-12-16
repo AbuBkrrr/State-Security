@@ -37,6 +37,7 @@
 <div class="wrap" id="main"></div>
 <nav class="bot" id="bot" aria-label="Sections"></nav>
 <script src="/shared/a11y.js"></script>
+<script src="/shared/cam.js"></script>
 <script>
 const $ = (s) => document.querySelector(s), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const naira = (n) => "₦" + Number(n || 0).toLocaleString();
@@ -89,15 +90,13 @@ function loc() {
     () => { m.textContent = "Could not get your location — you can still send the report."; $("#useloc").checked = false; }, { enableHighAccuracy: true, timeout: 8000 });
 }
 function addMedia(video) {
-  const i = document.createElement("input"); i.type = "file"; i.accept = video ? "video/*" : "image/*"; i.capture = "environment";
-  i.onchange = async () => {
-    const f = i.files[0]; if (!f) return;
+  (window.CAM ? CAM.take({ video }) : Promise.resolve(null)).then(async (f) => {
+    if (!f) return;
     if (f.size > 40e6) return toast("That file is over 40 MB — record a shorter clip");
     toast("⬆️ Uploading " + Math.round(f.size / 1024) + " KB…");
     try { const r = await api("citizen/media", { method: "POST", body: f, headers: { "Content-Type": f.type || "image/jpeg" } }); S.media.push({ ...r, name: f.name }); drawMedia(); toast("✅ Attached"); }
     catch (e) { toast("❌ " + e.message); }
-  };
-  i.click();
+  });
 }
 function drawMedia() { const t = $("#thumbs"); if (t) t.innerHTML = S.media.map((m, i) => `<div>${m.mime.startsWith("video") ? "🎥" : "📷"} ${esc(m.name.slice(0, 18))} <a href="#" onclick="S.media.splice(${i},1);drawMedia();return false" aria-label="Remove">✕</a></div>`).join(""); }
 async function send(e) {
@@ -158,14 +157,16 @@ function draw() {
     ${card("triangle-exclamation", "Safety alerts", alerts, `<button class="btn btn-sm btn-outline" onclick="S.view='com';draw()">All</button>`)}
     ${me ? card("list-check", "My recent reports", (S.reps || []).slice(0, 3).map((r) => { const [l, k] = ST[r.status] || [r.status, "s"]; return `<div class="contact-item"><div class="info"><div class="role">${esc(r.type)}</div><div class="loc">${new Date(r.ts).toLocaleString()}</div></div><span class="pill ${k}">${l}</span></div>`; }).join("") || '<div class="muted">None yet.</div>', `<button class="btn btn-sm btn-outline" onclick="S.view='mine';draw()">All</button>`) + card("wallet", "Report & Earn", `<div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:20px;color:#38a169">${naira(S.earn?.paid)}</b> paid · <b style="color:#d69e2e">${naira(S.earn?.pending)}</b> pending</div><button class="btn btn-sm btn-outline" onclick="S.view='earn';draw()">Details</button></div>`) : card("user-plus", "Join to earn", `<div class="muted">Create a free account to follow your reports, earn points and badges, and get paid for tips that help catch wanted suspects.</div><div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-primary" href="/signup">Sign up</a><button class="btn btn-outline" onclick="S.view='me';draw()">Sign in</button></div>`)}`;
   }
+  const keep = {}; document.querySelectorAll("#main input[id],#main textarea[id],#main select[id]").forEach((e) => { if (e.type != "file" && e.value) keep[e.id] = e.value; }); const foc = document.activeElement?.id;
   $("#main").innerHTML = hero + body + `<footer class="muted" style="text-align:center">State Security · reports are handled in confidence</footer>`;
   const nb = (k, ic, l) => `<button class="${S.view == k ? "on" : ""}" onclick="S.view='${k}';draw();scrollTo(0,0)" aria-label="${l}"><i class="fas fa-${ic}"></i>${l}</button>`;
   $("#bot").innerHTML = nb("home", "house", "Home") + nb("report", "bullhorn", "Report") + nb("mine", "list-check", "My Reports") + nb("bounty", "bullseye", "Bounty") + nb("com", "newspaper", "Alerts") + nb("me", "user", me ? "Me" : "Sign in");
   drawMedia();
+  for (const k in keep) { const e = document.getElementById(k); if (e && !e.value) e.value = keep[k]; } if (foc) document.getElementById(foc)?.focus();
   document.querySelectorAll("img[data-wp]").forEach((im) => api("watchlist/" + im.dataset.wp + "/photo").then((b) => b instanceof Blob && (im.src = URL.createObjectURL(b))).catch(() => {}));
 }
 function signInCard(msg) {
-  return card("right-to-bracket", "Sign in", `${msg ? `<div class="muted" style="margin-bottom:8px">${msg}</div>` : ""}<label for="si_p">Phone number</label><input class="fi" id="si_p" inputmode="tel" autocomplete="tel" placeholder="080…"><label for="si_w">Password</label><input class="fi" id="si_w" type="password" autocomplete="current-password" onkeydown="event.key=='Enter'&&signIn()"><button class="btn btn-primary big" onclick="signIn()">Sign in</button><div class="muted" style="margin-top:10px">New here? <a href="/signup">Create an account</a> — or <a href="#" onclick="S.view='report';draw();return false">report without one</a>.</div>`);
+  return card("right-to-bracket", "Sign in", `${msg ? `<div class="muted" style="margin-bottom:8px">${msg}</div>` : ""}<label for="si_p">Phone number or email</label><input class="fi" id="si_p" autocomplete="username" placeholder="080… or you@mail.com"><label for="si_w">Password</label><input class="fi" id="si_w" type="password" autocomplete="current-password" onkeydown="event.key=='Enter'&&signIn()"><button class="btn btn-primary big" onclick="signIn()">Sign in</button><div class="muted" style="margin-top:10px">New here? <a href="/signup">Create an account</a> — or <a href="#" onclick="S.view='report';draw();return false">report without one</a>.</div>`);
 }
 fetch("/api/citizen/states").then((r) => r.json()).then((j) => { S.states = j.states || []; draw(); }).catch(() => {});
 if (location.hash == "#report") S.view = "report";

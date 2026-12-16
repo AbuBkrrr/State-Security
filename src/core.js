@@ -209,6 +209,7 @@ alter table citizen_reports add column if not exists reward int default 0;
 create table if not exists rewards(id serial primary key,tenant text,kind text,watch_id int,hit_id int,report_id int,earner text,earner_name text,earner_phone text,amount int default 0,status text default 'pending',note text,approved_by text,approved_at timestamptz,paid_at timestamptz,pay_ref text,pay_rail text,pay_err text,ts timestamptz default now());create index if not exists rw_tn on rewards(tenant,status);
 create table if not exists payout_accounts(earner text primary key,bank text,bank_code text,account_no text,account_name text,updated timestamptz default now());
 alter table officers add column if not exists points int default 0;
+alter table officers add column if not exists photo text;
 create table if not exists officer_awards(id serial primary key,tenant text,officer_id int,title text,points int default 0,note text,by_who text,ts timestamptz default now());create index if not exists oa_tn on officer_awards(tenant,officer_id);
 create table if not exists invites(code text primary key,tenant text,role text default 'officer',note text,created_by text,used_by int,ts timestamptz default now(),expires timestamptz);
 create table if not exists signup_seen(k text primary key,ts timestamptz default now());`;

@@ -24,6 +24,14 @@ for (const [u, f] of [
   ["/vendor/read-excel-file.min.js", "read-excel-file/bundle/read-excel-file.min.js"],
 ])
   app.get(u, (req, res) => res.sendFile(path.join(__dirname, "node_modules", f), V));
+// Super Admin app (platform administrator): the Command Center code with only the platform tabs, at its own address
+app.get(["/admin", "/admin/"], (req, res) => {
+  if (req.path == "/admin") return res.redirect(301, "/admin/");
+  const h = fs.readFileSync(path.join(__dirname, "public", "command", "index.html"), "utf8")
+    .replace("<title>Command Center · State Security</title>", "<title>Super Admin · State Security</title>")
+    .replace("<head>", "<head>\n    <script>window.ADMIN_APP = true;</script>");
+  res.type("html").set("Cache-Control", "no-cache").send(h);
+});
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"], maxAge: "5m" }));
 // Android APKs. CI (.github/workflows/android.yml) builds them and commits them to apks/ in the repo,
 // so a plain `git pull` brings them to the server. You can also drop a file at DATA_DIR/<name>.apk to

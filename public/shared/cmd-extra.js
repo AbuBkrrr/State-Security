@@ -418,7 +418,7 @@ async function wlDetails(id) {
       .catch(() => {});
 }
 async function faceEnroll(id) {
-  const f = await FACE.pick(false);
+  const f = await FACE.pick(true);
   if (!f) return;
   toast("Analysing the photo…");
   try {
