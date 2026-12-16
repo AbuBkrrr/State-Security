@@ -26,6 +26,7 @@ async function gwRoom(k) {
   if (r.status != "active") return { err: 403 };
   return { room: m[1] };
 }
+module.exports = { gwRoom };
 const gw = async (req, res, next) => {
   try {
     const g = await gwRoom(req.headers["x-gateway-key"]);

@@ -1,6 +1,6 @@
 const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
-for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt"]) require("./src/routes/" + r);
+for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt", "rewards", "payouts", "accounts", "overview", "intel", "field", "platform"]) require("./src/routes/" + r);
 // front-end libraries are served from this PC (no CDN dependency on operation day)
 const V = { maxAge: "7d", immutable: true };
 for (const [u, d] of [

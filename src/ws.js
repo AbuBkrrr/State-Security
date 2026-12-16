@@ -7,6 +7,7 @@ const server =
 const wss = new WebSocketServer({ server, path: "/ws" });
 bus.notify = notify;
 bus.push = push;
+bus.count = (pred) => [...wss.clients].filter((c) => c.readyState == 1 && c.u && pred(c)).length;
 // "changed" pushes are coalesced: at most one per Command Center every 1.5 s, however many writes happen
 const pend = new Map();
 function notify(tn) {
@@ -31,8 +32,28 @@ function push(pred, m) {
 }
 wss.on("connection", (ws, req) => {
   let u;
+  const sp = new URL(req.url, "http://x").searchParams;
+  // a radio gateway (P25 / Tetra / analog bridge) joins its room's push-to-talk channel with the gateway key
+  if (sp.get("gk")) {
+    ws.pause?.();
+    require("./routes/radio")
+      .gwRoom(sp.get("gk"))
+      .then(async (g) => {
+        if (g.err) return ws.close();
+        const [r] = await q("select tenant from rooms where id=$1", [g.room]);
+        ws.u = { role: "gw", id: g.room };
+        ws.room = g.room;
+        ws.tn = r?.tenant;
+        ws.id = crypto.randomUUID();
+        ws.allowed = new Set();
+        ws.send(JSON.stringify({ type: "hello", id: ws.id, room: g.room }));
+      })
+      .catch(() => ws.close());
+    ws.on("message", () => {});
+    return;
+  }
   try {
-    u = jwt.verify(new URL(req.url, "http://x").searchParams.get("t"), SECRET);
+    u = jwt.verify(sp.get("t"), SECRET);
   } catch {
     return ws.close();
   }
@@ -44,6 +65,11 @@ wss.on("connection", (ws, req) => {
     .catch(() => {});
   ws.allowed = new Set();
   ws.send(JSON.stringify({ type: "hello", id: ws.id }));
+  // a field officer's channel room, so the push-to-talk channel and "assigned" pushes reach the officer app
+  if (u.role == "officer")
+    q("select coalesce(room_id,(select id from rooms r where r.tenant=o.tenant and r.status='active' and (o.lga is null or o.lga='' or lower(r.scope) like '%'||lower(o.lga)||'%') order by r.id limit 1),(select id from rooms r where r.tenant=o.tenant and r.status='active' order by r.id limit 1)) room from officers o where o.id=$1", [u.id])
+      .then((r) => (ws.room = r[0]?.room))
+      .catch(() => {});
   // an observer's room, so room-wide pushes (the push-to-talk channel) reach its phone
   if (u.role == "obs")
     q("select room_id from observers where code=$1", [u.id])

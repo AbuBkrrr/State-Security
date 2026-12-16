@@ -8,19 +8,20 @@ const hasOfficer = async (tn, level, state, lga, ward) =>
 // ---- Officers: ward (1), LGA (2), state (3) and federal (4) supervisors. Each is scoped to one Command Center and
 // to an area (state / LGA / ward). They sign in to the field console to run BOLO look-ups, record sightings and
 // confirm a person against their own claimed ID. Everything is scoped to one Command Center.
-const LEVELS = { ward: 1, lga: 2, state: 3, federal: 4 };
-const TAG = { ward: "WARD", lga: "LGA", state: "STATE", federal: "FEDERAL" };
-const cname = (l) => "Officer " + LEVELS[l];
+const LEVELS = { field: 0, ward: 1, lga: 2, state: 3, federal: 4 };
+const TAG = { field: "FIELD", ward: "WARD", lga: "LGA", state: "STATE", federal: "FEDERAL" };
+const cname = (l) => (l == "field" ? "Field officer" : "Officer " + LEVELS[l]);
 const clean = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 // officer sign-in code: CO1-XXXXXX (ward) / CO2- (LGA) / CO3- (state) / CO4- (federal)
 async function mk(tn, o) {
   const level = o.level;
-  if (!LEVELS[level]) throw Object.assign(new Error("Level must be ward, lga, state or federal"), { status: 400 });
+  if (!(level in LEVELS)) throw Object.assign(new Error("Level must be field, ward, lga, state or federal"), { status: 400 });
   const [t] = await qsys("select state from tenants where id=$1", [tn]);
   if (level == "federal" && t?.state) throw Object.assign(new Error("A Federal officer is for a multi-state Command Center; this one is locked to " + t.state), { status: 400 });
   const state = level == "federal" ? "" : t?.state || clean(o.state, 40);
   if (level != "federal" && !STATES.includes(state)) throw Object.assign(new Error("Choose the state this officer covers"), { status: 400 });
   const lga = level == "state" || level == "federal" ? "" : clean(o.lga, 80),
+    prof = profile(o),
     ward = level == "ward" ? clean(o.ward, 80) : "";
   if (level != "state" && level != "federal" && !lga) throw Object.assign(new Error("Choose the LGA"), { status: 400 });
   if (level == "ward" && !ward) throw Object.assign(new Error("Choose the ward"), { status: 400 });
@@ -29,15 +30,27 @@ async function mk(tn, o) {
   const code = "CO" + LEVELS[level] + "-" + rnd(6),
     pass = rnd(8);
   const [r] = await qsys(
-    "insert into officers(tenant,level,name,phone,state,lga,ward,code,pass_hash,pass_enc) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id",
-    [tn, level, name, clean(o.phone, 40), state, lga, ward, code, await bcrypt.hash(pass, 10), seal(pass)],
+    "insert into officers(tenant,level,name,phone,state,lga,ward,code,pass_hash,pass_enc,rank,service_no,ap_no,unit,post,supervisor,years) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning id",
+    [tn, level, name, clean(o.phone, 40), state, lga, ward, code, await bcrypt.hash(pass, 10), seal(pass), prof.rank, prof.service_no, prof.ap_no, prof.unit, prof.post, prof.supervisor, prof.years],
   );
   return { id: r.id, code, passcode: pass, level, tag: TAG[level], title: cname(level), name, state, lga, ward };
 }
-const pub = (o) => ({ id: o.id, level: o.level, tag: TAG[o.level], title: cname(o.level), name: o.name, phone: o.phone, state: o.state, lga: o.lga, ward: o.ward, code: o.code, active: o.active, seen: o.seen });
+// profile fields (rank, service number, AP number, unit, post, supervisor, years of service)
+function profile(o) {
+  const y = Math.round(+o.years);
+  return { rank: clean(o.rank, 40) || null, service_no: clean(o.service_no, 40) || null, ap_no: clean(o.ap_no, 40) || null, unit: clean(o.unit, 60) || null, post: clean(o.post, 80) || null, supervisor: clean(o.supervisor, 80) || null, years: isFinite(y) && y >= 0 && y < 70 ? y : null };
+}
+const pub = (o) => ({ id: o.id, level: o.level, tag: TAG[o.level], title: cname(o.level), name: o.name, phone: o.phone, email: o.email, state: o.state, lga: o.lga, ward: o.ward, code: o.code, active: o.active, seen: o.seen,
+  rank: o.rank, service_no: o.service_no, ap_no: o.ap_no, unit: o.unit, post: o.post, supervisor: o.supervisor, years: o.years, duty: o.duty || "off", avail: o.avail || "available", verified: o.verified !== false,
+  lat: o.lat, lng: o.lng, pos_at: o.pos_at, points: o.points | 0, room_id: o.room_id });
 app.post("/api/login/officer", rate, h(async (req, res) => {
-  const [o] = await q("select o.*,t.active ta from officers o join tenants t on t.id=o.tenant where upper(o.code)=upper($1)", [clean(req.body.code, 30)]);
-  if (!o || !(await bcrypt.compare(String(req.body.pass || ""), o.pass_hash))) return res.status(401).json({ error: "Invalid officer code or passcode" });
+  // sign in with the officer code, or with the phone number used at sign-up
+  const id = clean(req.body.code, 30), ph = id.replace(/[^\d+]/g, "").replace(/^0(\d{10})$/, "+234$1").replace(/^234(\d{10})$/, "+234$1");
+  const l = await q("select o.*,t.active ta from officers o join tenants t on t.id=o.tenant where upper(o.code)=upper($1) or (length($2)>6 and o.phone=$2)", [id, ph]);
+  let o = null;
+  for (const x of l) if (await bcrypt.compare(String(req.body.pass || ""), x.pass_hash)) { o = x; break; }
+  if (!o) return res.status(401).json({ error: "Invalid officer code or passcode" });
+  if (o.verified === false) return res.status(403).json({ error: "Your organization has not approved your account yet" });
   if (!o.active || !o.ta) return res.status(403).json({ error: "This officer account is switched off" });
   await qsys("update officers set seen=now() where id=$1", [o.id]);
   res.json({ token: jwt.sign({ role: "officer", id: o.id }, SECRET, { expiresIn: "12h" }), officer: pub(o) });
@@ -115,3 +128,14 @@ app.get("/api/officers/:id/credential", auth("cmd", "room"), h(async (req, res) 
   res.json({ ...pub(o), passcode: unseal(o.pass_enc) });
 }));
 module.exports = { mk, LEVELS, required, hasOfficer };
+
+// ---- officer profile (rank, service number, unit, post, supervisor, years) ----
+app.post("/api/officers/:id/profile", auth("cmd", "room"), h(async (req, res) => {
+  const p = profile(req.body || {}), b = req.body || {};
+  const r = await q("update officers set rank=$2,service_no=$3,ap_no=$4,unit=$5,post=$6,supervisor=$7,years=$8,name=coalesce(nullif($9,''),name),phone=coalesce(nullif($10,''),phone),room_id=coalesce(nullif($11,''),room_id) where id=$1 returning code", [
+    +req.params.id, p.rank, p.service_no, p.ap_no, p.unit, p.post, p.supervisor, p.years, clean(b.name, 80), clean(b.phone, 40), clean(b.room_id, 40),
+  ]);
+  if (!r.length) return res.status(404).json({ error: "Not found" });
+  aud("CMD", "Updated profile of officer " + r[0].code);
+  res.json({ ok: 1 });
+}));
