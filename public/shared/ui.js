@@ -304,7 +304,7 @@ function mapMount() {
     mgrp.clearLayers();
     // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of informants
     const pts = [],
-      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d" },
+      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20" },
       ic = (c) => ({ radius: 7, weight: 3, color: COL[c], fillColor: "#fff", fillOpacity: 1, renderer: cv });
     MS.l.forEach((o) => {
       if (o.lat == null) return;
@@ -337,10 +337,19 @@ function mapMount() {
         L.circle([i.lat, i.lng], { color: "#e53e3e", fillOpacity: 0.1, radius: 800 }).addTo(mgrp);
         pts.push([i.lat, i.lng]);
       });
-    (MS.units || []).forEach((u) =>
+    (MS.units || []).filter((u) => u.lat != null).forEach((u) =>
       L.circleMarker([u.lat, u.lng], ic("blue"))
         .addTo(mgrp)
         .bindPopup("<b>🔵 " + esc(u.name) + "</b><br>" + u.st),
+    );
+    // field officers (purple) and predicted hotspots (orange rings)
+    (MS.off || []).filter((o) => o.lat != null && o.duty == "on").forEach((o) =>
+      L.circleMarker([o.lat, o.lng], ic(o.live ? "purple" : "grey"))
+        .addTo(mgrp)
+        .bindPopup(`<b>👮 ${esc((o.rank ? o.rank + " " : "") + o.name)}</b><br>${esc(o.unit || "")} · ${esc(o.avail || "")}<br><a href="#" onclick="officerProfile(${o.id});return false">Profile</a>`),
+    );
+    (MS.hot || []).forEach((h) =>
+      L.circle([h.lat, h.lng], { radius: 2500, color: "#dd6b20", weight: 2, fillOpacity: 0.12, renderer: cv }).addTo(mgrp).bindPopup("<b>🔥 Hotspot: " + esc(h.lga) + "</b><br>Risk " + h.risk + "%"),
     );
     if (MS.rooms)
       DATA.rooms.forEach((r) => {
@@ -719,14 +728,14 @@ function render() {
   MS = null;
   CR = null;
   $("#app").innerHTML =
-    `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? esc(ME.tenant || "Command Center") : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs">${Object.entries(
+    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? esc(ME.tenant || "Command Center") : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs" role="tablist" aria-label="Sections">${Object.entries(
       tb,
     )
       .map(
         ([k, [l, i]]) =>
-          `<div class="nav-tab ${k == TAB ? "active" : ""}" onclick="TAB='${k}';fit=true;render()"><i class="fas fa-${i}"></i> ${l}</div>`,
+          `<div class="nav-tab ${k == TAB ? "active" : ""}" role="tab" tabindex="0" aria-selected="${k == TAB}" onclick="TAB='${k}';fit=true;render()" onkeydown="(event.key=='Enter'||event.key==' ')&&(event.preventDefault(),this.click())"><i class="fas fa-${i}" aria-hidden="true"></i> ${l}</div>`,
       )
-      .join("")}</div><div class="view">${tb[TAB][2]()}</div></div>`;
+      .join("")}</div><main class="view" id="main" role="tabpanel">${tb[TAB][2]()}</main></div>`;
   const s = $("#vslot");
   if (s && SEL) s.appendChild(vv);
   stackTables();

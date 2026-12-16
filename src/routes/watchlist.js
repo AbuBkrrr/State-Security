@@ -12,7 +12,8 @@ app.get(
   "/api/watchlist",
   auth("cmd", "room"),
   h(async (req, res) => {
-    res.json(await q("select * from watchlist order by (status='active') desc, ts desc limit 500"));
+    // photos and face descriptors stay out of the list (heavy); the photo has its own address
+    res.json((await q("select * from watchlist order by (status='active') desc, ts desc limit 500")).map(({ photo, face, ...w }) => ({ ...w, has_photo: !!photo, has_face: !!face })));
   }),
 );
 

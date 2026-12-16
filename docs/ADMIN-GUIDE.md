@@ -242,3 +242,22 @@ opened with a link and a passcode — see the operator manual, section 5a.
 
 Everything *inside* a Command Centre — rooms, informants, incidents — is the client's to run, with the
 operator guide below.
+
+
+## 11. Platform tab (Super Admin)
+
+- **Organizations**: police commands, agencies, security firms and NGOs register at `/signup` (Organization). Each is its own Command Center with its own data, isolated from every other by the database (row-level security). **Approve** sets its seats and creates its first administrator (the contact person, with the password they chose); **Reject** declines it; **Plan** changes plan and seats.
+- **Users**: every administrator, officer, citizen and informant count; verify pending officers, disable citizen accounts.
+- **System health**: database, API server, radio gateways (P25 / TETRA / analog), SDR listening posts, intelligence connectors, partner deliveries, live video, disk, memory and last backup.
+- **Security log**: sign-ins (failed ones too), approvals, payouts, searches and emergencies across all organizations.
+- **Payouts**: every organization's rewards (each organization approves and pays its own).
+
+**Payment rail:** set `PAYSTACK_SECRET` or `FLW_SECRET` in the server's `.env` to offer platform-wide transfers, or let each organization enter its own key under Bounties & Rewards → Payout settings (stored encrypted).
+
+## 12. Windows desktop app
+
+GitHub → Actions → **desktop** builds `StateSecurityAdmin-Setup-x.y.z.exe`, the Command Center / Platform in its own window. See `desktop/README.md`.
+
+## 13. Radio gateway to P25 / TETRA / DMR networks
+
+A donor radio on your network, a USB radio interface and a small Linux PC running `radio-gateway/ptt-bridge.js` link the push-to-talk channel with the radio network in both directions. Setup: `radio-gateway/README.md`.

@@ -1,6 +1,6 @@
 const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
-for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt"]) require("./src/routes/" + r);
+for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt", "rewards", "payouts", "accounts", "overview", "intel", "field", "platform"]) require("./src/routes/" + r);
 // front-end libraries are served from this PC (no CDN dependency on operation day)
 const V = { maxAge: "7d", immutable: true };
 for (const [u, d] of [
@@ -10,6 +10,13 @@ for (const [u, d] of [
   ["/vendor/fonts/jetbrains-mono", "@fontsource/jetbrains-mono"],
 ])
   app.use(u, express.static(path.join(__dirname, "node_modules", d), V));
+// face matching (assistive, officer-initiated): the browser computes a face descriptor; only the three small models it needs are served
+app.get("/vendor/face-api/:f", (req, res) => {
+  const f = req.params.f,
+    ok = f == "face-api.js" ? "dist/" + f : /^(tiny_face_detector|face_landmark_68_tiny|face_recognition)_model(-weights_manifest\.json|\.bin)$/.test(f) ? "model/" + f : null;
+  if (!ok) return res.sendStatus(404);
+  res.sendFile(path.join(__dirname, "node_modules", "@vladmandic/face-api", ok), V);
+});
 for (const [u, f] of [
   ["/vendor/livekit-client.umd.js", "livekit-client/dist/livekit-client.umd.js"],
   ["/vendor/qrcode.js", "qrcode-generator/qrcode.js"],

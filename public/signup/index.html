@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign up · State Security</title>
+<link rel="stylesheet" href="/shared/fa-lite.css">
+<link rel="stylesheet" href="/shared/style.css">
+<style>
+  body{padding:0;display:block}
+  .wrap{max-width:560px;margin:0 auto;padding:18px 14px 60px;display:flex;flex-direction:column;gap:14px}
+  .hero{background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;border-radius:16px;padding:20px}
+  .hero h1{font-size:22px}.hero p{opacity:.85;font-size:13px;margin-top:6px}
+  .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .kind{border:2px solid #e2e8f0;border-radius:14px;padding:14px 8px;text-align:center;cursor:pointer;background:#fff;color:#1a365d;font-weight:600;font-size:13px}
+  .kind i{font-size:22px;display:block;margin-bottom:6px;color:#2b6cb0}.kind.on{border-color:#2b6cb0;background:#ebf4ff}
+  label{display:block;font-size:13px;color:#4a6a8b;margin:12px 0 6px;font-weight:600}.fi{margin:0}
+  .row2{display:flex;gap:10px}.row2>*{flex:1;min-width:0}
+  .big{width:100%;padding:15px;font-size:16px;margin-top:16px}
+  .q{background:#fffaf0;border:1px solid #f6e05e;border-radius:12px;padding:12px;font-size:13px}
+</style>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/shared/a11y.js"></script>
+<main class="wrap" id="main"></main>
+<script>
+const $ = (s) => document.querySelector(s), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+let tt; function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),4000);}
+const H = new URLSearchParams(location.hash.slice(1));
+const S = { kind: H.get("invite") || location.hash == "#officer" ? "officer" : location.hash == "#organization" ? "organization" : "citizen", opt: { states: [], org_types: [] }, done: null };
+// offline queue: a sign-up made without a connection is kept on this phone and sent when it comes back.
+// Each carries an idempotency key, so sending it twice never makes two accounts.
+const Q = () => JSON.parse(localStorage.getItem("su_q") || "[]");
+const saveQ = (l) => localStorage.setItem("su_q", JSON.stringify(l));
+const idem = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+async function post(b) {
+  const r = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || "Could not sign up"); e.http = r.status; throw e; }
+  return j;
+}
+async function flush() {
+  const l = Q(); if (!l.length || !navigator.onLine) return;
+  const left = [];
+  for (const b of l) {
+    try { const r = await post(b); done(r, b); }
+    catch (e) { if (!e.http || e.http >= 500 || e.http == 429) left.push(b); else toast("⚠️ Saved sign-up for " + b.name + ": " + e.message); }
+  }
+  saveQ(left);
+}
+addEventListener("online", flush);
+function done(r, b) {
+  if (r.token) localStorage.setItem("czt", r.token);
+  S.done = { ...r, name: b.name };
+  draw();
+}
+async function submit(e) {
+  e.preventDefault();
+  const v = (id) => ($("#" + id)?.value || "").trim();
+  const b = { kind: S.kind, idem: idem(), name: v("name"), phone: v("phone"), email: v("email"), password: $("#pw").value, state: v("state"), lga: v("lga") };
+  if (b.password != $("#pw2").value) return toast("The two passwords are not the same"), false;
+  if (b.password.length < 8) return toast("Password: at least 8 characters"), false;
+  if (S.kind == "officer") Object.assign(b, { invite: v("invite"), rank: v("rank"), service_no: v("svc") });
+  if (S.kind == "organization") Object.assign(b, { org_name: v("org"), org_type: v("otype"), region: v("state"), seats: v("seats") });
+  if (!$("#agree").checked) return toast("Please accept the terms"), false;
+  const go = $("#go"); go.disabled = true; go.textContent = "Sending…";
+  try { done(await post(b), b); }
+  catch (ex) {
+    if (!ex.http || ex.http >= 500) { saveQ([...Q(), b]); S.done = { status: "queued", name: b.name, message: "You are offline. Your sign-up is saved on this phone and will be sent automatically when there is a connection." }; draw(); }
+    else { toast("⚠️ " + ex.message); go.disabled = false; go.textContent = "Create account"; }
+  }
+  return false;
+}
+function pick(k) { S.kind = k; draw(); }
+function draw() {
+  const o = S.opt, q = Q();
+  if (S.done) {
+    const d = S.done;
+    $("#main").innerHTML = `<header class="hero"><h1><i class="fas fa-shield-halved"></i> State Security</h1></header><section class="card"><div style="font-size:40px;text-align:center">${d.status == "active" ? "✅" : d.status == "queued" ? "📥" : "⏳"}</div><h2 style="text-align:center;color:#1a365d;margin:8px 0">${d.status == "active" ? "Welcome, " + esc(d.name) : d.status == "queued" ? "Saved" : "Awaiting approval"}</h2><p class="muted" style="text-align:center">${esc(d.message || "")}</p>${d.code ? `<p style="text-align:center;margin-top:10px">Officer code: <b class="mono">${esc(d.code)}</b></p>` : ""}<div style="display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap">${d.kind == "citizen" || d.status == "active" ? `<a class="btn btn-primary" href="/report">Open the citizen app</a>` : d.kind == "officer" ? `<a class="btn btn-primary" href="/officer/">Officer sign-in</a>` : d.kind == "organization" ? `<a class="btn btn-primary" href="/command/">Command Center sign-in</a>` : ""}<a class="btn btn-outline" href="/">Home</a></div></section>`;
+    return;
+  }
+  const st = (id, l) => `<label for="${id}">${l}</label><select class="fi" id="${id}"><option value="">Select…</option>${o.states.map((s) => `<option>${esc(s)}</option>`).join("")}</select>`;
+  const kinds = [["citizen", "user", "Citizen"], ["officer", "user-shield", "Officer"], ["organization", "building", "Organization"]];
+  const sub = { citizen: "Report incidents, get safety alerts for your area, and earn rewards for tips that help.", officer: "For officers of an organization already on State Security. You need the invite code from your organization admin; they approve you.", organization: "Register a police command, agency, security firm or NGO as its own Command Center. The platform administrator reviews it first." }[S.kind];
+  $("#main").innerHTML = `<header class="hero"><h1><i class="fas fa-shield-halved"></i> Join State Security</h1><p>${sub}</p></header>
+  ${q.length ? `<div class="q">📥 ${q.length} sign-up(s) saved on this phone, waiting for a connection. <a href="#" onclick="flush();return false">Send now</a></div>` : ""}
+  <section class="card"><div class="kinds" role="radiogroup" aria-label="Account type">${kinds.map(([k, ic, l]) => `<div class="kind ${S.kind == k ? "on" : ""}" role="radio" tabindex="0" aria-checked="${S.kind == k}" onclick="pick('${k}')" onkeydown="event.key=='Enter'&&pick('${k}')"><i class="fas fa-${ic}"></i>${l}</div>`).join("")}</div>
+  <form onsubmit="return submit(event)">
+  ${S.kind == "organization" ? `<label for="org">Organization name</label><input class="fi" id="org" required placeholder="e.g. Kano State Police Command"><label for="otype">Type</label><select class="fi" id="otype">${o.org_types.map((t) => `<option>${esc(t)}</option>`).join("")}</select><div class="row2"><div>${st("state", "Region (state)")}</div><div><label for="seats">Seats needed</label><input class="fi" id="seats" type="number" min="1" value="25"></div></div><h3 style="color:#1a365d;font-size:15px;margin-top:16px">Contact person (first administrator)</h3>` : ""}
+  ${S.kind == "officer" ? `<label for="invite">Organization invite code</label><input class="fi" id="invite" required autocapitalize="characters" value="${esc(H.get("invite") || "")}" placeholder="From your organization admin">` : ""}
+  <label for="name">Full name</label><input class="fi" id="name" required autocomplete="name">
+  ${S.kind == "officer" ? `<div class="row2"><div><label for="rank">Rank</label><input class="fi" id="rank" placeholder="e.g. Inspector"></div><div><label for="svc">Service number</label><input class="fi" id="svc"></div></div>` : ""}
+  <div class="row2"><div><label for="phone">Phone</label><input class="fi" id="phone" required inputmode="tel" autocomplete="tel" placeholder="080…"></div><div><label for="email">Email ${S.kind == "organization" ? "" : "(optional)"}</label><input class="fi" id="email" type="email" autocomplete="email" ${S.kind == "organization" ? "required" : ""}></div></div>
+  ${S.kind == "organization" ? "" : `<div class="row2"><div>${st("state", "State")}</div><div><label for="lga">LGA</label><input class="fi" id="lga"></div></div>`}
+  <div class="row2"><div><label for="pw">Password</label><input class="fi" id="pw" type="password" required minlength="8" autocomplete="new-password"></div><div><label for="pw2">Repeat password</label><input class="fi" id="pw2" type="password" required autocomplete="new-password"></div></div>
+  <label style="display:flex;gap:8px;align-items:flex-start;color:#1a365d;font-weight:500"><input type="checkbox" id="agree" style="margin-top:3px"> I will use State Security lawfully. False reports are an offence. My data is used only for public safety.</label>
+  <button class="btn btn-primary big" id="go" type="submit"><i class="fas fa-user-plus"></i> Create account</button>
+  <div class="muted" style="margin-top:10px;text-align:center">Already have an account? <a href="${S.kind == "officer" ? "/officer/" : S.kind == "organization" ? "/command/" : "/report"}">Sign in</a></div></form></section>`;
+}
+fetch("/api/signup/options").then((r) => r.json()).then((j) => { S.opt = j; draw(); }).catch(() => draw());
+draw(); flush();
+</script>
+</body>
+</html>

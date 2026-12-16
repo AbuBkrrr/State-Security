@@ -448,7 +448,36 @@ The apps are built for poor networks:
 
 ---
 
-## 17. Troubleshooting
+## 17. Overview, Intelligence, Field Officers, Bounties & Community
+
+### Overview (the first tab)
+One screen with the live picture: the map (informants, officers in purple, units in blue, predicted hotspots in orange), **active incidents** with **Dispatch** (nearest on-duty officers first, with distance and ETA) and **View**, **today's statistics** (incidents, cleared, arrests, average response time), **predictive hotspots** for the next 24 hours with **Deploy** (sends a patrol order to the rooms covering that LGA), **BOLO alerts** (Track, Alert to every officer and phone, Notify a connected agency), **intelligence** hits, **officer status**, the **radio** panel (Talk, Listen, Emergency, Log, gateway status), community alerts and a **system status** strip. The bell at the top counts SOS calls, new tips and new citizen reports.
+
+Hotspot accuracy is measured, not assumed: the ranking from the month before last week is checked against last week's incidents.
+
+### Intelligence
+- **Search** names, aliases, plates, phone numbers, NINs and case references. *Fuzzy* finds spelling variants (Musa Danjma → Musa Danjuma); *Exact* does not. Search several at once with `OR`. Every search is in the Audit Log.
+- **Bulk upload** a CSV to the watchlist (download the template).
+- **Connected databases**: add INTERPOL, EFCC, NIMC, DSS, Police or any agency system that gives you API access. All are searched in parallel; one being down never blocks the others.
+- **Face match (assistive)**: compare ONE photo with the watchlist photos you enrolled (open a watchlist entry → *Add face photo*). A match is a **lead only** — confirm with the person's ID document or the official registry before any action. Nothing scans live cameras.
+
+### Field Officers
+Officers use the **officer app** (`/officer/`): on/off duty, status (available, en route, on scene, busy), assigned incidents (Accept, Navigate, On scene, Resolve with arrests), BOLO with *Report sighting*, nearby units, radio, **SOS**, **Capture Evidence**, **Record Video**, **Call Dispatch**, ID and face checks, points and awards.
+On this tab: officer status and profiles (rank, service and AP number, unit, post, supervisor), **invite codes** (an officer signs up at `/signup` with the code, you approve), awards, the leaderboard and field evidence. Set the number *Call Dispatch* rings with **Dispatch phone**.
+
+### Bounties & Rewards
+Put a **bounty** (₦) on a BOLO entry. Citizens (citizen app → Bounty Hunt) and informants send **tips**. When a tip proves right, **Confirm** it: the sender's reward is queued. Signed-in citizens' reports can also be rewarded (**Report & Earn**). Rewards then go **pending → approved → paid**: pay through Paystack or Flutterwave (Payout settings), or pay by hand and record the reference. **Officers earn points and awards, never cash.**
+
+### Community
+Post **safety alerts** and **news** for citizens of your state or an LGA (they appear in the citizen app), and see citizen accounts.
+
+### Organization
+Your plan, seats used, staff and invites, and recent activity.
+
+### Accessibility
+Every app has the accessibility bar (top right): **Voice Command** (say “open incidents”, “report fire”, “emergency alert”, “call dispatch”, “read aloud”, “large text”…), **Read Aloud**, **Large Text** and **High Contrast**. Keyboard: Alt+V voice, Alt+R read aloud.
+
+## 18. Troubleshooting
 
 | Problem | Fix |
 |---|---|

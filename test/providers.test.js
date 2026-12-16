@@ -138,7 +138,10 @@ for (const [prov, nm] of [["gdrive", "Google Drive"], ["onedrive", "OneDrive"], 
     const dl = await fetch(BASE + "/api/clips/" + list[0].id + "/file", { headers: { Authorization: "Bearer " + S.R } });
     assert.equal(dl.status, 200); assert.ok((await dl.arrayBuffer()).byteLength >= 3001);
     ok(await api("observer/heartbeat", { tok: S.t1, body: { lat: 12.1 + 0.01 * hbN++, lng: 8.6, acc: 9, streaming: true } }));
-    const w = ok(await api("storage/export", { tok: S.R, body: {} })); assert.equal(w.location, 1);
+    // the heartbeat saves the trail point without waiting (it must never slow the heartbeat): give it a moment
+    let w;
+    for (let i = 0; i < 20; i++) { w = ok(await api("storage/export", { tok: S.R, body: {} })); if (w.location) break; await new Promise((r) => setTimeout(r, 100)); }
+    assert.equal(w.location, 1);
     assert.ok([...files.values()].some((f) => /\.csv$/.test(f.name || "")), "the location file reached " + nm);
     assert.equal(seen.badAuth, 0);
   });

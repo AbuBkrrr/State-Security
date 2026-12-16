@@ -1,0 +1,30 @@
+name: desktop
+# Builds the State Security Admin Windows installer (.exe) with Electron on a Windows runner.
+on:
+  push:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+permissions:
+  contents: write # attach the installer to a desktop-v* release
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --win nsis --x64 --publish never
+        env:
+          # optional code signing: add these repository secrets to sign the installer
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StateSecurityAdmin-Setup
+          path: desktop/dist/*.exe
+      - if: startsWith(github.ref, 'refs/tags/desktop-v')
+        uses: softprops/action-gh-release@v2
+        with: { files: desktop/dist/*.exe }

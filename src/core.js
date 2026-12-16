@@ -192,7 +192,26 @@ create index if not exists integ_partner_tn on integration_partners(tenant);
 alter table integration_partners add column if not exists scopes jsonb default '["incidents"]';
 create table if not exists integration_outbox(id serial primary key,tenant text,partner_id int references integration_partners(id) on delete cascade,event text,payload jsonb,status text default 'pending',attempts int default 0,next_at timestamptz default now(),last_code int,last_error text,created_at timestamptz default now(),delivered_at timestamptz);
 create index if not exists integ_outbox_due on integration_outbox(status,next_at);
-create table if not exists integration_inbox(id serial primary key,tenant text,partner_id int references integration_partners(id) on delete cascade,ext_id text,incident_id int,ok bool,note text,ts timestamptz default now());`;
+create table if not exists integration_inbox(id serial primary key,tenant text,partner_id int references integration_partners(id) on delete cascade,ext_id text,incident_id int,ok bool,note text,ts timestamptz default now());
+-- ===== operations picture (overview, field officers, citizens, community, intelligence, sign-up, bounties and rewards) =====
+alter table units add column if not exists kind text default 'patrol',add column if not exists officer_id int,add column if not exists seen timestamptz;
+alter table incidents add column if not exists priority text default 'normal',add column if not exists arrests int default 0,add column if not exists dispatched_at timestamptz,add column if not exists arrived_at timestamptz,add column if not exists resolved_at timestamptz,add column if not exists officer_id int,add column if not exists accepted_at timestamptz,add column if not exists source text;
+alter table officers add column if not exists rank text,add column if not exists service_no text,add column if not exists ap_no text,add column if not exists unit text,add column if not exists post text,add column if not exists supervisor text,add column if not exists years int,add column if not exists duty text default 'off',add column if not exists avail text default 'available',add column if not exists lat float8,add column if not exists lng float8,add column if not exists acc float8,add column if not exists pos_at timestamptz,add column if not exists verified bool default true,add column if not exists email text,add column if not exists room_id text,add column if not exists pass_set bool default false;
+create table if not exists citizens(id serial primary key,name text,phone text unique,email text,pass_hash text,nin text,state text,lga text,address text,points int default 0,active bool default true,seen timestamptz,ts timestamptz default now());
+alter table citizen_reports add column if not exists citizen_id int,add column if not exists media jsonb default '[]',add column if not exists awarded bool default false;
+create table if not exists community_posts(id serial primary key,tenant text,kind text default 'news',title text,body text,place text,state text,lga text,level text default 'info',starts timestamptz,active bool default true,created_by text,ts timestamptz default now());create index if not exists cp_tn on community_posts(tenant,active,ts);
+alter table watchlist add column if not exists nin text,add column if not exists phone text,add column if not exists ref_no text,add column if not exists source text default 'local',add column if not exists photo text,add column if not exists face jsonb,add column if not exists last_seen text;
+create table if not exists evidence(id serial primary key,tenant text,officer_id int,incident_id int,kind text,path text,mime text,note text,lat float8,lng float8,ts timestamptz default now());create index if not exists ev_tn on evidence(tenant,ts);
+alter table tenants add column if not exists status text default 'active',add column if not exists org_type text,add column if not exists region text,add column if not exists seats int default 50,add column if not exists plan text default 'Standard',add column if not exists contact_name text,add column if not exists contact_phone text,add column if not exists contact_email text,add column if not exists created_at timestamptz default now(),add column if not exists signup_pass text;
+alter table watchlist add column if not exists bounty int default 0;
+alter table watch_hits add column if not exists citizen_id int,add column if not exists status text default 'new',add column if not exists photo text,add column if not exists reviewed_by text;
+alter table citizen_reports add column if not exists reward int default 0;
+create table if not exists rewards(id serial primary key,tenant text,kind text,watch_id int,hit_id int,report_id int,earner text,earner_name text,earner_phone text,amount int default 0,status text default 'pending',note text,approved_by text,approved_at timestamptz,paid_at timestamptz,pay_ref text,pay_rail text,pay_err text,ts timestamptz default now());create index if not exists rw_tn on rewards(tenant,status);
+create table if not exists payout_accounts(earner text primary key,bank text,bank_code text,account_no text,account_name text,updated timestamptz default now());
+alter table officers add column if not exists points int default 0;
+create table if not exists officer_awards(id serial primary key,tenant text,officer_id int,title text,points int default 0,note text,by_who text,ts timestamptz default now());create index if not exists oa_tn on officer_awards(tenant,officer_id);
+create table if not exists invites(code text primary key,tenant text,role text default 'officer',note text,created_by text,used_by int,ts timestamptz default now(),expires timestamptz);
+create table if not exists signup_seen(k text primary key,ts timestamptz default now());`;
 // Row-level security: applied to the restricted role used inside authenticated requests.
 const RLS = `do $$ begin if not exists(select 1 from pg_roles where rolname='collation_app') then create role collation_app nologin; end if; end $$;
 do $$ begin execute format('grant collation_app to %I', current_user); exception when others then null; end $$;
@@ -223,6 +242,11 @@ ${[
   ["integration_partners", "tenant=app_tn()"],
   ["integration_outbox", "tenant=app_tn()"],
   ["integration_inbox", "tenant=app_tn()"],
+  ["community_posts", "tenant=app_tn()"],
+  ["evidence", "tenant=app_tn()"],
+  ["invites", "tenant=app_tn()"],
+  ["rewards", "tenant=app_tn()"],
+  ["officer_awards", "tenant=app_tn()"],
 ]
   .map(
     ([t, p]) =>
@@ -311,13 +335,16 @@ setInterval(() => {
 }, 60000).unref();
 // counts FAILED attempts only, so many observers behind one mobile-carrier IP are not blocked
 const rate = (req, res, next) => {
-  const acct = String(req.body?.code || req.body?.user || req.body?.id || "").toUpperCase(),
+  const acct = String(req.body?.code || req.body?.user || req.body?.id || req.body?.phone || "").toUpperCase(),
     n = Date.now(),
     cnt = (k, win) => (lim.get(k) || []).filter((t) => n - t < win).length;
   if (cnt("ip:" + req.ip, 60000) >= 60 || (acct && cnt("ac:" + acct, 300000) >= 8))
     return res.status(429).json({ error: "Too many failed attempts, wait a few minutes" });
   res.on("finish", () => {
     if (res.statusCode == 401 || res.statusCode == 403) {
+      // security log: every failed sign-in, with the account tried and where from (never the passcode)
+      if (/\/login\//.test(req.originalUrl || ""))
+        qsys("insert into audit(who,action,tenant) values($1,$2,null)", ["SECURITY", "Failed sign-in" + (acct ? " as " + acct.slice(0, 40) : "") + " (" + String(req.originalUrl).split("/").pop().split("?")[0] + ") from " + req.ip]).catch(() => {});
       hit("ip:" + req.ip, 1e9, 60000);
       if (acct) hit("ac:" + acct, 1e9, 300000);
     }
@@ -332,7 +359,7 @@ const auth =
         u = jwt.verify(t, SECRET);
       if (roles.length && !roles.includes(u.role)) return res.status(403).json({ error: "Forbidden" });
       // a route open to "any signed-in user" means Command Center / Situation Room / Observer; an officer must be named explicitly
-      if (!roles.length && u.role == "officer") return res.status(403).json({ error: "Forbidden" });
+      if (!roles.length && (u.role == "officer" || u.role == "citizen")) return res.status(403).json({ error: "Forbidden" });
       if (u.role == "cmd") {
         u.name = u.name || "admin";
         const [c] = await q(
@@ -371,6 +398,12 @@ const auth =
         u.off = o;
         u.name = o.name || o.code;
       }
+      if (u.role == "citizen") {
+        const [c] = await qsys("select * from citizens where id=$1", [u.id]);
+        if (!c || !c.active) return res.status(401).json({ error: "Account switched off" });
+        u.cz = c;
+        u.name = c.name || c.phone;
+      }
       req.u = u;
       als.run({ name: u.name, tn: u.tn, room: u.role == "cmd" ? "" : u.room }, () => next());
     } catch (e) {
@@ -397,7 +430,11 @@ const tnOf = async (u) =>
     ? (await q("select tenant from cmd_users where lower(name)=lower($1)", [u.name || "admin"]))[0]?.tenant
     : u.role == "room"
       ? (await q("select tenant from rooms where id=$1", [u.id]))[0]?.tenant
-      : (
+      : u.role == "officer"
+        ? (await qsys("select tenant from officers where id=$1", [u.id]))[0]?.tenant
+        : u.role == "citizen"
+          ? null
+          : (
           await q("select r.tenant from observers o join rooms r on r.id=o.room_id where o.code=$1", [u.id])
         )[0]?.tenant;
 // notify/dirty/push: live WebSocket pushes (set in ws.js). incident: fan-out to integration

@@ -18,14 +18,16 @@
     <div class="toast" id="toast"></div>
     <div id="app"></div>
     <script src="/vendor/qrcode.js"></script>
+    <script src="/shared/a11y.js"></script>
     <script src="/shared/ui.js"></script>
+    <script src="/shared/face.js"></script>
     <script>
       let OFF = null;
       const DANGER_C = { high: "#e53e3e", medium: "#d69e2e", low: "#718096" };
       function login() {
         const LC = takeCreds("officer");
         if (LC && LC.p) setTimeout(go, 50);
-        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1>${esc(CFG?.appName || "State Security")} <span>· Officer</span></h1></div></div><div class="card" style="max-width:420px">${portalBar("officer")}<input class="fi" id="li" name="officer-id" autocomplete="off" placeholder="Officer code (e.g. CO1-AB3XYZ)" value="${esc(LC?.u || "")}" autocapitalize="characters"><input class="fi" id="lp" name="officer-pass" autocomplete="new-password" type="password" placeholder="Passcode" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&go()"><button class="btn btn-primary" onclick="go()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('officer',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;go()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">Your code and passcode are issued by your Command Center.</div></div></div>`;
+        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1>${esc(CFG?.appName || "State Security")} <span>· Officer</span></h1></div></div><div class="card" style="max-width:420px">${portalBar("officer")}<input class="fi" id="li" name="officer-id" autocomplete="off" placeholder="Officer code or phone number" value="${esc(LC?.u || "")}" autocapitalize="characters"><input class="fi" id="lp" name="officer-pass" autocomplete="new-password" type="password" placeholder="Passcode" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&go()"><button class="btn btn-primary" onclick="go()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('officer',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;go()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">Your code and passcode are issued by your Command Center. New officer with an invite code? <a href="/signup#officer">Sign up</a>.</div></div></div>`;
       }
       async function go() {
         try {
@@ -48,7 +50,20 @@
           sessionStorage.removeItem("t");
           return login();
         }
-        draw();
+        A.role = "officer";
+        await fload();
+        gpsLoop();
+        // live: assignments, emergencies and BOLOs arrive over the socket; a refresh every 30 s is the safety net
+        A.ws((m) => {
+          if (m.type == "assigned") toast("📟 New incident assigned: " + (m.incident || ""));
+          if (m.type == "emergency") toast("🚨 " + (m.text || "Emergency"));
+          if (m.type == "bolo") toast("⚠ " + (m.text || "New BOLO"));
+          if (m.type == "ptt") return PTT.msg(m);
+          if (/changed|assigned|emergency|bolo/.test(m.type)) fload();
+        });
+        if (localStorage.getItem("ptt_open") == null) PTT.open = false; // on a phone the channel starts as a small button
+        PTT.init();
+        setInterval(() => document.visibilityState == "visible" && fload(), 30000);
       }
       // position helper: run cb(lat,lng) with a quick GPS fix, or cb() if unavailable
       function withPos(cb) {
@@ -105,23 +120,189 @@
           box.innerHTML = `<div class="muted">⚠️ ${esc(e.message)}</div>`;
         }
       }
+      // ================= field app (NISIP design): duty, status, incidents, BOLO, radio, SOS, evidence =================
+      const FX = { me: null, inc: [], bolo: [], near: [], radio: [], view: "home", gps: null };
+      const AVL = { available: ["Available", "#38a169"], enroute: ["En route", "#2b6cb0"], scene: ["On scene", "#d69e2e"], busy: ["Busy", "#e53e3e"] };
+      async function fload(which) {
+        const g = (p) => A.get(p).catch(() => null);
+        if (!which || which == "me") FX.me = (await g("field/me")) || FX.me;
+        if (!which || which == "inc") FX.inc = (await g("field/incidents")) || [];
+        if (!which || which == "bolo") FX.bolo = (await g("field/bolo")) || [];
+        if (!which || which == "near") FX.near = (await g("field/nearby")) || [];
+        if (!which || which == "radio") FX.radio = (await g("field/radio")) || [];
+        if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) draw();
+      }
+      function gpsOnce() {
+        return new Promise((res) => {
+          if (!navigator.geolocation) return res(null);
+          navigator.geolocation.getCurrentPosition((p) => res(p.coords), () => res(null), { timeout: 8000, enableHighAccuracy: true });
+        });
+      }
+      // position every ~20 s while on duty
+      function gpsLoop() {
+        clearInterval(FX.gps);
+        if (FX.me?.duty != "on") return;
+        const send = async () => {
+          const c = await gpsOnce();
+          if (c) A.post("field/status", { lat: c.latitude, lng: c.longitude, acc: c.accuracy }).catch(() => {});
+        };
+        send();
+        FX.gps = setInterval(send, 20000);
+      }
+      async function setDuty(on) {
+        await A.post("field/status", { duty: on ? "on" : "off", avail: on ? "available" : undefined }).catch((e) => toast("⚠️ " + e.message));
+        await fload("me");
+        gpsLoop();
+        toast(on ? "✅ On duty — your position is shared with Command" : "Off duty");
+      }
+      async function setAvail(a) {
+        await A.post("field/status", { avail: a }).catch((e) => toast("⚠️ " + e.message));
+        fload("me");
+      }
+      async function sos() {
+        if (!confirm("Send SOS? Command and the nearest units will be alerted with your position.")) return;
+        const c = await gpsOnce();
+        try {
+          await A.post("field/sos", { lat: c?.latitude, lng: c?.longitude });
+          toast("🚨 SOS sent — help is on the way");
+          fload();
+        } catch (e) {
+          toast("⚠️ " + e.message + " — call dispatch");
+        }
+      }
+      async function incAct(id, a) {
+        let body = {};
+        if (a == "resolve") {
+          const n = prompt("Resolve incident. Number of arrests:", "0");
+          if (n == null) return;
+          body.arrests = +n || 0;
+        }
+        try {
+          await A.post("incidents/" + id + "/" + a, body);
+          toast({ accept: "✅ Accepted — en route", arrive: "📍 On scene", resolve: "✅ Resolved — points added" }[a]);
+          fload();
+        } catch (e) {
+          toast("⚠️ " + e.message);
+        }
+      }
+      function incDetails(id) {
+        const i = FX.inc.find((x) => x.id == id);
+        if (!i) return;
+        alert([i.type, "Priority: " + (i.priority || "normal"), "Where: " + [i.lga, i.ward, i.pu].filter(Boolean).join(" › "), "Reported: " + DT(i.ts), i.note ? "Note: " + i.note : "", i.km != null ? i.km + " km · ETA " + i.eta + " min" : ""].filter(Boolean).join("\n"));
+      }
+      const nav = (lat, lng) => window.open("https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng, "_blank");
+      async function fSighting(id, label) {
+        const note = prompt("Report a sighting of “" + label + "”.\nWhere / what did you see?");
+        if (note == null) return;
+        const c = await gpsOnce();
+        A.post("field/sighting/" + id, { note, lat: c?.latitude, lng: c?.longitude })
+          .then(() => toast("📍 Sighting sent to Command"))
+          .catch((e) => toast("⚠️ " + e.message));
+      }
+      // evidence: a photo or a video from the phone camera (stored at the Command Center, tied to an incident if chosen)
+      function capture(kind) {
+        const i = document.createElement("input");
+        i.type = "file";
+        i.accept = kind == "video" ? "video/*" : "image/*";
+        i.capture = "environment";
+        i.onchange = async () => {
+          const f = i.files[0];
+          if (!f) return;
+          const mine = FX.inc.filter((x) => x.mine);
+          const inc = mine.length ? prompt("Incident number for this evidence (empty = none):", mine[0].id) : "";
+          const note = prompt("Note (optional):") || "";
+          const c = await gpsOnce();
+          toast("⬆️ Uploading " + Math.round(f.size / 1024) + " KB…");
+          try {
+            await A.f("field/evidence?" + new URLSearchParams({ incident: inc || "", note, lat: c?.latitude ?? "", lng: c?.longitude ?? "" }), { method: "POST", body: f, headers: { "Content-Type": f.type || (kind == "video" ? "video/mp4" : "image/jpeg") } });
+            toast("✅ Evidence saved at Command");
+          } catch (e) {
+            toast("⚠️ " + e.message);
+          }
+        };
+        i.click();
+      }
+      async function faceCheck() {
+        const f = await FACE.pick(true);
+        if (!f) return;
+        const box = $("#fres");
+        box.innerHTML = '<div class="muted">Analysing…</div>';
+        try {
+          const d = await FACE.describe(f);
+          if (!d.descriptor) throw new Error("No face found — take a clear, front-facing photo");
+          const c = await gpsOnce();
+          const r = await A.post("intel/face", { descriptor: d.descriptor, lat: c?.latitude, lng: c?.longitude, place: "Field" });
+          box.innerHTML = (r.matches.length ? r.matches.map((m) => `<div class="wl-row"><b>${esc(m.name)}</b> · ${m.similarity}% ${dpill(m.danger)}<div class="muted">${esc(m.reason || "")}</div><button class="btn btn-sm btn-primary" style="margin-top:6px" onclick="oVerify(${m.id})"><i class="fas fa-id-card"></i> Verify identity before acting</button></div>`).join("") : '<div class="wl-row" style="border-color:#9ae6b4;background:#f0fff4">No watchlist face is close enough.</div>') + `<div class="muted" style="font-size:12px;margin-top:6px">⚠ ${esc(r.note)}</div>`;
+        } catch (e) {
+          box.innerHTML = `<div class="muted">⚠️ ${esc(e.message)}</div>`;
+        }
+      }
+      async function playR(id, b) {
+        try {
+          const bl = await A.get("field/radio/" + id + "/audio");
+          const a = new Audio(URL.createObjectURL(bl));
+          a.play();
+          b.innerHTML = '<i class="fas fa-volume-high"></i>';
+        } catch (e) {
+          toast("⚠️ " + e.message);
+        }
+      }
+      async function emergencyCall() {
+        const t = prompt("Emergency message to all units on your net:", "Officer needs backup");
+        if (t != null) A.post("radio/emergency", { text: t }).then(() => toast("🚨 Sent")).catch((e) => toast("⚠️ " + e.message));
+      }
+      const tabBtn = (k, ic, l, n) => `<button class="nav-tab ${FX.view == k ? "active" : ""}" style="flex:1;justify-content:center;padding:10px 6px;font-size:12px;flex-direction:column;gap:4px" onclick="FX.view='${k}';draw()" aria-label="${l}"><i class="fas fa-${ic}"></i>${l}${n ? ` <span class="pill r">${n}</span>` : ""}</button>`;
       function draw() {
-        const area = [OFF.state, OFF.lga, OFF.ward].filter(Boolean).join(" › ") || "All areas";
-        $("#app").innerHTML = `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-clipboard-check"></i><h1><span class="otag">${esc((OFF.level || "officer"))}</span>Officer <span>· ${esc(OFF.name || OFF.id)}</span></h1></div><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="oVerify()"><i class="fas fa-id-card"></i> Verify identity</button><button class="btn btn-sm btn-outline" onclick="out()">Sign out</button></div></div>
-        <div class="card"><div class="muted">${esc(OFF.command || "")}${OFF.command ? " · " : ""}${esc(area)}</div></div>
-
-        <div class="card">
-          <div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div>
-          <div class="muted" style="font-size:13px">Type a name, alias or plate to see whether it is on your command's active watchlist. This is a <b>manual look-up</b> — there is no face recognition and no automatic plate reading. Every check is written to the audit log.</div>
-          <div style="display:flex;gap:8px;margin:10px 0"><input class="fi" id="q" style="margin:0" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()"><button class="btn btn-primary" onclick="wlSearch()">Check</button></div>
-          <div id="res"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div>
-          <div class="muted" style="font-size:13px">If a person is stopped or apprehended, confirm they are who their ID says <b>before</b> any action. The authoritative check (NIN / licence / thumbprint, 1:1) is done on your agency's own licensed device; this records the result and ties it to the stop. A <b>mismatch</b> means it is <b>not</b> the wanted person — so an innocent look-alike is released, not detained.</div>
-          <button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Record an identity check</button>
-        </div></div>`;
+        const m = FX.me || {};
+        const area = [m.state, m.lga, m.ward].filter(Boolean).join(" › ") || [OFF.state, OFF.lga, OFF.ward].filter(Boolean).join(" › ") || "All areas";
+        const on = m.duty == "on",
+          [al, ac] = AVL[m.avail] || AVL.available,
+          mineN = FX.inc.filter((x) => x.mine).length;
+        const head = `<div style="background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;border-radius:16px;padding:16px 18px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div style="font-size:18px;font-weight:700">${esc((m.rank ? m.rank + " " : "") + (m.name || OFF.name || ""))}</div><div style="opacity:.85;font-size:12px">${esc([m.unit, m.service_no, area].filter(Boolean).join(" · "))}</div><div style="opacity:.85;font-size:12px">${esc(m.command || "")}${m.room ? " · " + esc(m.room.name) : ""}</div></div>
+          <div style="text-align:right"><button class="btn btn-sm" style="background:${on ? "#38a169" : "rgba(255,255,255,.2)"};color:#fff" onclick="setDuty(${!on})" aria-pressed="${on}"><i class="fas fa-power-off"></i> ${on ? "ON DUTY" : "OFF DUTY"}</button><div style="font-size:12px;margin-top:6px">🏅 ${esc(m.badge || "")} · ${m.points | 0} pts</div></div></div>
+          ${on ? `<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">${Object.entries(AVL).map(([k, [l, c]]) => `<button class="btn btn-sm" style="background:${m.avail == k ? c : "rgba(255,255,255,.15)"};color:#fff" onclick="setAvail('${k}')" aria-pressed="${m.avail == k}">${l}</button>`).join("")}</div>` : ""}</div>`;
+        const quick = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <button class="btn btn-danger" style="padding:16px 6px;flex-direction:column;font-size:15px;font-weight:800" onclick="sos()"><i class="fas fa-triangle-exclamation" style="font-size:22px"></i>SOS</button>
+          <button class="btn btn-primary" style="padding:16px 6px;flex-direction:column" onclick="capture('photo')"><i class="fas fa-camera" style="font-size:20px"></i>Capture Evidence</button>
+          <button class="btn btn-primary" style="padding:16px 6px;flex-direction:column" onclick="capture('video')"><i class="fas fa-video" style="font-size:20px"></i>Record Video</button>
+          ${m.dispatch_phone ? `<a class="btn btn-success" style="padding:16px 6px;flex-direction:column;text-decoration:none" href="tel:${esc(m.dispatch_phone)}"><i class="fas fa-phone" style="font-size:20px"></i>Call Dispatch</a>` : `<button class="btn btn-outline" style="padding:16px 6px;flex-direction:column" onclick="toast('Command has not set a dispatch number yet')"><i class="fas fa-phone" style="font-size:20px"></i>Call Dispatch</button>`}
+          <button class="btn btn-outline" style="padding:16px 6px;flex-direction:column" onclick="PTT.open=true;PTT.on||PTT.toggle();PTT.paint()"><i class="fas fa-walkie-talkie" style="font-size:20px"></i>Radio Talk</button>
+          <button class="btn btn-outline" style="padding:16px 6px;flex-direction:column" onclick="FX.view='id';draw()"><i class="fas fa-id-card" style="font-size:20px"></i>Check / Verify</button></div>`;
+        const incCard = (i) => `<div class="incident-item ${i.mine ? (i.status == "onscene" ? "yellow" : "blue") : ""}" style="flex-direction:column;align-items:stretch"><div class="incident-info"><div class="title">${esc(i.type)} ${i.priority == "critical" || i.priority == "high" ? `<span class="pill r">${esc(i.priority)}</span>` : ""} ${i.mine ? '<span class="pill b">assigned to you</span>' : ""}</div><div class="meta">${esc([i.lga, i.pu].filter(Boolean).join(" · "))} · ${TM(i.ts)}${i.km != null ? " · " + i.km + " km · ETA " + i.eta + " min" : ""}</div>${i.note ? `<div class="meta">${esc(i.note)}</div>` : ""}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${i.status == "new" || i.status == "open" || i.status == "dispatched" ? `<button class="btn btn-sm btn-success" onclick="incAct(${i.id},'accept')">Accept</button>` : ""}${i.lat != null ? `<button class="btn btn-sm btn-primary" onclick="nav(${i.lat},${i.lng})"><i class="fas fa-route"></i> Navigate</button>` : ""}${i.mine && i.status == "enroute" ? `<button class="btn btn-sm btn-warn" onclick="incAct(${i.id},'arrive')">On scene</button>` : ""}${i.mine ? `<button class="btn btn-sm btn-outline" onclick="incAct(${i.id},'resolve')">Resolve</button>` : ""}<button class="btn btn-sm btn-outline" onclick="incDetails(${i.id})">Details</button></div></div>`;
+        const incs = FX.inc.length ? `<div class="incident-list" style="max-height:none">${FX.inc.map(incCard).join("")}</div>` : '<div class="muted">No incidents for you right now.</div>';
+        const bolo = FX.bolo.length
+          ? FX.bolo
+              .map(
+                (w) => `<div class="wl-row"><div style="display:flex;justify-content:space-between;gap:8px"><b>${w.kind == "vehicle" ? "🚗 " + esc(w.plate || "") + " " : "👤 "}${esc(w.name || w.descr || "")}</b>${dpill(w.danger)}</div>${w.alias ? `<div class="muted" style="font-size:12px">a.k.a. ${esc(w.alias)}</div>` : ""}<div style="font-size:13px">${esc(w.reason || "")}</div>${w.descr ? `<div class="muted" style="font-size:12px">${esc(w.descr)}</div>` : ""}${w.last_seen ? `<div class="muted" style="font-size:12px">Last seen: ${esc(w.last_seen)}</div>` : ""}${w.has_photo ? `<img data-wp="${w.id}" alt="Photo of ${esc(w.name || "")}" style="width:90px;border-radius:8px;margin-top:6px;display:none">` : ""}<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-sm btn-warn" onclick="fSighting(${w.id},'${esc((w.name || w.plate || "").replace(/'/g, ""))}')"><i class="fas fa-location-dot"></i> Report sighting</button><button class="btn btn-sm btn-outline" onclick="oVerify(${w.id})"><i class="fas fa-id-card"></i> Verify ID</button></div></div>`,
+              )
+              .join("")
+          : '<div class="muted">No active BOLO.</div>';
+        const near = FX.near.length ? FX.near.map((u) => `<div class="contact-item"><div class="info"><div class="role">${u.type == "officer" ? "👮" : "🚓"} ${esc(u.name)}</div><div class="loc">${esc(u.status || "")}${u.km != null ? " · " + u.km + " km · " + u.eta + " min" : ""}</div></div><button class="btn btn-sm btn-outline" onclick="nav(${u.lat},${u.lng})"><i class="fas fa-route"></i></button></div>`).join("") : '<div class="muted">No units with a known position nearby.</div>';
+        const radio = `<div class="radio-module"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b><i class="fas fa-tower-broadcast"></i> ${esc(m.room?.name || "Radio net")}</b><span style="font-size:12px;color:${PTT.on ? "#68d391" : "#a0aec0"}">${PTT.on ? "● On channel" : "○ Off channel"}</span></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="PTT.open=true;PTT.on||PTT.toggle();PTT.paint()"><i class="fas fa-microphone"></i> Talk</button><button class="btn btn-outline" style="background:#2d3748;color:#fff;border-color:#4a5568" onclick="PTT.toggle();setTimeout(draw,300)"><i class="fas fa-headphones"></i> ${PTT.on ? "Leave" : "Listen"}</button><button class="btn btn-danger" onclick="emergencyCall()"><i class="fas fa-triangle-exclamation"></i> Emergency</button></div><div class="radio-log" style="height:220px">${FX.radio.map((r) => `<div><span class="time">${TM(r.ts)}</span><span class="${r.alert ? "alert" : ""}">${esc(r.text)}</span>${r.audio ? ` <button class="btn btn-sm" style="padding:1px 6px;background:#2d3748;color:#fff" onclick="playR(${r.id},this)" aria-label="Play"><i class="fas fa-play"></i></button>` : ""}</div>`).join("") || '<div class="time">No traffic yet</div>'}</div></div>`;
+        const awards = (m.awards || []).length ? m.awards.map((a) => `<div class="muted">🏅 ${esc(a.title)} · +${a.points} · ${new Date(a.ts).toLocaleDateString()}</div>`).join("") : '<div class="muted">Points come from resolved incidents (10), arrests (20 each), confirmed sightings (30) and awards from Command.</div>';
+        const idv = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div><div style="display:flex;gap:8px;margin:4px 0 10px"><input class="fi" id="q" style="margin:0" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()" aria-label="Name, alias or plate"><button class="btn btn-primary" onclick="wlSearch()">Check</button></div><div id="res"></div></div>
+          <div class="card"><div class="card-header"><h3><i class="fas fa-face-smile"></i> Face check (assistive)</h3></div><div class="muted" style="font-size:13px">Take ONE photo of the person (with their knowledge). It is compared with the watchlist photos only. A match is a lead — <b>verify their ID before any action</b>.</div><button class="btn btn-primary" style="margin-top:10px" onclick="faceCheck()"><i class="fas fa-camera"></i> Take photo &amp; check</button><div id="fres" style="margin-top:8px"></div></div>
+          <div class="card"><div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div><div class="muted" style="font-size:13px">If a person is stopped or apprehended, confirm they are who their ID says <b>before</b> any action. The authoritative check (NIN / licence / thumbprint, 1:1) is done on your agency's own licensed device; this records its outcome. A mismatch means it is NOT the wanted person.</div><button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Record an identity check</button></div>`;
+        const body =
+          FX.view == "inc"
+            ? `<div class="card"><div class="card-header"><h3><i class="fas fa-triangle-exclamation"></i> Incidents</h3></div>${incs}</div>`
+            : FX.view == "bolo"
+              ? `<div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> BOLO</h3></div>${bolo}</div>`
+              : FX.view == "radio"
+                ? radio + `<div class="card"><div class="card-header"><h3><i class="fas fa-location-crosshairs"></i> Nearby units</h3></div>${near}</div>`
+                : FX.view == "id"
+                  ? idv
+                  : FX.view == "me"
+                    ? `<div class="card"><div class="card-header"><h3><i class="fas fa-id-badge"></i> My profile</h3></div>${[["Officer code", m.code], ["Service no.", m.service_no], ["AP no.", m.ap_no], ["Unit", m.unit], ["Post", m.post], ["Supervisor", m.supervisor], ["Years of service", m.years], ["Phone", m.phone]].map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #edf2f7"><span class="muted">${k}</span><b>${esc(v ?? "—")}</b></div>`).join("")}<div class="muted" style="margin-top:8px">Your Command Center keeps these details up to date.</div></div><div class="card"><div class="card-header"><h3><i class="fas fa-medal"></i> Points & awards</h3><span class="tag">${esc(m.badge || "")} · ${m.points | 0} pts</span></div>${awards}</div><button class="btn btn-outline" onclick="out()"><i class="fas fa-right-from-bracket"></i> Sign out</button>`
+                    : `${quick}<div class="card"><div class="card-header"><h3><i class="fas fa-triangle-exclamation"></i> Assigned incidents</h3><span class="tag">${mineN}</span></div>${FX.inc.filter((x) => x.mine).map(incCard).join("") || '<div class="muted">Nothing assigned. Open incidents in your area are on the Incidents tab.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> BOLO alerts</h3><button class="btn btn-sm btn-outline" onclick="FX.view='bolo';draw()">All ${FX.bolo.length}</button></div>${FX.bolo.length ? bolo.split('<div class="wl-row">').slice(0, 3).join('<div class="wl-row">') : '<div class="muted">No active BOLO.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-location-crosshairs"></i> Nearby units</h3></div>${near}</div>`;
+        $("#app").innerHTML = `<div class="mockup-container" style="max-width:640px;margin:auto;padding-bottom:90px"><a href="#main" class="skip">Skip to content</a>${head}<main id="main" style="display:flex;flex-direction:column;gap:14px">${body}</main></div><nav style="position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:4px;padding:6px;z-index:9200;max-width:640px;margin:auto" aria-label="Sections">${tabBtn("home", "house", "Home")}${tabBtn("inc", "triangle-exclamation", "Incidents", FX.inc.filter((x) => x.status == "new" || (x.mine && x.status == "dispatched")).length)}${tabBtn("bolo", "user-shield", "BOLO")}${tabBtn("radio", "tower-broadcast", "Radio")}${tabBtn("id", "id-card", "Check")}${tabBtn("me", "user", "Me")}</nav>`;
+        document.querySelectorAll("img[data-wp]").forEach((im) =>
+          A.get("watchlist/" + im.dataset.wp + "/photo")
+            .then((b) => b instanceof Blob && ((im.src = URL.createObjectURL(b)), (im.style.display = "")))
+            .catch(() => {}),
+        );
+        if (PTT.el) PTT.el.style.bottom = "80px";
       }
       (async () => {
         try { CFG = await A.get("config"); } catch {}
