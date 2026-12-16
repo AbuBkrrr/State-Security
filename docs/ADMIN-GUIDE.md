@@ -3,11 +3,11 @@
 This is the guide for **you, the platform owner** (AI Brains Ventures). Your account is the
 **platform administrator**: the only role that can create and control **Command Centres** (the
 top-level accounts you hand to clients). Each client then runs their own Command Centre, creates
-their own Situation Rooms, and their observers report from the field — all sealed off from every
+their own Situation Rooms, and their informants report from the field — all sealed off from every
 other client.
 
 > Audience separation: you create and switch Command Centres on and off. You **cannot** see any
-> client's rooms, observers, photos or audit — that isolation is enforced in the database, by
+> client's rooms, informants, photos or audit — that isolation is enforced in the database, by
 > design, for trust. The only thing that crosses between centres is **vote counts**, and only
 > between centres of the same state that you have left in the pool (section 2).
 
@@ -17,9 +17,9 @@ other client.
 
 | Level | Who | Logs in at | Creates |
 |---|---|---|---|
-| **Command Centre** | A client organisation (e.g. a party, an observer group) | `/command/` | Situation Rooms + operators |
-| **Situation Room** | An LGA / area supervisor | `/room/` | Observer codes |
-| **Observer** | A field agent at a post | the Android app or `/observer/` | reports (video, GPS, tallies, EC8A) |
+| **Command Centre** | A client organisation (e.g. a party, an informant group) | `/command/` | Situation Rooms + operators |
+| **Situation Room** | An LGA / area supervisor | `/room/` | Informant codes |
+| **Informant** | A field agent at a post | the Android app or `/observer/` | reports (video, GPS, tallies, EC8A) |
 
 You operate at the very top: you create the **Command Centres** themselves.
 
@@ -86,9 +86,9 @@ cannot change it. "— all states —" leaves it unlocked (as your own Main Comm
 
 When several Command Centres share a state, **Global Collation** adds their vote counts together
 (state → LGA → ward → post), counting each post once and telling each client how much
-comes from "external observers". Situation Rooms get the same for their LGA: rooms covering the same
+comes from "external informants". Situation Rooms get the same for their LGA: rooms covering the same
 LGA, in the same or different Command Centres, are added together. **Only vote counts are pooled** — never maps, video, audio, photos,
-observers or messages.
+informants or messages.
 
 The **Pool votes** tick-box in the Command Centres list controls this per centre (on by default for
 a centre that has a state). **Untick it for any client whose figures must stay private** — for
@@ -102,24 +102,24 @@ delete** — Command Centres, Situation Rooms and election data.
 
 - **Archive** (Command Centres tab → **Archive**, or **Archive** on a room) switches it off and hides it
   everywhere (lists, collation, broadcasts). **Nothing is deleted.**
-- **Situation Rooms tab.** Besides your own Main Command Center's rooms, it lists the rooms of **every client Command Center** (centre name, room, area, status, observer count) with Archive / Delete, so a client's room is never hard to find. Only the room's details are shown here; its observers, maps and results stay inside the client's own Command Center.
+- **Situation Rooms tab.** Besides your own Main Command Center's rooms, it lists the rooms of **every client Command Center** (centre name, room, area, status, informant count) with Archive / Delete, so a client's room is never hard to find. Only the room's details are shown here; its informants, maps and results stay inside the client's own Command Center.
 - **The Archive tab** (next to Command Centers) is where you find it all: **archived Command Centres**,
   **archived Situation Rooms** and **Stored records** (the copies kept when something was deleted or cleared).
   Press **Review** on any of them to read its results right there — votes by party, every post with its
-  status and figures, and every observer with theirs. **Restore** brings an archived item back (then **Enable** /
+  status and figures, and every informant with theirs. **Restore** brings an archived item back (then **Enable** /
   activate it); **Delete** removes it for good (a stored copy is kept).
 - **Delete** removes things **with everything under them**, and asks you to **type the ID** to confirm:
-  - deleting a **Command Centre** deletes **all its Situation Rooms and every observer** under them, its
+  - deleting a **Command Centre** deletes **all its Situation Rooms and every informant** under them, its
     operators, messages and audit trail;
-  - deleting a **Situation Room** deletes **all its observers** and their results, photos and clips.
+  - deleting a **Situation Room** deletes **all its informants** and their results, photos and clips.
 - **Stored records.** Nothing collected is lost silently. Before anything is deleted or cleared, a full copy
-  — observers, tallies, results, EC8A records, incidents, radio, messages and audit — is saved to **Stored
+  — informants, tallies, results, EC8A records, incidents, radio, messages and audit — is saved to **Stored
   records** (Archive tab: **Review** it on screen or **Download** it as a file), and the photos, clips and radio audio are moved to
   the server's `archive` folder. They stay until you remove them on the server. Everything live is also in the
   database, which is backed up automatically (every 30 minutes by default).
 - **Rooms** (on a Command Centre row) opens that centre's rooms: archive, restore or delete any of them,
-  **Delete ALL rooms**, or **Clear data** (removes a room's observers and results but keeps the room).
-- **Clear all election data** empties a whole Command Centre of results and observers but keeps the centre, its
+  **Delete ALL rooms**, or **Clear data** (removes a room's informants and results but keeps the room).
+- **Clear all election data** empties a whole Command Centre of results and informants but keeps the centre, its
   rooms and operators — handy after a demo or a rehearsal.
 - You cannot archive or delete your own Command Centre. **Rooms listed on your own Situation Rooms tab belong
   to your Main Command Centre**: deleting another Command Centre does not touch them — use **Delete** on a room
@@ -128,7 +128,7 @@ delete** — Command Centres, Situation Rooms and election data.
 ### Your Global Collation covers every state
 
 On your own Global Collation tab the search lists **every state on the platform** and the totals add up all
-active Command Centres (vote counts only — never maps, video, audio or observer details). A switch limits it
+active Command Centres (vote counts only — never maps, video, audio or informant details). A switch limits it
 to your own centre.
 
 ### Turning a Command Centre off / on
@@ -196,7 +196,7 @@ demo. It never touches real client data.
 
 Three apps are built by CI and published on the landing page automatically:
 
-- **Observer app** — `/download/app`
+- **Informant app** — `/download/app`
 - **Situation Room app** — `/download/room`
 - **Officer app** — `/download/officer`
 
@@ -243,7 +243,7 @@ separate audit log inside their own Command Centre.)
 
 ## 9. Live field video — what to tell clients
 
-If a client asks "can two of us watch the same observer at once?" — **yes**. The observer's phone
+If a client asks "can two of us watch the same informant at once?" — **yes**. The informant's phone
 streams once and everyone authorised in that command/room sees the same live feed simultaneously,
 can talk back, and can push it to an external broadcast via **Restream**. Nothing extra to configure
 as long as LiveKit is running (it is, in the standard deployment). For people **outside** the client's
@@ -261,5 +261,5 @@ opened with a link and a passcode — see the operator manual, section 5a.
 - See platform-wide Marketing and Leads.
 - Set the platform name and your own security.
 
-Everything *inside* a Command Centre — rooms, observers, results — is the client's to run, with the
+Everything *inside* a Command Centre — rooms, informants, results — is the client's to run, with the
 operator guide below.

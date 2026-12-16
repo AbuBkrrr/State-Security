@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#1a365d" />
     <link rel="manifest" href="manifest.json" />
-    <title>Observer · State Security</title>
+    <title>Informant · State Security</title>
     <link
       rel="stylesheet"
       href="/shared/fa-lite.css"
@@ -16,7 +16,7 @@
   <body>
     <div class="toast" id="toast"></div>
     <div id="app"></div>
-    <script>window.NO_THEME = true; // the observer app is already dark</script>
+    <script>window.NO_THEME = true; // the informant app is already dark</script>
     <script src="/shared/ui.js"></script>
     <script>
       let lk = null,
@@ -47,7 +47,7 @@
         EC = [],
         RADIO = { log: [], ctl: null },
         BQ = 0;
-      // device id: random, kept on this phone; the server locks the observer code to it on first login
+      // device id: random, kept on this phone; the server locks the informant code to it on first login
       const DEV = (() => {
         let d = localStorage.getItem("dev");
         if (!d) {
@@ -189,7 +189,7 @@
           TL = OB.t || {};
           MSG = await A.get("messages");
           const incoming = MSG.filter((m) => m.from_id != OB.code);
-          // new messages are shown on screen only — never read aloud (an observer may be standing in a crowd)
+          // new messages are shown on screen only — never read aloud (an informant may be standing in a crowd)
           if (lastN >= 0 && incoming.length > lastN && !incoming[0].cmd) toast("📩 New message: " + String(incoming[0].text).slice(0, 80));
           lastN = incoming.length;
           const c = incoming.find((m) => m.cmd == "save" && !m.ack.includes(OB.code));
@@ -204,7 +204,7 @@
       function loginV() {
         const LC = takeCreds("obs");
         $("#app").innerHTML =
-          `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="app-header"><span>Observer</span></div><div class="app-content" style="justify-content:center"><div style="text-align:center;font-size:22px;font-weight:700">${esc(CFG?.appName || "State Security")}</div><div style="text-align:center;color:#a0aec0;font-size:13px">Enter the code from your Situation Room</div><div style="text-align:center;font-size:11px;color:#718096;margin:2px 0 6px">Not an observer? <a style="color:#a0aec0" href="/room/">Situation Room</a> · <a style="color:#a0aec0" href="/officer/">Officer</a> · <a style="color:#a0aec0" href="/command/">Command Center</a></div><input id="lc" name="observer-code" autocomplete="off" class="dk" style="flex:none;padding:14px" placeholder="OBS-0456-P012" autocapitalize="characters" value="${esc(LC?.u || localStorage.getItem("lastcode") || "")}"><input id="lpin" name="observer-pin" autocomplete="off" class="dk" style="flex:none;padding:14px" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4-8 digits)" onkeydown="event.key=='Enter'&&go()"><div style="color:#a0aec0;font-size:12px">First login on this phone: choose a PIN and remember it. The code then works only on this phone, with this PIN.</div><button class="btn btn-primary" style="padding:14px" onclick="go()">Login</button><button class="btn btn-outline" style="padding:12px;background:transparent;color:#a0aec0;border-color:#4a5568" onclick="scanLogin('obs',(c)=>{$('#lc').value=c.u;$('#lpin').focus();toast('Code filled in — now enter your PIN')})"><i class="fas fa-qrcode"></i> Scan QR code</button></div></div></div></div>`;
+          `<div class="observer-layout"><div class="phone-mockup"><div class="notch"></div><div class="phone-screen"><div class="app-header"><span>Informant</span></div><div class="app-content" style="justify-content:center"><div style="text-align:center;font-size:22px;font-weight:700">${esc(CFG?.appName || "State Security")}</div><div style="text-align:center;color:#a0aec0;font-size:13px">Enter the code from your Situation Room</div><div style="text-align:center;font-size:11px;color:#718096;margin:2px 0 6px">Not an informant? <a style="color:#a0aec0" href="/room/">Situation Room</a> · <a style="color:#a0aec0" href="/officer/">Officer</a> · <a style="color:#a0aec0" href="/command/">Command Center</a></div><input id="lc" name="observer-code" autocomplete="off" class="dk" style="flex:none;padding:14px" placeholder="OBS-0456-P012" autocapitalize="characters" value="${esc(LC?.u || localStorage.getItem("lastcode") || "")}"><input id="lpin" name="observer-pin" autocomplete="off" class="dk" style="flex:none;padding:14px" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4-8 digits)" onkeydown="event.key=='Enter'&&go()"><div style="color:#a0aec0;font-size:12px">First login on this phone: choose a PIN and remember it. The code then works only on this phone, with this PIN.</div><button class="btn btn-primary" style="padding:14px" onclick="go()">Login</button><button class="btn btn-outline" style="padding:12px;background:transparent;color:#a0aec0;border-color:#4a5568" onclick="scanLogin('obs',(c)=>{$('#lc').value=c.u;$('#lpin').focus();toast('Code filled in — now enter your PIN')})"><i class="fas fa-qrcode"></i> Scan QR code</button></div></div></div></div>`;
         if (LC) { $("#lpin").focus(); toast("Code filled in — now choose / enter your PIN"); }
       }
       async function go() {
@@ -219,7 +219,7 @@
         }
       }
       // ---------- camera / WebRTC / clips ----------
-      // camera + microphone in ONE request, asked the moment the observer taps (not after the network set-up)
+      // camera + microphone in ONE request, asked the moment the informant taps (not after the network set-up)
       async function getAv() {
         const video = { facingMode: { ideal: "environment" }, width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } };
         try {
@@ -430,7 +430,7 @@
       const MP = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Mesh;
       const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
       const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-      function recordPoint() {                    // while offline: remember where the observer has been (a point per 15 m or per minute)
+      function recordPoint() {                    // while offline: remember where the informant has been (a point per 15 m or per minute)
         if (!OB || lat == null || lng == null) return;
         const n = Date.now();
         if (lastRec && n - lastRec.t < 60000 && Math.abs(lastRec.lat - lat) < 0.00014 && Math.abs(lastRec.lng - lng) < 0.00014) return;
@@ -449,7 +449,7 @@
           part.forEach((x) => meshDrop(x.id));
         } catch {}
       }
-      // ---- phone-to-phone relay (Android app): updates are sealed so only this observer and the server can read them
+      // ---- phone-to-phone relay (Android app): updates are sealed so only this informant and the server can read them
       async function meshKey() {
         if (MK) return MK;
         let k = localStorage.getItem("mk_" + OB.code);
@@ -545,7 +545,7 @@
       // ---------- voice: stage figures, read back, confirm, then push ----------
       // Say a party code (the party is "brought forward") and then its figures. Figures for the same party
       // add up in a staging box; the app reads the total back ("Confirm APC total 100 votes"). Nothing reaches the
-      // Situation Room until the observer confirms (say "confirm" or tap the button) - or types a corrected total first.
+      // Situation Room until the informant confirms (say "confirm" or tap the button) - or types a corrected total first.
       const ALIAS = { A: ["ACCORD"], BP: ["BOOT PARTY", "BOOT"], YP: ["YOUTH PARTY"], LP: ["LABOUR", "LABOR"], ZLP: ["ZENITH"], AA: ["ACTION ALLIANCE"] };
       // how speech engines write out spoken letters ("pee dee pee" -> P D P)
       const LN = { ay: "a", bee: "b", see: "c", sea: "c", cee: "c", dee: "d", eff: "f", gee: "g", aitch: "h", jay: "j", kay: "k", el: "l", em: "m", en: "n", pee: "p", pea: "p", cue: "q", queue: "q", are: "r", ess: "s", tee: "t", tea: "t", vee: "v", ex: "x", why: "y", zed: "z", zee: "z" };
@@ -1115,12 +1115,12 @@
         });
         REC = await A.get("observer/rec").catch(() => REC);
         loadRadio();
-        PTT.init(); // push-to-talk channel of this observer's Situation Room
+        PTT.init(); // push-to-talk channel of this informant's Situation Room
         // Android app: GPS keeps flowing with the screen off (foreground service with a notification)
         const BG = window.Capacitor?.Plugins?.BackgroundGeolocation;
         if (BG)
           BG.addWatcher(
-            { backgroundTitle: "Observer GPS active", backgroundMessage: "Sharing your location with your Situation Room", requestPermissions: true, stale: false, distanceFilter: 10 },
+            { backgroundTitle: "Informant GPS active", backgroundMessage: "Sharing your location with your Situation Room", requestPermissions: true, stale: false, distanceFilter: 10 },
             (p, err) => {
               if (err) return toast("📍 " + (err.code == "NOT_AUTHORIZED" ? "Allow location 'all the time' in Settings." : err.message));
               lat = p.latitude;
@@ -1166,7 +1166,7 @@
         await load();
         flush();
       }
-      // observer messages always go to its own room (server enforces)
+      // informant messages always go to its own room (server enforces)
       window.msgTo = (_, text) =>
         text
           ? A.post("messages", { to: "room:" + OB.room_id, text })
@@ -1179,7 +1179,7 @@
       A.get("config")
         .then((c) => {
           CFG = c;
-          document.title = c.appName + " · Observer";
+          document.title = c.appName + " · Informant";
         })
         .catch(() => {})
         .finally(() => (A.tok ? boot() : loginV()));

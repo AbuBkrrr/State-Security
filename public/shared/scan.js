@@ -1,6 +1,6 @@
 // Document scanner for the EC8A result sheet: find the sheet in the photo, straighten it (perspective correction),
 // remove shadows and boost contrast so the figures are clearly readable, preview, then hand back a clean JPEG.
-// No library: runs on the phone, loaded only when an observer takes an EC8A photo.
+// No library: runs on the phone, loaded only when an informant takes an EC8A photo.
 //   const blob = await DocScan.open(file);   // Blob (scan or original) · null = cancelled
 (() => {
   const MAXW = 2200; // longest side of the finished scan

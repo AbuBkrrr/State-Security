@@ -29,7 +29,7 @@ const apkPath = (name) => {
 };
 app.get("/download/app", (req, res) => {
   const p = apkPath("observer");
-  if (!p) return res.status(404).type("text").send("The Observer Android app has not been published yet.");
+  if (!p) return res.status(404).type("text").send("The Informant Android app has not been published yet.");
   res.download(p, "state-security-observer.apk");
 });
 app.get("/download/room", (req, res) => {

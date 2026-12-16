@@ -122,7 +122,7 @@ app.post(
       if (ward && !lga) return res.status(400).json({ error: "Choose the LGA of that ward" });
       if (b.audience == "obs") {
         const [n] = await q(AREA_OBS, [req.u.tn, st, lga, ward]);
-        if (!n.n) return res.status(400).json({ error: "No observers in that area" });
+        if (!n.n) return res.status(400).json({ error: "No informants in that area" });
         to = "area:" + [st, lga, ward].join("|");
       } else {
         const ids = (await q("select id,scope from rooms where tenant=$1 and state=$2 and status<>'inactive' and not coalesce(archived,false)", [req.u.tn, st]))

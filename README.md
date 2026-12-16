@@ -6,7 +6,7 @@ Election observation and real-time collation for Nigeria. One server per Command
 |---|---|---|
 | **Command Center** | `/command/` | Command operators: name + passcode (+ 6-digit code if two-step login is on) |
 | **Situation Room** | `/room/` | Room ID + passcode, both issued by the Command Center; the room must be **activated** |
-| **Observer** (Android / web, installable) | `/observer/` | Observer code issued by **its own** Situation Room + a PIN the observer chooses at first login |
+| **Informant** (Android / web, installable) | `/observer/` | Informant code issued by **its own** Situation Room + a PIN the informant chooses at first login |
 
 ```
 Command Center ──activates──▶ Situation Rooms ──issue codes──▶ Observers (2 per post)
@@ -17,19 +17,19 @@ Command Center ──activates──▶ Situation Rooms ──issue codes──�
 
 - **Command Center:**
   - Create, activate, suspend and deactivate Situation Rooms, and drill into any room read-only.
-  - National map and search across all its observers.
-  - Request live video, talk back and message any observer.
+  - National map and search across all its informants.
+  - Request live video, talk back and message any informant.
   - Broadcasts with receipt tracking.
   - Global collation (State → LGA → Ward → PU).
   - Results review, contacts (single or bulk upload), exports, audit log.
   - Command operators with two-step login, webhooks, cloud sync, backups.
 - **Situation Room:**
-  - Issue observer codes (two per PU), lock and reset observers' phones, revoke codes.
-  - Live map of its observers' GPS positions.
+  - Issue informant codes (two per PU), lock and reset informants' phones, revoke codes.
+  - Live map of its informants' GPS positions.
   - On-demand live video with talkback, share and restream.
   - Real-time collation (parties ordered by votes collated, highest first, updating live), plus the **Results & EC8A** review where the supervisor settles disagreements.
   - Dispatch queue with nearest free unit, radio log and recordings, messages, contacts, downloads.
-- **Observer app:**
+- **Informant app:**
   - Start or stop the camera; it also starts by itself when the room asks for live video.
   - GPS heartbeat.
   - Voice tally ("APC 251") with offline speech, manual entry, and **one correction per party**.
@@ -38,26 +38,26 @@ Command Center ──activates──▶ Situation Rooms ──issue codes──�
   - Messages from the room or Command.
   - Everything queues on the phone when offline and uploads when the network returns.
 
-### Results: two observers per post
+### Results: two informants per post
 
 | Status | Meaning | Counted in totals? |
 |---|---|---|
 | pending | no figures yet | – |
-| single | only one observer has sent figures | yes (unconfirmed) |
+| single | only one informant has sent figures | yes (unconfirmed) |
 | partial | both sending, no figure conflicts yet | yes |
-| matched | both observers' figures are identical | yes |
-| **disputed** | the observers disagree on a figure | **no**, until resolved |
+| matched | both informants' figures are identical | yes |
+| **disputed** | the informants disagree on a figure | **no**, until resolved |
 | resolved | the room supervisor saved the final figures, with a note | yes |
 
-**Verified** means the PU is matched or resolved **and** has an EC8A photo on file. Each photo's SHA-256 hash is kept as tamper evidence. The observer also reads the **voters on register** and **accredited (BVAS)** figures off the EC8A; votes above the accredited figure (over-voting, which voids a PU under INEC rules) are flagged, as is a disagreement between the two observers on those figures.
+**Verified** means the PU is matched or resolved **and** has an EC8A photo on file. Each photo's SHA-256 hash is kept as tamper evidence. The informant also reads the **voters on register** and **accredited (BVAS)** figures off the EC8A; votes above the accredited figure (over-voting, which voids a PU under INEC rules) are flagged, as is a disagreement between the two informants on those figures.
 
 ## Security model
 
 - **Every request** is checked against the caller's role, Command Center and room.
 - **Row-level security in PostgreSQL** enforces the same rules again, inside the database. Inside a request, every query runs as the restricted role `collation_app` with the caller's Command Center and room set. A query that forgets a filter still cannot return another Command Center's or another room's rows. `npm test` checks this directly in the database.
-- **Observer codes are locked to the first phone** that uses them, with a 4–8 digit PIN. Only the observer's room (or its Command Center) can reset the lock with **Reset phone**, and that logs the old phone out at once.
+- **Informant codes are locked to the first phone** that uses them, with a 4–8 digit PIN. Only the informant's room (or its Command Center) can reset the lock with **Reset phone**, and that logs the old phone out at once.
 - **Two-step login** (authenticator app) for Command operators: App Settings → Two-step login.
-- **Failed logins are rate-limited** per IP and per account. Only failures count, so many observers behind one mobile-network IP are not blocked.
+- **Failed logins are rate-limited** per IP and per account. Only failures count, so many informants behind one mobile-network IP are not blocked.
 - Passcodes, PINs and gateway keys are stored as bcrypt hashes. Sessions are signed JWTs, and every request re-checks that the user, room and Command Center are still active.
 - Every login, code, edit, export, resolution and broadcast is written to the audit log.
 
@@ -92,17 +92,17 @@ On a local network only (testing), give the LAN IP. Caddy then uses its own cert
 1. Install on the Command Center PC (above). Open `https://<domain>/command/` and log in as `admin` with the printed passcode.
 2. App Settings: change the passcode, **turn on two-step login**, add one operator per person (each with two-step login).
 3. Locations: the bundled list has all 44 Kano LGAs, their wards and PU names. If you have INEC's PU register (with real PU codes and registered voters), import it as CSV: `state,lga,ward,pu,reg,name`.
-4. Create the Situation Rooms. For Kano, use **Situation Rooms → One room per LGA → Kano** to create all 44 at once; the passcodes download as a CSV. Each room can only issue observer codes inside its own LGA. Give each operator their room ID and passcode.
+4. Create the Situation Rooms. For Kano, use **Situation Rooms → One Division per LGA → Kano** to create all 44 Divisions at once; the passcodes download as a CSV. Each room can only issue informant codes inside its own LGA. Give each operator their room ID and passcode.
 5. Contacts: upload the security, emergency and supervisor numbers in bulk (download the template in Contacts).
 
 **Three days before**
-6. Each room issues **two codes per PU**, sets the registered voters, and hands each observer their code.
-7. Each observer installs the **Android app** (`mobile/`, see `mobile/README.md`) or opens `https://<domain>/observer/` and adds it to the home screen, enters the Command Center address once, logs in and chooses a PIN. The code is now locked to that phone. Ask observers to allow camera, microphone and location, and to open the app once on Wi-Fi so the offline speech model downloads (about 40 MB).
-8. Rehearse: each room requests live video from a few observers, observers send test tallies and an EC8A photo, and a supervisor resolves a test dispute. Then revoke the test codes or reset their tallies by issuing fresh codes.
+6. Each room issues **two codes per PU**, sets the registered voters, and hands each informant their code.
+7. Each informant installs the **Android app** (`mobile/`, see `mobile/README.md`) or opens `https://<domain>/observer/` and adds it to the home screen, enters the Command Center address once, logs in and chooses a PIN. The code is now locked to that phone. Ask informants to allow camera, microphone and location, and to open the app once on Wi-Fi so the offline speech model downloads (about 40 MB).
+8. Rehearse: each room requests live video from a few informants, informants send test tallies and an EC8A photo, and a supervisor resolves a test dispute. Then revoke the test codes or reset their tallies by issuing fresh codes.
 9. Command: App Settings → Backups → **Back up now**, then copy `./data/app` to an external drive. Automatic backups run every 30 minutes (`BACKUP_MINS`).
 
 **Election day**
-10. Activate the rooms in the morning. Watch Situation Rooms (Online / Sync pending) and Observers & Map.
+10. Activate the rooms in the morning. Watch Situation Rooms (Online / Sync pending) and Informants & Map.
 11. Rooms work the **Results & EC8A** tab, starting with *Disputed* and then *Not verified*.
 12. At the end of the day, take a final backup plus Export & Archive → *Full Archive JSON* and *Tallies CSV*.
 
@@ -138,7 +138,7 @@ Downloads: Situation Room → Data Download (its own room), and Command Center �
 
 ## Several Command Centers on one server
 
-The first `admin` is the **platform administrator**. The **Command Centers** tab creates more Command Centers, each with its first operator, and can disable one (which suspends its rooms). Each Command Center sees only its own rooms, observers, operators, contacts, messages, clips, results and audit log. With one server per Command Center (recommended), only one Command Center is used.
+The first `admin` is the **platform administrator**. The **Command Centers** tab creates more Command Centers, each with its first operator, and can disable one (which suspends its rooms). Each Command Center sees only its own rooms, informants, operators, contacts, messages, clips, results and audit log. With one server per Command Center (recommended), only one Command Center is used.
 
 ## Radio (listening post → Situation Room)
 
@@ -152,13 +152,13 @@ Full setup and hardware list: `radio-gateway/README.md`. Encrypted channels (TET
 
 ## Android app
 
-`mobile/` is a complete Capacitor Android project. It bundles the observer UI (instant start, offline) and points at your Command Center, with background GPS (foreground service), keep-awake while streaming, and camera/mic/location/notification permissions wired up. Build it in Android Studio:
+`mobile/` is a complete Capacitor Android project. It bundles the informant UI (instant start, offline) and points at your Command Center, with background GPS (foreground service), keep-awake while streaming, and camera/mic/location/notification permissions wired up. Build it in Android Studio:
 
 ```bash
 cd mobile && npm install && npm run sync && npm run open
 ```
 
-Full steps, including a signed release APK, are in `mobile/README.md`. Observers who cannot install the app use `https://<domain>/observer/` in Chrome.
+Full steps, including a signed release APK, are in `mobile/README.md`. Informants who cannot install the app use `https://<domain>/observer/` in Chrome.
 
 ## Development and tests
 
@@ -174,12 +174,12 @@ Each test **drops and recreates** the database named in its URL, so never point 
 Code map:
 - `server.js`: boot, static files and vendor libraries
 - `src/core.js`: config, database, row-level security, auth
-- `src/routes/*`: one file per area (auth, tenants, rooms, observers, results, messages, contacts, data, settings, media, radio, admin)
+- `src/routes/*`: one file per area (auth, tenants, rooms, informants, results, messages, contacts, data, settings, media, radio, admin)
 - `src/ws.js`: live push and WebRTC signalling
-- `public/{command,room,observer}`: the three apps
+- `public/{command,room,informant}`: the three apps
 - `public/shared`: shared UI and styles
 
-**Measured at Kano scale** (11,200 PUs, 22,400 observers, 224,000 tallies, one server):
+**Measured at Kano scale** (11,200 PUs, 22,400 informants, 224,000 tallies, one server):
 
 | Check | Result |
 |---|---|
@@ -189,7 +189,7 @@ Code map:
 
 ## Known limits
 
-- Map imagery: the free Esri satellite and CARTO dark layers work with no key. For sharper city imagery, set `GOOGLE_MAPS_KEY` (Google Map Tiles API) or `MAPBOX_TOKEN`; those layers and the **Pinpoint** button (zoom to an observer at street level) then appear. This is the same class of imagery ride-hailing apps use — Google, Mapbox and Maxar/Esri. Tiles are fetched from those providers over the internet; everything else is served from this PC. Each observer marker also shows a GPS-accuracy ring.
-- A live street-level view of a post is the observer's **camera**. Satellite and Street View imagery everywhere is months or years old; no provider offers live aerial video.
+- Map imagery: the free Esri satellite and CARTO dark layers work with no key. For sharper city imagery, set `GOOGLE_MAPS_KEY` (Google Map Tiles API) or `MAPBOX_TOKEN`; those layers and the **Pinpoint** button (zoom to an informant at street level) then appear. This is the same class of imagery ride-hailing apps use — Google, Mapbox and Maxar/Esri. Tiles are fetched from those providers over the internet; everything else is served from this PC. Each informant marker also shows a GPS-accuracy ring.
+- A live street-level view of a post is the informant's **camera**. Satellite and Street View imagery everywhere is months or years old; no provider offers live aerial video.
 - Live video runs on one LiveKit server. Plan about 100–150 simultaneous 360p streams per 4-core server, and add LiveKit nodes for more.
 - Background GPS while the app is closed needs the native Android build. The web app sends GPS while it is open.

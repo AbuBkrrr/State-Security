@@ -30,7 +30,7 @@ app.get(
     }
     const c = (x) => '"' + String(x ?? "").replace(/"/g, '""') + '"';
     res
-      .attachment("observers.csv")
+      .attachment("informants.csv")
       .type("text/csv")
       .send(
         [

@@ -196,7 +196,7 @@ app.post(
     const [o] = await q("select * from observers where code=$1", [req.u.id]);
     await q("insert into radio(room_id,text,alert,freq,code) values($1,$2,false,$3,$4)", [
       o.room_id,
-      "Observer " +
+      "Informant " +
         o.code +
         " (Post " +
         o.pu +

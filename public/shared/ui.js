@@ -65,16 +65,16 @@ const A = {
     const pc = A.pcs[m.code];
     if (m.type == "answer" && pc) await pc.setRemoteDescription(m.sdp);
     if (m.type == "ice" && pc) pc.addIceCandidate(m.cand).catch(() => {});
-    if (m.type == "nostream") toast("Observer is not streaming right now.");
+    if (m.type == "nostream") toast("Informant is not streaming right now.");
   },
   async lkWatch(code, el, talk) {
     await loadScript("/vendor/livekit-client.umd.js");
     const { Room, RoomEvent, Track } = LivekitClient,
       r = await A.post("livekit/token", { code }),
       room = new Room({ adaptiveStream: true, dynacast: true, audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    // only the observer's own sound is played here. Another dashboard's (or viewer's) talk-back microphone is never
+    // only the informant's own sound is played here. Another dashboard's (or viewer's) talk-back microphone is never
     // played: two PCs side by side would otherwise hear each other's voice with a delay and feed it round and round.
-    // Intercom rules: the observer's sound plays on the video. The Command Center and the Situation Room hear each other's
+    // Intercom rules: the informant's sound plays on the video. The Command Center and the Situation Room hear each other's
     // hold-to-talk voice (their own sound, separately switchable). Shared viewers' microphones are never played here.
     room.on(RoomEvent.TrackSubscribed, (t, pub, p) => {
       const id = String(p?.identity || "");
@@ -102,14 +102,14 @@ const A = {
       A.busy = sp.some((s) => s !== room.localParticipant && /^(cmd|room):/.test(String(s.identity)));
     });
     await room.connect(r.url, r.token);
-    room.startAudio().catch(() => {}); // make sure the observer's sound plays, not only the picture
+    room.startAudio().catch(() => {}); // make sure the informant's sound plays, not only the picture
     A.pcs[code] = { close: () => room.disconnect(), talk: !!talk, setMic: (on) => room.localParticipant.setMicrophoneEnabled(on).catch(() => {}) };
     // two-way audio starts MUTED: the microphone is open only while the operator holds the talk button
     if (talk) {
       await room.localParticipant.setMicrophoneEnabled(true).catch(() => toast("Microphone unavailable — listen only"));
       await room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
     }
-    if (!room.remoteParticipants.size) toast("Connected — waiting for the observer to start streaming…");
+    if (!room.remoteParticipants.size) toast("Connected — waiting for the informant to start streaming…");
   },
   async watch(code, el, talk) {
     A.unwatch(code);
@@ -219,10 +219,11 @@ const hav = (a, b, c, d) => {
       Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
 };
-// ---- collation (computed on the server: reconciles the 2 observers per PU) ----
+// ---- collation (computed on the server: reconciles the 2 informants per PU) ----
 const COLL_KEYS = ["state", "lga", "ward", "pu", "room", "contest"];
 // the elections a Situation Room can be for
-const CNAME = { lga: "LGA Chairman", governor: "Governorship", president: "Presidential", senate: "Senate", reps: "House of Reps", zone: "Custom zone", general: "General" };
+// names of the older room-type codes some existing data still carries, in command terms
+const CNAME = { lga: "Division", governor: "State Command", president: "State Command", senate: "Area Command", reps: "Area Command", zone: "Area Command", general: "General" };
 let CR = null; // room id when Command drills into one room
 let POOLED = true; // Global Collation: whole state (all pooled Command Centers) or this Command Center only
 const poolOn = () => POOLED && !F.room && (A.role == "cmd" ? TAB == "col" && (!!ME.tenantState || !!ME.su) : A.role == "room");
@@ -244,7 +245,7 @@ const SC = {
   verified: ["g", "Verified (EC8A)"],
   matched: ["g", "Matched"],
   resolved: ["b", "Resolved"],
-  single: ["a", "Single observer"],
+  single: ["a", "Single informant"],
   partial: ["a", "Entering"],
   disputed: ["r", "Disputed"],
   pending: ["s", "Pending"],
@@ -265,7 +266,7 @@ function hist() {
     n = s.counts,
     show = byVotes(c.parties, s.totals).filter((p, i) => (PF() ? p == PF() : i < 10 || s.totals[p] > 0));
   return (
-    `<div class="muted" style="margin-bottom:8px">${n.verified}/${n.pus} PUs verified · ${s.total.toLocaleString()} votes counted · ${n.disputed} disputed (not counted until resolved)${PF() ? " · showing <b>" + PF() + "</b> only" : ""}</div>${!F.contest && (c.contests || []).length > 1 ? `<div style="margin-bottom:8px;background:#fffaf0;border:1px solid #f6ad55;border-radius:8px;padding:8px 10px;font-size:12.5px"><i class="fas fa-triangle-exclamation"></i> These totals add up <b>different elections</b> (${c.contests.map((x) => esc(CNAME[x] || x)).join(", ")}). Choose a <b>CONTEST</b> in the search above to see one election at a time.</div>` : ""}${c.pooled ? `<div class="muted" style="margin-bottom:8px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px"><i class="fas fa-layer-group"></i> <b>${c.pooled.all ? "All states · platform-wide" : c.pooled.lga ? esc(c.pooled.lga.split(",").join(", ")) + (c.pooled.lga.includes(",") ? " zone-wide" : " LGA-wide") : esc(c.pooled.state) + " state-wide"}</b>: vote counts from ${c.pooled.lga ? "every Situation Room covering " + (c.pooled.lga.includes(",") ? "these LGAs" : "this LGA") + ", across " : ""}${c.pooled.centres} Command Center${c.pooled.centres == 1 ? "" : "s"}. ${c.pooled.extPus ? `<b>${c.pooled.extPus}</b> post${c.pooled.extPus == 1 ? "" : "s"} (<b>${c.pooled.extVotes.toLocaleString()}</b> votes) come from <b>external observers</b> — observers of other ${c.pooled.lga ? "Situation Rooms and " : ""}Command Centers. Vote counts only: their map, video, audio and observer details are not shared.` : "No figures from external observers yet."}</div>` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.keys(SC)
+    `<div class="muted" style="margin-bottom:8px">${n.verified}/${n.pus} PUs verified · ${s.total.toLocaleString()} votes counted · ${n.disputed} disputed (not counted until resolved)${PF() ? " · showing <b>" + PF() + "</b> only" : ""}</div>${!F.contest && (c.contests || []).length > 1 ? `<div style="margin-bottom:8px;background:#fffaf0;border:1px solid #f6ad55;border-radius:8px;padding:8px 10px;font-size:12.5px"><i class="fas fa-triangle-exclamation"></i> These totals add up <b>different elections</b> (${c.contests.map((x) => esc(CNAME[x] || x)).join(", ")}). Choose a <b>CONTEST</b> in the search above to see one election at a time.</div>` : ""}${c.pooled ? `<div class="muted" style="margin-bottom:8px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px"><i class="fas fa-layer-group"></i> <b>${c.pooled.all ? "All states · platform-wide" : c.pooled.lga ? esc(c.pooled.lga.split(",").join(", ")) + (c.pooled.lga.includes(",") ? " zone-wide" : " LGA-wide") : esc(c.pooled.state) + " state-wide"}</b>: vote counts from ${c.pooled.lga ? "every Situation Room covering " + (c.pooled.lga.includes(",") ? "these LGAs" : "this LGA") + ", across " : ""}${c.pooled.centres} Command Center${c.pooled.centres == 1 ? "" : "s"}. ${c.pooled.extPus ? `<b>${c.pooled.extPus}</b> post${c.pooled.extPus == 1 ? "" : "s"} (<b>${c.pooled.extVotes.toLocaleString()}</b> votes) come from <b>external informants</b> — informants of other ${c.pooled.lga ? "Situation Rooms and " : ""}Command Centers. Vote counts only: their map, video, audio and informant details are not shared.` : "No figures from external informants yet."}</div>` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.keys(SC)
       .filter((k) => n[k])
       .map((k) => pillS(k, n[k]))
       .join("")}</div>` +
@@ -332,7 +333,7 @@ function cardSearch(cmd, all) {
       return `<select onchange="setF('${k}',this.value)"><option value="">${({ state: "STATE", lga: "LGA", ward: "WARD", pu: "POST" })[k]}: All</option>${v.map((x) => `<option ${F[k] == x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
     })
     .join("");
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-sitemap"></i> Hierarchical Search</h3><span class="tag">State → LGA → Ward → Post → Observer</span></div><div class="search-bar">${sel}${cmd ? `<select onchange="setF('room',this.value)"><option value="">ROOM: All</option>${DATA.rooms.map((r) => `<option value="${r.id}" ${F.room == r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>` : ""}<input placeholder="Code, name, post or ward…" value="${esc(F.q || "")}" onchange="setF('q',this.value)"><button class="btn btn-outline" onclick="F={};fit=true;render()"><i class="fas fa-xmark"></i> Clear</button></div></div>`;
+  return `<div class="card"><div class="card-header"><h3><i class="fas fa-sitemap"></i> Hierarchical Search</h3><span class="tag">State → LGA → Ward → Post → Informant</span></div><div class="search-bar">${sel}${cmd ? `<select onchange="setF('room',this.value)"><option value="">ROOM: All</option>${DATA.rooms.map((r) => `<option value="${r.id}" ${F.room == r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>` : ""}<input placeholder="Code, name, post or ward…" value="${esc(F.q || "")}" onchange="setF('q',this.value)"><button class="btn btn-outline" onclick="F={};fit=true;render()"><i class="fas fa-xmark"></i> Clear</button></div></div>`;
 }
 // ---------- map ----------
 const sv = (a, b) =>
@@ -393,7 +394,7 @@ function mapMount() {
   setTimeout(() => {
     map.invalidateSize();
     mgrp.clearLayers();
-    // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of observers
+    // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of informants
     const pts = [],
       COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d" },
       ic = (c) => ({ radius: 7, weight: 3, color: COL[c], fillColor: "#fff", fillOpacity: 1, renderer: cv });
@@ -405,7 +406,7 @@ function mapMount() {
         .bindPopup(
           `<b>${esc(o.code)}</b><br>${esc(o.lga)} · Post ${esc(o.pu)}<br>${s}${o.acc != null ? " · GPS ±" + o.acc + " m" : ""}<br>${seenTxt(o) ? "<i>" + seenTxt(o) + "</i><br>" : ""}<a href="#" onclick="pinpoint(${o.lat},${o.lng});return false">📍 Pinpoint (satellite)</a> · <a href="#" onclick="selObs('${o.code}');return false">Open feed / talkback</a><br>${sv(o.lat, o.lng)}`,
         );
-      // GPS accuracy ring: the observer is inside this circle
+      // GPS accuracy ring: the informant is inside this circle
       if (o.acc != null && o.acc <= 500)
         L.circle([o.lat, o.lng], { radius: o.acc, weight: 1, color: "#38a169", fillOpacity: 0.08, interactive: false, renderer: cv }).addTo(mgrp);
       pts.push([o.lat, o.lng]);
@@ -451,7 +452,7 @@ function mapMount() {
   }, 60);
 }
 const cardMap = (l, x) =>
-  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Observer GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Observers Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Observer</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${x || ""}</div></div>`;
+  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Informant GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Informants Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Informant</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${x || ""}</div></div>`;
 // zoom to street level on the sharpest satellite layer available
 function pinpoint(lat, lng) {
   if (!map) return;
@@ -470,8 +471,8 @@ const vv = document.createElement("video");
 vv.autoplay = true;
 vv.playsInline = true;
 vv.style.cssText = "width:100%;height:100%;object-fit:cover";
-// hold-to-talk: while talking, the observer's sound is muted on this PC, so a phone next to the PC cannot feed back
-// every sound this dashboard plays (the observer, and the other dashboard's voice) is muted while we hold to talk
+// hold-to-talk: while talking, the informant's sound is muted on this PC, so a phone next to the PC cannot feed back
+// every sound this dashboard plays (the informant, and the other dashboard's voice) is muted while we hold to talk
 function applyMute() {
   vv.muted = !!A.talking || !LISTEN;
   // the multi-screen wall's expanded picture keeps its own sound switch (el._mute)
@@ -503,7 +504,7 @@ function toggleListen() {
   applyMute();
   const b = document.getElementById("listenb");
   if (b) b.innerHTML = LISTEN ? '<i class="fas fa-volume-high"></i> Sound on' : '<i class="fas fa-volume-xmark"></i> Sound off';
-  toast(LISTEN ? "🔊 Sound on — observer and intercom" : "🔇 Sound off — use this (or headphones) when the observer or another dashboard is in the same room as this PC");
+  toast(LISTEN ? "🔊 Sound on — informant and intercom" : "🔇 Sound off — use this (or headphones) when the informant or another dashboard is in the same room as this PC");
 }
 // the multi-screen wall: every post of a ward / LGA at once (loaded the first time the tab is opened)
 function cWall() {
@@ -515,14 +516,14 @@ function cWall() {
 }
 function cardFeed(ro) {
   const o = DATA.obs.find((x) => x.code == SEL);
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-video"></i> Live Video Feed</h3><span class="tag">${o ? esc(o.code) + " · " + esc(o.lga) + " · Post " + esc(o.pu) + " · " + (o.streaming ? "🔴 streaming" : o.live_req ? "⏳ live requested" : "not streaming") : "Select an observer"}</span></div><div class="video-container" id="vslot">${o ? "" : '<span style="opacity:.6">Click an observer marker or row</span>'}</div>
-${o && !ro ? `<div class="video-controls">${o.live_req ? `<button class="btn btn-danger" onclick="liveReq(SEL,false)"><i class="fas fa-video-slash"></i> End live video</button>` : `<button class="btn btn-danger" onclick="liveReq(SEL,true)"><i class="fas fa-video"></i> Request live video</button>`}<button class="btn btn-success" onclick="A.watch(SEL,vv,false)"><i class="fas fa-play"></i> Watch</button><button class="btn btn-outline" id="pttb" onpointerdown="event.preventDefault();pttDown()" onpointerup="pttUp()" onpointerleave="pttUp()" oncontextmenu="return false" title="Hold to talk — the observer and the other dashboard watching this feed hear you"><i class="fas fa-microphone"></i> Hold to talk</button><button class="btn btn-outline" id="listenb" onclick="toggleListen()">${LISTEN ? '<i class="fas fa-volume-high"></i> Sound on' : '<i class="fas fa-volume-xmark"></i> Sound off'}</button><button class="btn btn-outline" onclick="A.unwatch(SEL);vv.srcObject=null"><i class="fas fa-stop"></i> Stop</button><button class="btn btn-outline" onclick="msgTo('obs:'+SEL,'Please save your clip now','save')"><i class="fas fa-record-vinyl"></i> Save 60s Clip</button><button class="btn btn-outline" onclick="snapshot()"><i class="fas fa-camera"></i> Snapshot</button>${CFG.lk ? '<button class="btn btn-outline" onclick="restream()"><i class="fas fa-tower-broadcast"></i> Restream (YouTube/FB)</button><button class="btn btn-outline" onclick="restreamStop()">Stop restream</button>' : ""}<div class="share-dropdown"><button class="btn btn-primary" onclick="event.stopPropagation();$('#sm').classList.toggle('show')"><i class="fas fa-share-nodes"></i> Share Feed</button><div class="share-menu" id="sm">${["CP Command", "INEC", "NSCDC", "Dispatch", "Command Center"].map((x) => `<div onclick="shareTo('${x}')">${x}</div>`).join("")}</div></div></div>` : ""}</div>`;
+  return `<div class="card"><div class="card-header"><h3><i class="fas fa-video"></i> Live Video Feed</h3><span class="tag">${o ? esc(o.code) + " · " + esc(o.lga) + " · Post " + esc(o.pu) + " · " + (o.streaming ? "🔴 streaming" : o.live_req ? "⏳ live requested" : "not streaming") : "Select an informant"}</span></div><div class="video-container" id="vslot">${o ? "" : '<span style="opacity:.6">Click an informant marker or row</span>'}</div>
+${o && !ro ? `<div class="video-controls">${o.live_req ? `<button class="btn btn-danger" onclick="liveReq(SEL,false)"><i class="fas fa-video-slash"></i> End live video</button>` : `<button class="btn btn-danger" onclick="liveReq(SEL,true)"><i class="fas fa-video"></i> Request live video</button>`}<button class="btn btn-success" onclick="A.watch(SEL,vv,false)"><i class="fas fa-play"></i> Watch</button><button class="btn btn-outline" id="pttb" onpointerdown="event.preventDefault();pttDown()" onpointerup="pttUp()" onpointerleave="pttUp()" oncontextmenu="return false" title="Hold to talk — the informant and the other dashboard watching this feed hear you"><i class="fas fa-microphone"></i> Hold to talk</button><button class="btn btn-outline" id="listenb" onclick="toggleListen()">${LISTEN ? '<i class="fas fa-volume-high"></i> Sound on' : '<i class="fas fa-volume-xmark"></i> Sound off'}</button><button class="btn btn-outline" onclick="A.unwatch(SEL);vv.srcObject=null"><i class="fas fa-stop"></i> Stop</button><button class="btn btn-outline" onclick="msgTo('obs:'+SEL,'Please save your clip now','save')"><i class="fas fa-record-vinyl"></i> Save 60s Clip</button><button class="btn btn-outline" onclick="snapshot()"><i class="fas fa-camera"></i> Snapshot</button>${CFG.lk ? '<button class="btn btn-outline" onclick="restream()"><i class="fas fa-tower-broadcast"></i> Restream (YouTube/FB)</button><button class="btn btn-outline" onclick="restreamStop()">Stop restream</button>' : ""}<div class="share-dropdown"><button class="btn btn-primary" onclick="event.stopPropagation();$('#sm').classList.toggle('show')"><i class="fas fa-share-nodes"></i> Share Feed</button><div class="share-menu" id="sm">${["CP Command", "INEC", "NSCDC", "Dispatch", "Command Center"].map((x) => `<div onclick="shareTo('${x}')">${x}</div>`).join("")}</div></div></div>` : ""}</div>`;
 }
-// on-demand video: the observer phone starts its camera when asked and stops when ended (saves data + battery)
+// on-demand video: the informant phone starts its camera when asked and stops when ended (saves data + battery)
 async function liveReq(code, on) {
   try {
     const r = await A.post("obs/" + code + "/live", { on });
-    toast(on ? (r.delivered ? "📡 Live video requested - the phone is starting its camera." : "📡 Requested. The observer app is not open; it will start when the observer opens it.") : "⏹ Live video ended.");
+    toast(on ? (r.delivered ? "📡 Live video requested - the phone is starting its camera." : "📡 Requested. The informant app is not open; it will start when the informant opens it.") : "⏹ Live video ended.");
     if (on) setTimeout(() => A.watch(code, vv, false).catch(() => {}), 4000);
     else A.unwatch(code);
     loadAll();
@@ -589,7 +590,7 @@ async function msgTo(to, text, cmd) {
 }
 const ackMsg = (id) => A.post("messages/" + id + "/ack");
 function cardMsgs(targets) {
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-comments"></i> Messages</h3></div>${targets ? `<div class="search-bar"><select id="mt">${targets.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select><input id="mx" placeholder="Message to the observer (shown on their screen)"><button class="btn btn-primary" onclick="msgTo($('#mt').value,$('#mx').value)">Send</button></div>` : ""}<div class="contact-list">${
+  return `<div class="card"><div class="card-header"><h3><i class="fas fa-comments"></i> Messages</h3></div>${targets ? `<div class="search-bar"><select id="mt">${targets.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select><input id="mx" placeholder="Message to the informant (shown on their screen)"><button class="btn btn-primary" onclick="msgTo($('#mt').value,$('#mx').value)">Send</button></div>` : ""}<div class="contact-list">${
     DATA.msg
       .filter((m) => !m.cmd)
       .slice(0, 10)
@@ -615,7 +616,7 @@ function cardColl() {
     )
     .join("")}${(A.role == "cmd" && TAB == "col" && (ME.tenantState || ME.su)) || (A.role == "room" && ME.room?.state) ? `<span style="width:1px;background:#e2e8f0;margin:0 4px"></span><button class="btn btn-sm ${POOLED ? "btn-primary" : "btn-outline"}" onclick="POOLED=true;render()" title="Vote counts from every pooled Command Center">${A.role == "room" ? (!String(ME.room.scope || "").trim() ? "Whole state" : String(ME.room.scope).includes(",") ? "Whole zone" : "Whole LGA") : ME.su ? "All states" : "Whole state"}</button><button class="btn btn-sm ${!POOLED ? "btn-primary" : "btn-outline"}" onclick="POOLED=false;render()">${A.role == "room" ? "This room only" : "This Command Center only"}</button>` : ""}</div></div><div id="collSlot">${hist()}<div style="margin-top:12px">${drill()}</div></div></div>`;
 }
-// ---------- results & EC8A review (two observers per PU, supervisor resolves) ----------
+// ---------- results & EC8A review (two informants per PU, supervisor resolves) ----------
 let PUF = "", // show every post by default (disputed ones are listed first); the buttons narrow it down
   PUS_ = null,
   PUK = null,
@@ -657,7 +658,7 @@ function tabResults(ro) {
   const form = (x) => {
     const ps = [...new Set([...x.obs.flatMap((o) => Object.keys(o.t)), ...Object.keys(x.fig || {})])],
       src = x.fig || x.obs.find((o) => Object.keys(o.t).length)?.t || {};
-    return `<div class="search-bar" style="flex-direction:column;align-items:stretch"><div class="muted">Enter the figures on the EC8A sheet (pre-filled from ${x.fig ? "the counted figures" : "the first observer"}). Add parties with 0 if needed.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${CFG.parties
+    return `<div class="search-bar" style="flex-direction:column;align-items:stretch"><div class="muted">Enter the figures on the EC8A sheet (pre-filled from ${x.fig ? "the counted figures" : "the first informant"}). Add parties with 0 if needed.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${CFG.parties
       .filter((p) => ps.includes(p) || CFG.parties.indexOf(p) < 5)
       .map((p) => `<label class="tag">${p} <input id="rf_${p}" type="number" min="0" style="width:80px" value="${src[p] ?? ""}"></label>`)
       .join("")}</div><input id="rf_note" placeholder="Note (required), e.g. 'Matches EC8A photo; OBS-xxxx misheard PDP'"><div style="display:flex;gap:8px">${x.obs
@@ -665,7 +666,7 @@ function tabResults(ro) {
       .map((o) => `<button class="btn btn-sm btn-outline" onclick='fillRes(${JSON.stringify(o.t)})'>Use ${esc(o.code)}</button>`)
       .join("")}<button class="btn btn-success btn-sm" onclick="saveRes()"><i class="fas fa-check"></i> Save final result</button><button class="btn btn-outline btn-sm" onclick="RES=null;render()">Cancel</button></div></div>`;
   };
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-scale-balanced"></i> Results Review · 2 observers per PU · EC8A</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${[
+  return `<div class="card"><div class="card-header"><h3><i class="fas fa-scale-balanced"></i> Results Review · 2 informants per PU · EC8A</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${[
     ["disputed", "Disputed"],
     ["unverified", "Not verified"],
     ["partial", "Entering"],
@@ -679,7 +680,7 @@ function tabResults(ro) {
     l
       .map((x) => {
         const ps = [...new Set(x.obs.flatMap((o) => Object.keys(o.t)))];
-        return `<div class="incident-item ${x.status == "disputed" || x.anomaly ? "" : x.verified ? "green" : x.status == "resolved" ? "blue" : "yellow"}" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="incident-info"><div class="title">${esc(x.lga)} · ${esc(x.ward)} · Post ${esc(x.pu)}${x.pu_name ? " · " + esc(x.pu_name) : ""}${x.contest && x.contest != "general" ? " · " + esc(CNAME[x.contest] || x.contest) : ""}</div><div class="meta">${x.room_id} · registered ${x.reg}${x.acc != null ? " · accredited (BVAS) " + x.acc : ""}${x.sheetConflict ? ' · <b style="color:#e53e3e">observers read different EC8A voter figures</b>' : ""} · counted total ${x.total}${x.res ? " · resolved by " + esc(x.res.by) + ": " + esc(x.res.note) : ""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${pillS(x.status)}${x.verified ? pillS("verified") : ""}${x.anomaly ? pillS("anomaly") : ""}${x.photos.map((p, i) => `<button class="btn btn-sm btn-outline" onclick="viewEc8a(${p.id})" title="SHA-256 ${p.sha256}"><i class="fas fa-file-image"></i> EC8A ${i + 1}</button>`).join("") || '<span class="pill s">No EC8A</span>'}${ro ? "" : `<button class="btn btn-sm btn-primary" onclick="RES='${esc(x.key)}';render()">${x.status == "resolved" ? "Edit result" : "Resolve"}</button>${x.status == "resolved" ? `<button class="btn btn-sm btn-outline" onclick='unRes(${JSON.stringify({ state: x.state, lga: x.lga, ward: x.ward, pu: x.pu })})'>Reopen</button>` : ""}`}</div></div><div class="tw" style="margin-top:8px"><table><tr><th>Observer</th>${ps.map((p) => "<th>" + p + "</th>").join("")}<th>Total</th></tr>${x.obs
+        return `<div class="incident-item ${x.status == "disputed" || x.anomaly ? "" : x.verified ? "green" : x.status == "resolved" ? "blue" : "yellow"}" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="incident-info"><div class="title">${esc(x.lga)} · ${esc(x.ward)} · Post ${esc(x.pu)}${x.pu_name ? " · " + esc(x.pu_name) : ""}${x.contest && x.contest != "general" ? " · " + esc(CNAME[x.contest] || x.contest) : ""}</div><div class="meta">${x.room_id} · registered ${x.reg}${x.acc != null ? " · accredited (BVAS) " + x.acc : ""}${x.sheetConflict ? ' · <b style="color:#e53e3e">informants read different EC8A voter figures</b>' : ""} · counted total ${x.total}${x.res ? " · resolved by " + esc(x.res.by) + ": " + esc(x.res.note) : ""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${pillS(x.status)}${x.verified ? pillS("verified") : ""}${x.anomaly ? pillS("anomaly") : ""}${x.photos.map((p, i) => `<button class="btn btn-sm btn-outline" onclick="viewEc8a(${p.id})" title="SHA-256 ${p.sha256}"><i class="fas fa-file-image"></i> EC8A ${i + 1}</button>`).join("") || '<span class="pill s">No EC8A</span>'}${ro ? "" : `<button class="btn btn-sm btn-primary" onclick="RES='${esc(x.key)}';render()">${x.status == "resolved" ? "Edit result" : "Resolve"}</button>${x.status == "resolved" ? `<button class="btn btn-sm btn-outline" onclick='unRes(${JSON.stringify({ state: x.state, lga: x.lga, ward: x.ward, pu: x.pu })})'>Reopen</button>` : ""}`}</div></div><div class="tw" style="margin-top:8px"><table><tr><th>Informant</th>${ps.map((p) => "<th>" + p + "</th>").join("")}<th>Total</th></tr>${x.obs
           .map((o) => {
             const t = Object.values(o.t).reduce((a, b) => a + b, 0);
             return `<tr><td class="mono">${esc(o.code)}${o.name ? " · " + esc(o.name) : ""}</td>${ps.map((p) => {
@@ -715,7 +716,7 @@ async function saveRes() {
   }
 }
 async function unRes(k) {
-  if (!confirm("Reopen this PU? It goes back to the observers' figures.")) return;
+  if (!confirm("Reopen this PU? It goes back to the informants' figures.")) return;
   try {
     await A.post("pus/unresolve", k);
     loadPus();
@@ -781,7 +782,7 @@ function roomDash(rid, ro) {
     inc: DATA.inc.filter((i) => i.room_id == rid),
     units: DATA.units.filter((u) => u.room_id == rid),
   };
-  return `<div class="dashboard-grid"><div class="col">${cardSearch(0, all)}${cardMap(l, "<span>🔵 Patrol Unit</span>")}${cardDispatch(rid, ro)}</div><div class="col">${cardFeed(ro)}${ro ? cardRadioView() : cardRadio()}${cardMsgs(ro ? null : [["robs:" + rid, "All my observers"], ...all.map((o) => ["obs:" + o.code, o.code]), ["CMD", "Command Center"]])}</div></div>`;
+  return `<div class="dashboard-grid"><div class="col">${cardSearch(0, all)}${cardMap(l, "<span>🔵 Patrol Unit</span>")}${cardDispatch(rid, ro)}</div><div class="col">${cardFeed(ro)}${ro ? cardRadioView() : cardRadio()}${cardMsgs(ro ? null : [["robs:" + rid, "All my informants"], ...all.map((o) => ["obs:" + o.code, o.code]), ["CMD", "Command Center"]])}</div></div>`;
 }
 // ---------- contacts / data / audit ----------
 function tabContacts() {
@@ -994,7 +995,7 @@ async function start(role, tabsFn) {
   if (!A.tok) return loginView(role);
   try {
     ME = await A.get("me");
-    // a login left over from another app in this tab (observer / officer) must never open this one
+    // a login left over from another app in this tab (informant / officer) must never open this one
     if (ME.role !== role) throw new Error("wrong sign-in for this page");
     CFG = await A.get("config");
   } catch {
@@ -1106,7 +1107,7 @@ async function scanLogin(kind, fill) {
     const t = await scanQR();
     if (!t) return;
     const c = parseLoginQR(t),
-      names = { cmd: "Command Center", room: "Situation Room", obs: "Observer", officer: "Officer" };
+      names = { cmd: "Command Center", room: "Situation Room", obs: "Informant", officer: "Officer" };
     if (!c) return toast("❌ That is not a sign-in QR code");
     if (c.kind != kind) return toast("❌ That QR is for the " + names[c.kind] + " sign-in");
     if (c.origin != ORIGIN) return toast("❌ That QR belongs to another server: " + c.origin);
@@ -1117,21 +1118,21 @@ async function scanLogin(kind, fill) {
 }
 const credText = (c) => [c.title, ...c.lines.map(([k, v]) => k + ": " + v), c.link ? "Sign-in link: " + c.link : ""].filter(Boolean).join("\n");
 // one credential: text + QR, with copy / print. c = { title, lines:[[label,value]], link, note }
-// delete observer codes made by mistake / twice (kept if they already hold results — revoke those instead)
+// delete informant codes made by mistake / twice (kept if they already hold results — revoke those instead)
 async function obsDelete(codes, unused) {
-  const what = unused ? "every observer code of this room that no phone has ever signed in with" : codes.length == 1 ? "observer code " + codes[0] : codes.length + " observer codes";
+  const what = unused ? "every informant code of this room that no phone has ever signed in with" : codes.length == 1 ? "informant code " + codes[0] : codes.length + " informant codes";
   if (!confirm("Delete " + what + "?\nCodes that already hold results or media are kept.")) return;
   try {
     const r = await A.post("obs/delete", { codes, unused: !!unused });
     if (!r.deleted && !unused && codes.length == 1 && r.kept[0] && /results or media/.test(r.kept[0].why) && A.role == "cmd" && ME.su) {
       // the platform administrator may delete it anyway: a copy of everything it sent is kept in the vault first
-      const t = prompt("Observer " + codes[0] + " already holds results or media.\nDelete it anyway? A copy of everything it sent is kept in the vault.\n\nType the code to confirm:");
+      const t = prompt("Informant " + codes[0] + " already holds results or media.\nDelete it anyway? A copy of everything it sent is kept in the vault.\n\nType the code to confirm:");
       if (t !== codes[0]) return toast("Cancelled — nothing deleted.");
       await A.post("admin/obs/" + encodeURIComponent(codes[0]) + "/delete", { confirm: t });
-      toast("🗑️ Observer deleted; a copy of its data is in the vault");
+      toast("🗑️ Informant deleted; a copy of its data is in the vault");
       return loadAll();
     }
-    toast(r.deleted ? "🗑️ " + r.deleted + " observer code" + (r.deleted == 1 ? "" : "s") + " deleted" + (r.kept.length ? " · " + r.kept.length + " kept (" + r.kept[0].why + ")" : "") : "ℹ️ Nothing deleted" + (r.kept[0] ? ": " + r.kept[0].why : "."));
+    toast(r.deleted ? "🗑️ " + r.deleted + " informant code" + (r.deleted == 1 ? "" : "s") + " deleted" + (r.kept.length ? " · " + r.kept.length + " kept (" + r.kept[0].why + ")" : "") : "ℹ️ Nothing deleted" + (r.kept[0] ? ": " + r.kept[0].why : "."));
     loadAll();
   } catch (e) {
     toast("⚠️ " + e.message);
@@ -1222,7 +1223,7 @@ async function officerSheet() {
   const w = document.createElement("div");
   w.id = "credm";
   w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
-  w.innerHTML = `<div class="card" style="max-width:760px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><i class="fas fa-clipboard-check"></i> Officer sign-ins (${l.length})</h3></div>${l.length ? `<div style="overflow:auto"><table><tr><th>Level</th><th>Officer</th><th>Area</th><th>Code</th><th>Passcode</th><th></th></tr>${l.map((o, i) => `<tr><td><span class="otag otag-${o.level}">${esc(o.tag)}</span></td><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.phone || "")}</span></td><td>${esc([o.lga, o.ward].filter(Boolean).join(" › ") || o.state || "All states")}</td><td class="mono">${esc(o.code)}</td><td class="mono">${o.passcode ? esc(o.passcode) : '<span class="muted">changed</span>'}</td><td><button class="btn btn-sm btn-outline" data-i="${i}">Details</button></td></tr>`).join("")}</table></div>` : '<div class="muted">No collation officers yet. Name them when you create a Command Center, a Situation Room or observer codes.</div>'}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="osp"${l.length ? "" : " disabled"}><i class="fas fa-print"></i> Print all QR cards</button><button class="btn btn-outline" id="osc"${l.length ? "" : " disabled"}><i class="fas fa-copy"></i> Copy all</button><button class="btn btn-outline" id="osd">Close</button></div></div>`;
+  w.innerHTML = `<div class="card" style="max-width:760px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><i class="fas fa-clipboard-check"></i> Officer sign-ins (${l.length})</h3></div>${l.length ? `<div style="overflow:auto"><table><tr><th>Level</th><th>Officer</th><th>Area</th><th>Code</th><th>Passcode</th><th></th></tr>${l.map((o, i) => `<tr><td><span class="otag otag-${o.level}">${esc(o.tag)}</span></td><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.phone || "")}</span></td><td>${esc([o.lga, o.ward].filter(Boolean).join(" › ") || o.state || "All states")}</td><td class="mono">${esc(o.code)}</td><td class="mono">${o.passcode ? esc(o.passcode) : '<span class="muted">changed</span>'}</td><td><button class="btn btn-sm btn-outline" data-i="${i}">Details</button></td></tr>`).join("")}</table></div>` : '<div class="muted">No collation officers yet. Name them when you create a Command Center, a Situation Room or informant codes.</div>'}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="osp"${l.length ? "" : " disabled"}><i class="fas fa-print"></i> Print all QR cards</button><button class="btn btn-outline" id="osc"${l.length ? "" : " disabled"}><i class="fas fa-copy"></i> Copy all</button><button class="btn btn-outline" id="osd">Close</button></div></div>`;
   document.body.appendChild(w);
   w.querySelector("#osd").onclick = () => w.remove();
   w.querySelector("#osp").onclick = () => printCreds("Officer sign-in sheets", l.map(card));
@@ -1287,20 +1288,20 @@ function tabShare() {
     shown = obs.filter((o) => !q || [o.code, o.name, o.lga, o.ward, o.pu, o.pu_name].join(" ").toLowerCase().includes(q)).slice(0, 300);
   window.SHSEL = window.SHSEL || new Set();
   return `<div class="dashboard-grid"><div class="card"><div class="card-header"><h3><i class="fas fa-share-nodes"></i> Share a live view</h3></div>
-    <div class="muted" style="margin-bottom:10px">Creates a <b>view-only</b> page — live collation, map and video of the observers you choose — for anyone who has the link <b>and</b> the passcode. Viewers can move between posts and feeds${CFG.lk ? ", and talk to an observer if you allow it" : ""}. They cannot change anything.</div>
+    <div class="muted" style="margin-bottom:10px">Creates a <b>view-only</b> page — live collation, map and video of the informants you choose — for anyone who has the link <b>and</b> the passcode. Viewers can move between posts and feeds${CFG.lk ? ", and talk to an informant if you allow it" : ""}. They cannot change anything.</div>
     <input class="fi" id="sh_l" placeholder="Name of this view (e.g. Kano Central – Party HQ)">
-    <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="all" ${window.SHALL !== false ? "checked" : ""} onchange="SHALL=true;render()"> All ${A.role == "room" ? "observers of this room" : "observers of this Command Center"} (new ones are included automatically)</label>
-    <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="pick" ${window.SHALL === false ? "checked" : ""} onchange="SHALL=false;render()"> Only the observers I tick (${SHSEL.size} ticked)</label>
-    ${window.SHALL === false ? `<input class="fi" placeholder="Search code, LGA, ward, post…" value="${esc(F.sq || "")}" onchange="F.sq=this.value;render()"><div style="max-height:240px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:6px;margin-bottom:10px">${shown.map((o) => `<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px"><input type="checkbox" ${SHSEL.has(o.code) ? "checked" : ""} onchange="this.checked?SHSEL.add('${o.code}'):SHSEL.delete('${o.code}')"><span class="mono">${esc(o.code)}</span><span class="muted">${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</span></label>`).join("") || '<div class="muted" style="padding:8px">No observers match.</div>'}</div>` : ""}
+    <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="all" ${window.SHALL !== false ? "checked" : ""} onchange="SHALL=true;render()"> All ${A.role == "room" ? "informants of this room" : "informants of this Command Center"} (new ones are included automatically)</label>
+    <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="pick" ${window.SHALL === false ? "checked" : ""} onchange="SHALL=false;render()"> Only the informants I tick (${SHSEL.size} ticked)</label>
+    ${window.SHALL === false ? `<input class="fi" placeholder="Search code, LGA, ward, post…" value="${esc(F.sq || "")}" onchange="F.sq=this.value;render()"><div style="max-height:240px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:6px;margin-bottom:10px">${shown.map((o) => `<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px"><input type="checkbox" ${SHSEL.has(o.code) ? "checked" : ""} onchange="this.checked?SHSEL.add('${o.code}'):SHSEL.delete('${o.code}')"><span class="mono">${esc(o.code)}</span><span class="muted">${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</span></label>`).join("") || '<div class="muted" style="padding:8px">No informants match.</div>'}</div>` : ""}
     <input class="fi" id="sh_p" placeholder="Passcode for viewers (blank = auto-generate)">
     <select class="fi" id="sh_h"><option value="0">Stays open until I revoke it</option><option value="12">Closes after 12 hours</option><option value="24" selected>Closes after 24 hours</option><option value="72">Closes after 3 days</option></select>
-    <label class="muted" style="display:block;margin:6px 0 12px"><input type="checkbox" id="sh_t"> Allow viewers to talk to the observer (talk-back audio)</label>
+    <label class="muted" style="display:block;margin:6px 0 12px"><input type="checkbox" id="sh_t"> Allow viewers to talk to the informant (talk-back audio)</label>
     <button class="btn btn-primary" onclick="shareNew()"><i class="fas fa-share-nodes"></i> Create shared view</button></div>
-  <div class="card"><div class="card-header"><h3><i class="fas fa-eye"></i> Shared views (${SHARES.length})</h3><button class="btn btn-sm btn-outline" onclick="shareLoad()"><i class="fas fa-rotate"></i></button></div><div class="tw"><table><tr><th>Name</th><th>Shows</th><th>Talk-back</th><th>Status</th><th>Created</th><th></th></tr>${SHARES.map((s) => `<tr><td><b>${esc(s.label)}</b><br><span class="muted">${esc(s.created_by || "")}</span></td><td>${s.observers == null ? "All" + (s.room_id ? " in " + esc(s.room_id) : "") : s.observers + " observers"}</td><td>${s.talkback ? "Yes" : "No"}</td><td>${pill(s.active ? "active" : "inactive")}${s.expires_at && s.active ? `<br><span class="muted" style="font-size:11px">until ${DT(s.expires_at)}</span>` : ""}</td><td>${DT(s.created_at)}</td><td>${s.active ? `<button class="btn btn-sm btn-outline" onclick="navigator.clipboard?.writeText('${ORIGIN}/share/#${s.token}');toast('Link copied (the passcode is not included)')">Copy link</button> <button class="btn btn-sm btn-danger" onclick="shareRevoke('${s.token}')">Revoke</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nothing shared yet.</td></tr>'}</table></div><div class="muted" style="margin-top:8px;font-size:12px">The passcode is shown once, when the view is created. Revoke a view to cut off everyone using it at once.</div></div></div>`;
+  <div class="card"><div class="card-header"><h3><i class="fas fa-eye"></i> Shared views (${SHARES.length})</h3><button class="btn btn-sm btn-outline" onclick="shareLoad()"><i class="fas fa-rotate"></i></button></div><div class="tw"><table><tr><th>Name</th><th>Shows</th><th>Talk-back</th><th>Status</th><th>Created</th><th></th></tr>${SHARES.map((s) => `<tr><td><b>${esc(s.label)}</b><br><span class="muted">${esc(s.created_by || "")}</span></td><td>${s.observers == null ? "All" + (s.room_id ? " in " + esc(s.room_id) : "") : s.observers + " informants"}</td><td>${s.talkback ? "Yes" : "No"}</td><td>${pill(s.active ? "active" : "inactive")}${s.expires_at && s.active ? `<br><span class="muted" style="font-size:11px">until ${DT(s.expires_at)}</span>` : ""}</td><td>${DT(s.created_at)}</td><td>${s.active ? `<button class="btn btn-sm btn-outline" onclick="navigator.clipboard?.writeText('${ORIGIN}/share/#${s.token}');toast('Link copied (the passcode is not included)')">Copy link</button> <button class="btn btn-sm btn-danger" onclick="shareRevoke('${s.token}')">Revoke</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nothing shared yet.</td></tr>'}</table></div><div class="muted" style="margin-top:8px;font-size:12px">The passcode is shown once, when the view is created. Revoke a view to cut off everyone using it at once.</div></div></div>`;
 }
 async function shareNew() {
   const pick = window.SHALL === false;
-  if (pick && !SHSEL.size) return toast("⚠️ Tick at least one observer, or choose All.");
+  if (pick && !SHSEL.size) return toast("⚠️ Tick at least one informant, or choose All.");
   try {
     const r = await A.post("shares", {
       label: $("#sh_l").value,
@@ -1481,7 +1482,7 @@ function stackTables() {
 }
 
 // ================= Push-to-talk channel (walkie-talkie for a Situation Room) =================
-// One voice channel per Situation Room: its observers' phones, the room itself and its Command Center. Hold the big
+// One voice channel per Situation Room: its informants' phones, the room itself and its Command Center. Hold the big
 // button (or the space bar on a PC) to talk; everyone on the channel hears it live. Only one person talks at a time:
 // while someone else is talking the button is locked, and while you talk the channel's sound is muted on your
 // device so your microphone never picks it up (no echo / howl). Every transmission is recorded by the speaker's own

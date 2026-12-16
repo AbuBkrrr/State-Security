@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")"
 APP="${1:-observer}"
 case "$APP" in
-  observer) APPID="ng.com.mysituationroom.observer"; LABEL="State Security" ;;
+  observer) APPID="ng.com.mysituationroom.observer"; LABEL="State Security Informant" ;;
   room)     APPID="ng.com.mysituationroom.room";     LABEL="State Security Room" ;;
   officer)  APPID="ng.com.mysituationroom.officer";  LABEL="State Security Officer" ;;
   *) echo "unknown app '$APP' (use observer, room or officer)"; exit 1 ;;

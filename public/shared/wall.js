@@ -52,7 +52,7 @@
       if (W.ward && o.ward != W.ward) continue;
       (m.get(key(o)) || m.set(key(o), []).get(key(o))).push(o);
     }
-    // one tile per STREAMING observer (a post with three phones live shows three pictures);
+    // one tile per STREAMING informant (a post with three phones live shows three pictures);
     // a unit with nobody streaming shows a single tile saying why
     const g = [];
     for (const all of m.values()) {
@@ -75,7 +75,7 @@
       k = kindOf(o);
     return `<div class="wt wt-${k}" data-code="${esc(o.code)}" onclick="Wall.open(this.dataset.code)" title="Click to expand"><div class="wslot"></div><div class="wph">${TEXT[k]}</div><span class="wb">${LABEL[k]}</span>${
       k == "live" ? `<button class="wm" data-code="${esc(o.code)}" title="Sound is off — click to listen" onclick="event.stopPropagation();Wall.mute(this.dataset.code)">🔇</button>` : ""
-    }<div class="wl"><b>Post ${esc(o.pu)}</b> ${esc(o.pu_name || "")}<span>${esc(o.ward || "")}${g.all.length > 1 ? " · " + esc(o.name || o.code.slice(-9)) + " (" + g.all.length + " observers)" : ""}</span></div></div>`;
+    }<div class="wl"><b>Post ${esc(o.pu)}</b> ${esc(o.pu_name || "")}<span>${esc(o.ward || "")}${g.all.length > 1 ? " · " + esc(o.name || o.code.slice(-9)) + " (" + g.all.length + " informants)" : ""}</span></div></div>`;
   };
 
   W.view = () => {
@@ -100,7 +100,7 @@
         <button class="btn btn-sm btn-outline" onclick="Wall.requestOffline()"><i class="fas fa-video"></i> Request live from offline units</button>
       </div>
       ${CFG?.lk ? "" : '<div class="muted" style="margin-bottom:8px">⚠️ Live video is not set up on this server, so tiles show status only.</div>'}
-      ${G.length ? `<div class="wgrid">${W._vis.map(tileHtml).join("")}</div>` : '<div class="muted">No observers here yet. Choose another ward or LGA.</div>'}
+      ${G.length ? `<div class="wgrid">${W._vis.map(tileHtml).join("")}</div>` : '<div class="muted">No informants here yet. Choose another ward or LGA.</div>'}
       <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px">
         <button class="btn btn-sm btn-outline" ${W.page ? "" : "disabled"} onclick="Wall.go(-1)">‹ Previous</button><span class="muted">Page ${W.page + 1} of ${pages}</span>
         <button class="btn btn-sm btn-outline" ${W.page < pages - 1 ? "" : "disabled"} onclick="Wall.go(1)">Next ›</button></div>
@@ -118,7 +118,7 @@
     render();
   };
 
-  // ---- one tile's live connection (video only; the observer's sound stays unsubscribed until asked for) ----
+  // ---- one tile's live connection (video only; the informant's sound stays unsubscribed until asked for) ----
   const tileEl = (code) => document.querySelector(`.wt[data-code="${CSS.escape(code)}"]`);
   const badge = (code, txt) => {
     const d = tileEl(code);
@@ -253,7 +253,7 @@
   W.requestOffline = async () => {
     const list = groups().filter((g) => g.rep.bound && !g.rep.streaming && !g.rep.live_req).map((g) => g.rep.code);
     if (!list.length) return toast("ℹ️ Nothing to request: every unit with a phone is already streaming or asked.");
-    if (!confirm("Ask " + list.length + " observer phone" + (list.length == 1 ? "" : "s") + " to start the camera now?")) return;
+    if (!confirm("Ask " + list.length + " informant phone" + (list.length == 1 ? "" : "s") + " to start the camera now?")) return;
     let n = 0;
     for (const c of list.slice(0, 200)) {
       try {
@@ -288,7 +288,7 @@
       <div style="position:relative"><video autoplay playsinline muted></video><div id="wmsg" style="position:absolute;inset:0;display:${k == "live" ? "none" : "flex"};align-items:center;justify-content:center;color:#a0aec0;text-align:center;padding:16px">${TEXT[k]}</div></div>
       <div class="wbm"><button id="wsnd">🔇 Sound off</button><button id="wtalk" ${k == "live" ? "" : "disabled"}>🎤 Hold to talk</button>${
         o.streaming ? '<button id="wend">⏹ End live video</button>' : o.bound ? '<button id="wreq">📡 Request live video</button>' : ""
-      }${sib.map((s) => `<button data-c="${esc(s.code)}" class="wsib">Other observer: ${esc(s.name || s.code)} ${s.streaming ? "🔴" : ""}</button>`).join("")}</div>
+      }${sib.map((s) => `<button data-c="${esc(s.code)}" class="wsib">Other informant: ${esc(s.name || s.code)} ${s.streaming ? "🔴" : ""}</button>`).join("")}</div>
       <div style="margin-top:10px;font-size:12px;color:#a0aec0">${
         Object.keys(o.t || {}).length
           ? Object.entries(o.t).map(([p, v]) => `<b style="color:#fff">${esc(p)}</b> ${typeof v == "object" ? v.v : v}`).join(" &nbsp; ")

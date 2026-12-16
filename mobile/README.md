@@ -1,6 +1,6 @@
-# Android apps — Observer & Situation Room
+# Android apps — Informant & Situation Room
 
-Two Capacitor wrappers built from the same `mobile/` project: the **Observer** app (field agents) and the **Situation Room** app (LGA/area supervisors). Each bundles its web UI so it opens instantly, and talks to your Command Center server for login, GPS, live video, maps, voice tallies and uploads. They install side by side (distinct `applicationId`s) and both run in any browser too.
+Two Capacitor wrappers built from the same `mobile/` project: the **Informant** app (field agents) and the **Situation Room** app (LGA/area supervisors). Each bundles its web UI so it opens instantly, and talks to your Command Center server for login, GPS, live video, maps, voice tallies and uploads. They install side by side (distinct `applicationId`s) and both run in any browser too.
 
 ## Building the APKs (the easy way: CI)
 
@@ -8,15 +8,15 @@ The restricted dev container cannot compile an APK (Google's SDK/Maven hosts are
 
 ## What each app does
 
-- **Observer** — first launch asks for the **Command Center web address**, then the normal observer screen: enter the code from the Situation Room and a PIN (the code locks to the phone). GPS keeps running with the screen off.
+- **Informant** — first launch asks for the **Command Center web address**, then the normal informant screen: enter the code from the Situation Room and a PIN (the code locks to the phone). GPS keeps running with the screen off.
 - **Situation Room** — enter the same address, then sign in with the room ID and passcode: the live map, collation and results in your hand.
 
 The small gear at the bottom-left changes the saved address later.
 
-## What the observer sees
+## What the informant sees
 
 1. First launch: the app asks for the **Command Center web address** (for example `https://statesecurity.ng`). It checks the address and remembers it. The small gear at the bottom-left changes it later.
-2. Then the normal observer screen: enter the code from the Situation Room and a PIN. The code locks to this phone.
+2. Then the normal informant screen: enter the code from the Situation Room and a PIN. The code locks to this phone.
 
 ## Building locally (a PC with the Android SDK)
 
@@ -47,4 +47,4 @@ The app asks for camera, microphone, notifications and location. Location must b
 
 - The app requires an **HTTPS** Command Center address. A public domain with a real certificate works out of the box. A server on a local network with Caddy's own certificate needs that certificate installed on the phone first — prefer a public domain for the field.
 - `appId` is `ng.com.mysituationroom.observer`; change it in `capacitor.config.json` and `android/app/build.gradle` before publishing under your own account.
-- The web app and this app share one codebase. Observers who cannot install the app can still use `https://<domain>/observer/` in Chrome.
+- The web app and this app share one codebase. Informants who cannot install the app can still use `https://<domain>/observer/` in Chrome.

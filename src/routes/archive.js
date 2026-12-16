@@ -91,7 +91,7 @@ app.post("/api/tenants/:id/delete", auth("cmd"), su, h(async (req, res) => {
     return s;
   });
   keepMedia(snap);
-  aud("CMD", "Deleted Command Center " + t.id + " (" + t.name + ") with all its rooms and observers; copy kept: " + snap.name);
+  aud("CMD", "Deleted Command Center " + t.id + " (" + t.name + ") with all its rooms and informants; copy kept: " + snap.name);
   res.json({ ok: 1, kept: snap.name });
 }));
 // delete every Situation Room (and their observers) of a Command Center, keeping the center and its operators
@@ -155,7 +155,7 @@ app.post("/api/admin/rooms/:id/delete", auth("cmd"), su, h(async (req, res) => {
     return s;
   });
   keepMedia(snap);
-  aud("CMD", "Deleted Situation Room " + r.id + " (" + r.name + ", " + r.tenant + ") with all its observers; copy kept: " + snap.name);
+  aud("CMD", "Deleted Situation Room " + r.id + " (" + r.name + ", " + r.tenant + ") with all its informants; copy kept: " + snap.name);
   res.json({ ok: 1, kept: snap.name });
 }));
 // A Command Center can delete its OWN Situation Room only while it holds nothing (no incidents, clips, radio):
@@ -175,13 +175,13 @@ app.post("/api/rooms/:id/remove", auth("cmd"), h(async (req, res) => {
     return s;
   });
   keepMedia(snap);
-  aud("CMD", "Deleted unused Situation Room " + r.id + " (" + r.name + ") with its observer codes; copy kept: " + snap.name);
+  aud("CMD", "Deleted unused Situation Room " + r.id + " (" + r.name + ") with its informant codes; copy kept: " + snap.name);
   res.json({ ok: 1 });
 }));
 app.post("/api/admin/obs/:code/delete", auth("cmd"), su, h(async (req, res) => {
   const [o] = await qsys("select o.*,r.tenant,r.name room_name from observers o join rooms r on r.id=o.room_id where o.code=$1", [req.params.code]);
   if (!o) return res.sendStatus(404);
-  if (req.body.confirm !== o.code) return res.status(400).json({ error: "Type the observer code (" + o.code + ") to confirm" });
+  if (req.body.confirm !== o.code) return res.status(400).json({ error: "Type the informant code (" + o.code + ") to confirm" });
   const snap = await tx(async (c) => {
     const rows = async (sql) => (await c.query(sql, [o.code])).rows,
       data = {
@@ -199,7 +199,7 @@ app.post("/api/admin/obs/:code/delete", auth("cmd"), su, h(async (req, res) => {
     return { name, media: [...data.clips.map((x) => x.path)].filter(Boolean) };
   });
   keepMedia(snap);
-  aud("CMD", "Deleted observer " + o.code + " (" + o.room_id + ", " + o.tenant + ") with its data; copy kept: " + snap.name);
+  aud("CMD", "Deleted informant " + o.code + " (" + o.room_id + ", " + o.tenant + ") with its data; copy kept: " + snap.name);
   res.json({ ok: 1, kept: snap.name });
 }));
 app.post("/api/admin/rooms/:id/wipe", auth("cmd"), su, h(async (req, res) => {
