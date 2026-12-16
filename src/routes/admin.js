@@ -75,7 +75,7 @@ const BK = path.join(DATA, "backups"),
 function backup() {
   return new Promise((ok, no) => {
     fs.mkdirSync(BK, { recursive: true });
-    const f = path.join(BK, "collation_" + new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + ".dump");
+    const f = path.join(BK, "statesecurity_" + new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + ".dump");
     execFile("pg_dump", ["-Fc", "-f", f, "--dbname=" + (E.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/collation")], { timeout: 600000 }, (e) => {
       if (e) return no(new Error("pg_dump failed: " + e.message));
       const l = fs.readdirSync(BK).filter((x) => x.endsWith(".dump")).sort();
@@ -116,7 +116,7 @@ app.get(
   su,
   h(async (req, res) => {
     const n = path.basename(req.params.name);
-    if (!/^collation_[\w-]+\.dump$/.test(n) || !fs.existsSync(path.join(BK, n))) return res.sendStatus(404);
+    if (!/^(statesecurity|collation)_[\w-]+\.dump$/.test(n) || !fs.existsSync(path.join(BK, n))) return res.sendStatus(404);
     aud("CMD", "Downloaded backup " + n);
     res.download(path.join(BK, n));
   }),
