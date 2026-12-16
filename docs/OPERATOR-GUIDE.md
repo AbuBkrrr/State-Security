@@ -386,6 +386,24 @@ area — phones cannot receive VHF/UHF). Pick a room to see its **Radio receiver
 
 Until a listening post is connected the monitor shows an empty state — never fake audio.
 
+### Push-to-talk channel (walkie-talkie)
+
+Every Situation Room has its own voice channel. Its observers' phones, the Situation Room itself and its Command Center
+are on it. The **Push-to-talk** panel sits at the bottom-left of the Observer app and of both dashboards.
+
+- **Join** turns the channel on (the phone or PC asks once for the microphone). **Leave** turns it off. **▾** shrinks
+  the panel to a small button.
+- **Hold HOLD TO TALK** (or the **space bar** on a PC) while you speak, and release to finish. Everyone on the channel
+  hears you live. A transmission stops by itself after 60 seconds.
+- Only one person talks at a time. While someone else is talking, the panel shows their name and the button reads
+  **CHANNEL BUSY**.
+- In the Command Center, first choose which Situation Room's channel to join.
+- Every transmission is saved to the room's radio log (🎙 with the speaker's name) with a ▶ play button.
+- Anyone who was not connected at that moment, or everyone when live video (LiveKit) is not set up on the server,
+  hears each transmission automatically as soon as it is uploaded, like a voice note.
+
+It needs mobile data. Keep a few radios as backup where there is no mobile coverage.
+
 ---
 
 ## 11. Broadcast messages and incidents

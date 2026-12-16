@@ -400,9 +400,9 @@ const tnOf = async (u) =>
       : (
           await q("select r.tenant from observers o join rooms r on r.id=o.room_id where o.code=$1", [u.id])
         )[0]?.tenant;
-// notify/dirty: live WebSocket pushes (set in ws.js). incident: fan-out to integration
+// notify/dirty/push: live WebSocket pushes (set in ws.js). incident: fan-out to integration
 // partners (set in routes/integrations.js). All are no-ops until their module loads.
-const bus = { notify: () => {}, dirty: () => {}, incident: () => {} };
+const bus = { notify: () => {}, dirty: () => {}, incident: () => {}, push: () => 0 };
 app.use("/api", (req, res, next) => {
   if (req.method != "GET" && !req.path.startsWith("/observer/heartbeat"))
     res.on("finish", () => {

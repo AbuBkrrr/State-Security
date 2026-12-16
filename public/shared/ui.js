@@ -49,7 +49,11 @@ const A = {
         (BASE ? BASE.replace(/^http/, "ws") : (location.protocol == "https:" ? "wss://" : "ws://") + location.host) + "/ws?t=" + A.tok,
       );
       A.sock = s;
-      s.onmessage = (e) => on(JSON.parse(e.data));
+      s.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.type == "hello") A.wsid = m.id; // this connection's id: lets the push-to-talk channel skip your own voice
+        on(m);
+      };
       s.onclose = () => A.tok && setTimeout(open, 2000);
     };
     open();
@@ -997,8 +1001,9 @@ async function start(role, tabsFn) {
     sessionStorage.removeItem("t");
     return loginView(role);
   }
-  A.ws((m) => (m.type == "changed" ? debLoad() : A.sig(m)));
+  A.ws((m) => (m.type == "changed" ? debLoad() : m.type == "ptt" ? PTT.msg(m) : A.sig(m)));
   await loadAll();
+  PTT.init();
   setInterval(() => A.tok && document.visibilityState == "visible" && loadAll(true), 20000); // live changes arrive over the socket; this is only a safety net
 }
 
@@ -1361,7 +1366,8 @@ function radioAuto() {
   const ids = (DATA.radio || []).map((x) => x.id),
     top = Math.max(0, ...ids);
   if (RLAST === null || !RAUTO) return void (RLAST = top);
-  const fresh = DATA.radio.filter((x) => x.has_audio && x.id > RLAST).sort((a, b) => a.id - b.id);
+  // push-to-talk transmissions are played by the channel panel when it is on (live or as they arrive), not twice here
+  const fresh = DATA.radio.filter((x) => x.has_audio && x.id > RLAST && !(PTT.on && x.source == "ptt")).sort((a, b) => a.id - b.id);
   RLAST = Math.max(RLAST, top);
   fresh.forEach((x) => RQ.push(x.id));
   radioNext();
@@ -1473,3 +1479,299 @@ function stackTables() {
     rows.slice(1).forEach((r) => [...r.children].forEach((c, i) => c.setAttribute("data-label", heads[i] || "")));
   });
 }
+
+// ================= Push-to-talk channel (walkie-talkie for a Situation Room) =================
+// One voice channel per Situation Room: its observers' phones, the room itself and its Command Center. Hold the big
+// button (or the space bar on a PC) to talk; everyone on the channel hears it live. Only one person talks at a time:
+// while someone else is talking the button is locked, and while you talk the channel's sound is muted on your
+// device so your microphone never picks it up (no echo / howl). Every transmission is recorded by the speaker's own
+// app and uploaded, so it is in the radio log with a play button, and anyone who was not connected live (or every
+// listener when LiveKit is not set up) hears it automatically as soon as it arrives.
+const PTT = {
+  on: localStorage.getItem("ptt_on") == "1",
+  open: localStorage.getItem("ptt_open") != "0",
+  room: localStorage.getItem("ptt_room") || "", // Command Center: the room whose channel it is on
+  name: "",
+  live: false, // connected to the live (LiveKit) channel
+  lk: null,
+  mic: null, // LiveKit microphone track (live mode)
+  ms: null, // plain microphone stream (recording / voice-note mode)
+  talking: false,
+  busy: "", // name of whoever else is talking now
+  rec: null,
+  t0: 0,
+  cap: null,
+  q: [],
+  playing: false,
+  gen: 0,
+  MAX_MS: 60000,
+  role: () => A.role || (typeof ME != "undefined" && ME?.role) || "",
+  rooms: () => (typeof DATA != "undefined" && DATA.rooms ? DATA.rooms.filter((r) => r.status == "active") : []),
+  init() {
+    if (PTT.el) return;
+    const el = document.createElement("div");
+    el.id = "ptt";
+    el.style.cssText =
+      "position:fixed;left:12px;bottom:14px;z-index:9300;font-family:inherit;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none";
+    document.body.appendChild(el);
+    PTT.el = el;
+    // space bar = talk on a PC (not while typing in a field)
+    const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+    addEventListener("keydown", (e) => {
+      if (e.code == "Space" && !e.repeat && PTT.on && PTT.open && !typing()) (e.preventDefault(), PTT.down());
+    });
+    addEventListener("keyup", (e) => {
+      if (e.code == "Space" && PTT.talking && !typing()) (e.preventDefault(), PTT.up());
+    });
+    addEventListener("blur", () => PTT.talking && PTT.up());
+    if (PTT.role() == "cmd" && !PTT.room) PTT.on = false;
+    PTT.paint();
+    if (PTT.on) PTT.join();
+  },
+  vis(show) {
+    if (PTT.el) PTT.el.style.display = show ? "" : "none";
+    if (!show && PTT.talking) PTT.up();
+  },
+  status() {
+    if (!PTT.on) return ["Off — tap Join to hear the channel", "#a0aec0"];
+    if (PTT.talking) return ["● You are talking — release to send", "#fc8181"];
+    if (PTT.busy) return ["🔊 " + PTT.busy, "#f6e05e"];
+    if (PTT.live) return ["Listening live", "#68d391"];
+    if (PTT.lk === false) return ["Voice messages (no live link) — hold to record", "#f6ad55"];
+    return ["Connecting…", "#a0aec0"];
+  },
+  paint() {
+    const el = PTT.el;
+    if (!el) return;
+    const [st, col] = PTT.status(),
+      cmd = PTT.role() == "cmd";
+    if (!PTT.open) {
+      el.innerHTML = `<button onclick="PTT.toggleOpen()" style="background:${PTT.busy ? "#b7791f" : PTT.on ? "#276749" : "#2d3748"};color:#fff;border:0;border-radius:22px;padding:10px 14px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer"><i class="fas fa-walkie-talkie"></i> ${PTT.on ? (PTT.busy ? "🔊 " + esc(PTT.busy.slice(0, 22)) : "Channel") : "Channel off"}</button>`;
+      return;
+    }
+    const big = PTT.talking ? "#e53e3e" : PTT.busy ? "#4a5568" : "#2b6cb0";
+    el.innerHTML = `<div style="background:#1a202c;border:1px solid #2d3748;border-radius:14px;padding:10px 12px;width:240px;box-shadow:0 6px 24px rgba(0,0,0,.45)">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:13px"><i class="fas fa-walkie-talkie"></i> Push-to-talk</b><span style="display:flex;gap:6px"><button onclick="PTT.toggle()" style="border:0;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700;cursor:pointer;background:${PTT.on ? "#c53030" : "#38a169"};color:#fff">${PTT.on ? "Leave" : "Join"}</button><button onclick="PTT.toggleOpen()" title="Minimise" style="border:0;background:transparent;color:#a0aec0;cursor:pointer;font-size:14px">▾</button></span></div>
+${cmd ? `<select id="ptt_room" onchange="PTT.pick(this.value)" onfocus="PTT.opts(this)" style="width:100%;margin-top:6px;background:#2d3748;color:#fff;border:1px solid #4a5568;border-radius:6px;padding:4px;font-size:12px">${PTT.optsHtml()}</select>` : `<div style="font-size:11px;color:#a0aec0;margin-top:2px">${esc(PTT.name || "Your Situation Room's channel")}</div>`}
+<div style="font-size:12px;color:${col};margin:6px 0;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(st)}</div>
+${PTT.on ? `<button id="ptt_btn" style="width:100%;height:84px;border-radius:14px;border:0;background:${big};color:#fff;font-size:16px;font-weight:800;letter-spacing:.5px;cursor:pointer;touch-action:none;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)">${PTT.talking ? '<i class="fas fa-microphone"></i> TALKING… ' + Math.round((Date.now() - PTT.t0) / 1000) + "s" : PTT.busy ? '<i class="fas fa-volume-high"></i> CHANNEL BUSY' : '<i class="fas fa-microphone"></i> HOLD TO TALK'}</button><div style="font-size:10px;color:#718096;margin-top:4px;text-align:center">${matchMedia("(pointer:fine)").matches ? "or hold the space bar · " : ""}max 60 s · recorded to the radio log</div>` : ""}</div>`;
+    const b = $("#ptt_btn");
+    if (b) {
+      // pointer capture keeps the press alive if the finger slides a little; any release / cancel ends the transmission
+      b.onpointerdown = (e) => (e.preventDefault(), b.setPointerCapture?.(e.pointerId), PTT.down());
+      b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => PTT.talking && PTT.up();
+      b.oncontextmenu = (e) => e.preventDefault();
+    }
+  },
+  optsHtml() {
+    const rs = PTT.rooms();
+    return `<option value="">— choose a Situation Room —</option>` + rs.map((r) => `<option value="${esc(r.id)}" ${r.id == PTT.room ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("") + (PTT.room && !rs.some((r) => r.id == PTT.room) ? `<option value="${esc(PTT.room)}" selected>${esc(PTT.room)}</option>` : "");
+  },
+  opts(s) {
+    if (!PTT.talking) s.innerHTML = PTT.optsHtml();
+  },
+  toggleOpen() {
+    PTT.open = !PTT.open;
+    localStorage.setItem("ptt_open", PTT.open ? "1" : "0");
+    PTT.paint();
+  },
+  toggle() {
+    if (PTT.on) return PTT.leave(true);
+    if (PTT.role() == "cmd" && !PTT.room) return toast("Choose the Situation Room whose channel you want to join");
+    PTT.on = true;
+    localStorage.setItem("ptt_on", "1");
+    PTT.join();
+  },
+  pick(room) {
+    PTT.room = room;
+    localStorage.setItem("ptt_room", room);
+    PTT.leave(false);
+    if (room) {
+      PTT.on = true;
+      localStorage.setItem("ptt_on", "1");
+      PTT.join();
+    } else PTT.paint();
+  },
+  leave(byUser) {
+    PTT.gen++;
+    if (PTT.talking) PTT.up();
+    PTT.lk?.disconnect?.();
+    PTT.lk = null;
+    PTT.mic = null;
+    PTT.ms?.getTracks().forEach((t) => t.stop());
+    PTT.ms = null;
+    PTT.live = false;
+    PTT.busy = "";
+    document.querySelectorAll("audio[data-ptt]").forEach((a) => a.remove());
+    if (byUser) {
+      PTT.on = false;
+      localStorage.setItem("ptt_on", "0");
+    }
+    PTT.paint();
+  },
+  async join() {
+    const g = ++PTT.gen;
+    PTT.live = false;
+    PTT.lk = null;
+    PTT.paint();
+    let r;
+    try {
+      r = await A.post("ptt/token", PTT.role() == "cmd" ? { room: PTT.room } : {});
+    } catch (e) {
+      if (g != PTT.gen) return;
+      toast("📻 Channel: " + e.message);
+      PTT.lk = false; // offline: still works as voice messages, queued by the upload retry
+      return PTT.paint();
+    }
+    if (g != PTT.gen) return;
+    PTT.name = "Channel · " + (r.room_name || r.room);
+    if (!r.live) {
+      PTT.lk = false;
+      return PTT.paint();
+    }
+    try {
+      await loadScript("/vendor/livekit-client.umd.js");
+      const { Room, RoomEvent, Track, createLocalAudioTrack } = LivekitClient,
+        room = new Room({ adaptiveStream: true, dynacast: true });
+      room.on(RoomEvent.TrackSubscribed, (t) => {
+        if (t.kind != Track.Kind.Audio) return;
+        const a = t.attach();
+        a.dataset.ptt = "1";
+        a.autoplay = true;
+        a.muted = PTT.talking;
+        document.body.appendChild(a);
+        a.play().catch(() => {});
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (t) => t.detach().forEach((a) => a.remove()));
+      room.on(RoomEvent.ActiveSpeakersChanged, (sp) => {
+        const o = sp.find((s) => s !== room.localParticipant);
+        const was = PTT.busy;
+        PTT.busy = o ? o.name || String(o.identity).split(":")[1] || "Someone" : "";
+        if (PTT.busy && !was) navigator.vibrate?.(60);
+        if (PTT.busy != was) PTT.paint();
+      });
+      room.on(RoomEvent.Disconnected, () => {
+        if (g != PTT.gen || !PTT.on) return;
+        PTT.live = false;
+        PTT.paint();
+        setTimeout(() => g == PTT.gen && PTT.on && PTT.join(), 3000);
+      });
+      room.on(RoomEvent.Reconnecting, () => ((PTT.live = false), PTT.paint()));
+      room.on(RoomEvent.Reconnected, () => ((PTT.live = true), PTT.paint()));
+      await room.connect(r.url, r.token);
+      if (g != PTT.gen) return room.disconnect();
+      room.startAudio().catch(() => {});
+      PTT.lk = room;
+      PTT.live = true;
+      PTT.paint();
+      // the microphone is opened now (one permission prompt) and published MUTED; holding the button unmutes it
+      try {
+        const mic = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+        await mic.mute();
+        await room.localParticipant.publishTrack(mic, { source: Track.Source.Microphone, dtx: true, red: true });
+        if (g != PTT.gen) return mic.stop();
+        PTT.mic = mic;
+      } catch {
+        toast("🎙 Microphone blocked — you can listen, but allow the microphone to talk");
+      }
+    } catch (e) {
+      if (g != PTT.gen) return;
+      PTT.lk = false;
+      PTT.paint();
+      setTimeout(() => g == PTT.gen && PTT.on && PTT.join(), 8000); // try the live link again
+    }
+  },
+  async track() {
+    if (PTT.mic) return PTT.mic.mediaStreamTrack;
+    if (!PTT.ms) PTT.ms = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    return PTT.ms.getAudioTracks()[0];
+  },
+  async down() {
+    if (!PTT.on || PTT.talking) return;
+    if (PTT.busy) {
+      navigator.vibrate?.([40, 60, 40]);
+      return toast("🔊 " + PTT.busy + " is talking — wait, then try again");
+    }
+    PTT.talking = true;
+    PTT.t0 = Date.now();
+    document.querySelectorAll("audio[data-ptt]").forEach((a) => (a.muted = true)); // half-duplex: never hear yourself
+    PTT.paint();
+    navigator.vibrate?.(40);
+    try {
+      const t = await PTT.track();
+      if (!PTT.talking) return; // released before the microphone opened
+      if (PTT.mic) await PTT.mic.unmute();
+      const ms = new MediaStream([t]),
+        type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"].find((x) => window.MediaRecorder?.isTypeSupported?.(x)) || "";
+      const rec = new MediaRecorder(ms, type ? { mimeType: type, audioBitsPerSecond: 24000 } : undefined),
+        parts = [];
+      rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+      rec.onstop = () => PTT.send(new Blob(parts, { type: (rec.mimeType || type || "audio/webm").split(";")[0] }), (Date.now() - rec.t0) / 1000, rec.room);
+      rec.t0 = Date.now();
+      rec.room = PTT.role() == "cmd" ? PTT.room : "";
+      rec.start(1000);
+      PTT.rec = rec;
+      clearInterval(PTT.tick);
+      PTT.tick = setInterval(() => PTT.talking && PTT.paint(), 1000);
+      clearTimeout(PTT.cap);
+      PTT.cap = setTimeout(() => PTT.talking && (toast("⏱ 60 s limit — sent"), PTT.up()), PTT.MAX_MS);
+    } catch (e) {
+      PTT.talking = false;
+      PTT.paint();
+      toast(/NotAllowed|Permission/i.test(e.name + e.message) ? "🎙 Microphone blocked — allow it in the app / browser settings" : "🎙 " + e.message);
+    }
+  },
+  up() {
+    if (!PTT.talking) return;
+    PTT.talking = false;
+    clearTimeout(PTT.cap);
+    clearInterval(PTT.tick);
+    PTT.mic?.mute().catch?.(() => {});
+    try {
+      PTT.rec?.state == "recording" && PTT.rec.stop();
+    } catch {}
+    PTT.rec = null;
+    document.querySelectorAll("audio[data-ptt]").forEach((a) => (a.muted = false));
+    navigator.vibrate?.(20);
+    PTT.paint();
+  },
+  async send(blob, secs, room) {
+    if (secs < 0.6 || blob.size < 500) return toast("Too short — hold the button while you speak");
+    const qs = "ptt/clip?dur=" + Math.round(secs) + (room ? "&room=" + encodeURIComponent(room) : "") + (A.wsid ? "&sid=" + A.wsid : "");
+    for (let i = 0; i < 6; i++) {
+      try {
+        await A.f(qs, { method: "POST", body: blob });
+        return;
+      } catch (e) {
+        if (!(e instanceof TypeError)) return toast("📻 Not sent: " + e.message); // the server refused it; only network failures are retried
+        await new Promise((r) => setTimeout(r, 3000 * (i + 1))); // weak signal: try again
+      }
+    }
+    toast("📻 Your last transmission could not be uploaded (no network)");
+  },
+  // a new transmission was uploaded to a channel: play it here unless it was already heard live
+  msg(m) {
+    if (!PTT.on || m.sender == A.wsid) return;
+    if (PTT.role() == "cmd" && m.room != PTT.room) return;
+    if (PTT.live) return; // heard live already
+    PTT.q.push(m);
+    PTT.next();
+  },
+  async next() {
+    if (PTT.playing || !PTT.q.length) return;
+    if (PTT.talking) return void setTimeout(PTT.next, 800);
+    PTT.playing = true;
+    const m = PTT.q.shift(),
+      done = () => ((PTT.playing = false), (PTT.busy = ""), PTT.paint(), PTT.next());
+    try {
+      const b = await A.get((PTT.role() == "obs" ? "observer/radio/" : "radio/") + m.id + "/audio"),
+        a = new Audio(URL.createObjectURL(b));
+      a.onended = a.onerror = done;
+      PTT.busy = m.name || "Voice message";
+      PTT.paint();
+      await a.play();
+    } catch {
+      done();
+    }
+  },
+};

@@ -1029,6 +1029,7 @@
       // ---------- UI ----------
       function render() {
         if (!OB) return;
+        PTT.vis(!stealth); // the walkie-talkie panel is hidden behind the stealth clock
         if (document.activeElement && /^pe_/.test(document.activeElement.id)) return; // a total is being typed
         const on = navigator.onLine,
           pend = Q().length,
@@ -1059,7 +1060,7 @@
               .join("") || '<div style="color:#a0aec0;font-size:13px">None</div>'
           }<div class="correction-controls"><input id="om" class="dk" placeholder="Message room"><button style="background:#2b6cb0" onclick="msgTo('x',$('#om').value)"><i class="fas fa-paper-plane"></i></button></div></div></div>
 <div class="app-footer"><input id="note" class="dk" style="flex:none;padding:10px" placeholder="Incident note (optional)"><button class="btn-report" onclick="reportInc(false)"><i class="fas fa-triangle-exclamation"></i> REPORT INCIDENT</button><div style="display:flex;gap:8px"><button class="btn btn-outline" style="flex:1" onclick="stealth=true;render()"><i class="fas fa-clock"></i> Stealth</button><button class="btn btn-outline" style="flex:1" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div></div></div>
-<div class="instructions-panel"><div class="instruction-card"><h4>📻 Radio</h4><p>See the Situation Room's radio timeline, including traffic picked up by the listening post. Type a message and tap send to put it on the log, or the red button to send a priority call.</p></div><div class="instruction-card"><h4>🎥 Live video</h4><p>Tap Start Stream to send live video, or the room can start your camera remotely. GPS is shared continuously.</p></div><div class="instruction-card"><h4>🕵️ Stealth SOS</h4><p>Stealth shows a clock. Triple-tap it to silently send an incident.</p></div></div></div>`;
+<div class="instructions-panel"><div class="instruction-card"><h4>📻 Radio</h4><p>See the Situation Room's radio timeline, including traffic picked up by the listening post. Type a message and tap send to put it on the log, or the red button to send a priority call.</p></div><div class="instruction-card"><h4>🎙 Push-to-talk</h4><p>The walkie-talkie panel (bottom-left) is your Situation Room's voice channel. Tap Join, then hold HOLD TO TALK while you speak and release to finish. Everyone on the channel hears you, and every transmission is saved to the radio log.</p></div><div class="instruction-card"><h4>🎥 Live video</h4><p>Tap Start Stream to send live video, or the room can start your camera remotely. GPS is shared continuously.</p></div><div class="instruction-card"><h4>🕵️ Stealth SOS</h4><p>Stealth shows a clock. Triple-tap it to silently send an incident.</p></div></div></div>`;
         const s = $("#camSlot");
         if (s) s.prepend(pv);
       }
@@ -1096,6 +1097,7 @@
         addEventListener("visibilitychange", () => document.visibilityState == "visible" && hb());
         A.ws((m) => {
           if (m.type == "changed") return load();
+          if (m.type == "ptt") return PTT.msg(m);
           if (m.type == "live") {
             LIVEREQ = m.on;
             if (m.on && !streaming) {
@@ -1113,6 +1115,7 @@
         });
         REC = await A.get("observer/rec").catch(() => REC);
         loadRadio();
+        PTT.init(); // push-to-talk channel of this observer's Situation Room
         // Android app: GPS keeps flowing with the screen off (foreground service with a notification)
         const BG = window.Capacitor?.Plugins?.BackgroundGeolocation;
         if (BG)
