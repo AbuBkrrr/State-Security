@@ -35,7 +35,6 @@ app.get(
     res.json({
       states: STATES,
       ice,
-      stt: !!E.STT_URL,
       loc: c.n > 0,
       appName: await appName(await cfgTenant(req)),
       lk: !!(LK && E.LIVEKIT_URL && E.LIVEKIT_API_KEY),

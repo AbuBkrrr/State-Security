@@ -172,7 +172,7 @@ test("every page and every front-end library the pages load is actually served",
     assert.equal(r.status, 200, p);
     for (const m of (await r.text()).matchAll(/(?:src|href)="(\/(?:vendor|shared)\/[^"]+)"/g)) seen.add(m[1]);
   }
-  ["/shared/ui.js", "/shared/scan.js", "/vendor/leaflet/images/marker-icon.png"].forEach((x) => seen.add(x));
+  ["/shared/ui.js", "/vendor/leaflet/images/marker-icon.png"].forEach((x) => seen.add(x));
   for (const uu of seen) assert.equal(await get(uu), 200, uu);
 });
 

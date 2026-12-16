@@ -89,19 +89,6 @@ app.post(
     res.json({ id: t.id, name: t.name, operator: op.name, passcode: pass, loginUrl: "/command/" });
   }),
 );
-// whether a Command Center's vote counts are pooled with the other Command Centers of the same state
-// (Global Collation only - never maps, video, audio, observers or photos)
-app.post(
-  "/api/tenants/:id/pool",
-  auth("cmd"),
-  su,
-  h(async (req, res) => {
-    const r = await qsys("update tenants set pool=$2 where id=$1 returning id", [req.params.id, !!req.body.on]);
-    if (!r.length) return res.sendStatus(404);
-    aud("CMD", "Command Center " + req.params.id + " state-wide vote pooling " + (req.body.on ? "ON" : "OFF"));
-    res.json({ ok: 1 });
-  }),
-);
 // set (or clear) the state a Command Center is locked to
 app.post(
   "/api/tenants/:id/state",

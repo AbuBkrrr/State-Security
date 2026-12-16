@@ -1,13 +1,12 @@
 # Command Center Manual — State Security
 
 This guide is for **you, the Command Center administrator**: the person who runs the Command Center for
-your organisation during an election. It walks you through the whole job, step by step — signing in,
-setting up your Situation Rooms, your collation officers and your informants, watching the field live,
-collating and defending results, and exporting your evidence.
+your organisation. It walks you through the whole job, step by step — signing in, setting up your
+Situation Rooms, your officers and your informants, watching the field live, handling incidents, and
+exporting your evidence.
 
 > **Your operation is private.** No other Command Center can see your rooms, informants, map, video,
-> audio, photos, messages or audit trail. The one thing that may be combined is **vote counts**, on the
-> Global Collation screen (section 8).
+> audio, photos, messages or audit trail.
 
 ---
 
@@ -15,16 +14,16 @@ collating and defending results, and exporting your evidence.
 
 ```
 Your Command Center  (you)
-   └── Situation Rooms   (one per LGA or area — each run by a supervisor)
-          ├── Officers   (ward, LGA and state level)
-          └── Observers            (field agents, two per post)
+   └── Situation Rooms   (Divisions, Area Commands, State Command — each run by a duty officer)
+          ├── Officers     (ward, LGA and state level)
+          └── Informants   (field agents at posts)
 ```
 
 | You do | Others do |
 |---|---|
 | Create Situation Rooms and name their LGA officers | Supervisors create informant codes in their room |
 | Watch the whole operation live | Informants report from the post |
-| Review results and settle disputes | Collation officers confirm figures up the chain |
+| Dispatch units to incidents | Officers check identities against the watchlist |
 | Broadcast, export and audit | |
 
 ---
@@ -61,14 +60,12 @@ The tabs along the top are your whole toolkit:
 | **Situation Rooms** | Create and manage your rooms, officers and passcodes (section 3–4) |
 | **Informants & Map** | See every informant on the map, request live video, talk back (section 6) |
 | **Multi-screen** | A wall of live tiles for every post (section 7) |
-| **Global Collation** | The running tally, by LGA, ward and post (section 8) |
-| **Results Review** | Check figures, resolve disputes, see EC8A photos (section 9) |
-| **Broadcast** | Message rooms or informants, send alerts (section 11) |
-| **Export & Archive** | Download your data (section 13) |
-| **Contacts** | Your directory of people (section 12) |
-| **Radio** | Monitor radio from listening posts (section 10) |
+| **Broadcast** | Message rooms or informants, send alerts (section 9) |
+| **Export & Archive** | Download your data (section 11) |
+| **Contacts** | Your directory of people (section 10) |
+| **Radio** | Monitor radio from listening posts (section 8) |
 | **Share Live View** | Give outsiders a read-only live view (section 6a) |
-| **Audit Log** | Your accountability trail (section 14) |
+| **Audit Log** | Your accountability trail (section 12) |
 | **App Settings** | Passcode, two-step login, operators |
 | **Help** | This manual, with a **Download PDF** button |
 
@@ -121,7 +118,7 @@ Every row has buttons:
 - **Rename**, **New passcode** (the old one stops working; the new one shows once).
 - **Suspend / Activate** — pause a room, or bring it online.
 - **Deactivate** — take the room offline at the end of the day.
-- **Drill** — a read-only view *inside* that room (its map, informants, collation, radio) without leaving your Command Center.
+- **Drill** — a read-only view *inside* that room (its map, informants, incidents, radio) without leaving your Command Center.
 - **Delete** — remove a room created by mistake or twice (see "Fixing mistakes", section 5).
 
 **Reset & download all passcodes** (top of the list) issues a fresh passcode for every room and downloads the CSV
@@ -136,7 +133,7 @@ Supervisors sign in at `https://statesecurity.ng/room/` (or the Situation Room A
    choose informants per post (2 recommended) and press **Generate**. Each ward in the batch needs a named
    **Ward Officer**, typed in the same step.
 2. Print the informant **QR cards** (or download the list) and hand them out.
-3. Watch their informants on the map, request live video, and see their own collation, results and radio.
+3. Watch their informants on the map, request live video, and see their own incidents and radio.
 
 A supervisor only ever sees their own room.
 
@@ -151,10 +148,10 @@ Information flows up a clear chain:
 | 1 | **Command Center** (you) | Overall monitoring, supervision and coordination |
 | 2 | **LGA** — Situation Room + **LGA Officer** | Supervises all the wards of the LGA |
 | 3 | **Ward** — **Ward Officer** | Coordinates the posts of the ward |
-| 4 | **Informants** | Gather and submit verified tallies, EC8A, video, GPS |
+| 4 | **Informants** | Report incidents, stream video when asked, share GPS |
 
-A **State Officer** (STATE tag) oversees all LGAs. A Command Center with no state chosen — for example
-a presidential contest — also has a **Federal Officer** (FEDERAL tag). Every officer carries a coloured
+A **State Officer** (STATE tag) oversees all LGAs. A Command Center that covers more than one state
+also has a **Federal Officer** (FEDERAL tag). Every officer carries a coloured
 tag — **WARD, LGA, STATE or FEDERAL** — on lists, sign-in cards and in the officer app.
 
 **Nothing is created without its supervisor:** an LGA room needs its LGA officer, and a ward cannot have informant
@@ -164,8 +161,8 @@ codes until it has its Ward Officer.
 
 - **Officer sign-ins** (top of the Situation Rooms list) lists every officer with their code and passcode, and prints
   or copies every QR card at once.
-- The **Officer** button on a room or informant row opens that officer's page: name, phone, area, status, how many
-  figures they have confirmed, and their sign-in card with QR.
+- The **Officer** button on a room or informant row opens that officer's page: name, phone, area, status, and
+  their sign-in card with QR.
 - From there you can **Reset passcode**, **Archive** (they can no longer sign in; nothing is deleted, and they can
   be restored) or **Delete** (permanent; you type DELETE to confirm).
 
@@ -175,11 +172,10 @@ Officers sign in at `/officer/` or in the **Officer** Android app, with the code
 
 Each officer sees only their own ward, LGA or state:
 
-- **Report A — Reported tallies.** The figures coming up from below. For each unit the officer presses
-  **Confirm as reported**, or **Correct once** and types the right figures. Either can be done only once per unit.
-- **Report B — Physical results.** When the result sheets physically arrive at the collation centre, the officer
-  enters the figures and number of boxes. The app shows at once whether Report B **matches** Report A or which
-  parties **differ**.
+- **Watchlist look-up.** Search a name or plate against your command's active watchlist (BOLO). This is a manual
+  look-up; there is no face recognition.
+- **ID check.** When someone is stopped, record the document checked (NIN, driver's licence, passport) and the
+  outcome: **confirmed**, **mismatch** or **unable**. A mismatch means it is *not* the wanted person.
 
 ---
 
@@ -194,23 +190,19 @@ the Informants screen:
 - **Sign-in / QR** — shows the informant's card again.
 
 The informant's app: they install it, **scan the QR card** (or type the code and the site address once), choose a
-**PIN**, and the code locks to that phone. On election day they type or speak party figures (each figure is added
-to that party's running total; they can fix a mistake by setting the right total), upload the **EC8A photo**,
-stream when asked, and can send an incident or a silent SOS.
-
-**EC8A scanner.** After the photo is taken the app finds the sheet, straightens it, removes shadows and sharpens
-the figures before sending. The informant can adjust the corners, switch between **Clear / Black & white / Original
-colour**, or use the original. Tell them: lay the sheet flat on a darker surface, whole page in view, good light.
+**PIN**, and the code locks to that phone. In the field they share GPS, stream when asked, send
+incident reports (with the last 60 seconds of video) or a silent SOS, message their room, and talk on the
+room's push-to-talk channel.
 
 ### Fixing mistakes and doubles
 
-Anything created by mistake, or twice, can be deleted as long as it holds no results yet:
+Anything created by mistake, or twice, can be deleted as long as it holds no incidents or media yet:
 
-- **Situation Room** — **Delete** on its row. A room that already holds results, sheets or media cannot be deleted
+- **Situation Room** — **Delete** on its row. A room that already holds incidents or media cannot be deleted
   by you; contact your platform provider.
 - **Informant codes** — **Delete** on an informant row, or **Remove unused codes** in a room (removes every code no
-  phone has signed in with). A code that has already sent figures is kept — **Revoke** it instead.
-- **Collation officers** — **Delete** on the officer's page (or **Archive** if they already confirmed figures).
+  phone has signed in with). A code that has already sent incidents or media is kept — **Revoke** it instead.
+- **Officers** — **Delete** on the officer's page (or **Archive** to keep their history).
 
 ---
 
@@ -235,8 +227,8 @@ Anything created by mistake, or twice, can be deleted as long as it holds no res
 ### 6b. Everything that is streamed is recorded
 
 Nothing is lost when a stream ends. While an informant streams, the phone records **without a gap**, in 30-second
-pieces that go up as they are cut (and wait on the phone if there is no signal). Their **tally entries** and
-**location trail** are saved too, as CSV files you can open in Excel.
+pieces that go up as they are cut (and wait on the phone if there is no signal). Their **location trail** is
+saved too, as CSV files you can open in Excel.
 
 Each **Situation Room chooses where its recordings are kept**, in its own **Recording & Storage** tab:
 
@@ -249,12 +241,12 @@ Each **Situation Room chooses where its recordings are kept**, in its own **Reco
   into a folder called *State Security* in that account. Your password is never seen; only a long-lasting
   permission is kept (encrypted) and you can **Disconnect** at any time. These three work only after your platform
   provider has switched them on for the server (see the deployment guide); otherwise the button says so.
-- **What to keep** (video, tallies, locations) and **video quality** (Low / Standard / High). Plan your space: 100
+- **What to keep** (video, locations) and **video quality** (Low / Standard / High). Plan your space: 100
   informants streaming 8 hours at Standard is about 180 GB.
-- **Save & test connection** proves it works before election day. If the cloud is unreachable, nothing is lost:
+- **Save & test connection** proves it works before the operation. If the cloud is unreachable, nothing is lost:
   recordings wait on the server and are sent again by themselves.
 
-Tell each supervisor to set this up and run the test during your pre-election checks (section 17). Recordings
+Tell each supervisor to set this up and run the test during your pre-operation checks (section 15). Recordings
 appear in **Export & Archive** and in the room's data download, and can be downloaded from there, whether they are
 on the server or in the cloud.
 
@@ -262,13 +254,13 @@ on the server or in the cloud.
 
 Informants do not disappear when the network drops.
 
-- **The phone keeps working.** It keeps recording the GPS trail, tallies, corrections and incident reports, each with the
+- **The phone keeps working.** It keeps recording the GPS trail and incident reports, each with the
   **real time it happened**. The moment signal returns, everything is sent and the route is filled in. Nothing counts twice.
 - **You see it.** The informant's marker turns grey and reads *"Offline since 14:02 · last position 14:02"*. When the
   trail arrives it appears on the map as if it had been live.
 - **Phone-to-phone relay (Android app).** If the informant has no signal but another informant's phone is within Bluetooth /
   Wi-Fi range (roughly 20–100 m, less through walls), the phones **pass each other's updates along**, like a mesh. Whichever phone has
-  signal first sends the bundle in. The informant's position, tallies and SOS then appear on your dashboard marked
+  signal first sends the bundle in. The informant's position, incidents and SOS then appear on your dashboard marked
   *"📡 position relayed by neighbouring phones"*. Updates are sealed: the phones that carry them cannot read or change them.
 - **Limits, honestly.** This needs the Android app (not the browser version), a phone with Google Play Services, Bluetooth and
   location switched on, and at least one phone in range that has signal. A post with no signal and no neighbour
@@ -278,7 +270,7 @@ Informants do not disappear when the network drops.
 
 ![Share Live View](img/09-share.png)
 
-For party leadership, partners or a media desk — people who must **see** but not change anything.
+For partner agencies, senior officers or a joint task force — people who must **see** but not change anything.
 **Share Live View** tab:
 
 1. Give the view a **name**.
@@ -287,7 +279,7 @@ For party leadership, partners or a media desk — people who must **see** but n
 4. Press **Create shared view**. You get the **link**, **passcode** and a **QR**, shown once. Send the link and
    passcode through different channels.
 
-Viewers see live collation, the map and live video, and can move between LGAs, wards, posts and feeds. They
+Viewers see the map and live video, and can move between LGAs, wards, posts and feeds. They
 have no control buttons. **Revoke** a view to cut off everyone using it at once.
 
 ---
@@ -304,7 +296,7 @@ badge, shown first); the others show why they are quiet — **Offline**, **Reque
 - **If two or more informants at one post are streaming, each gets its own tile** (named under the unit).
 - **All sound is off.** Click 🔇 on a tile to listen to that one; **Mute all** turns everything off.
 - **Click a tile to expand it:** a large picture with **Sound**, **Hold to talk**, **Request / End live video**,
-  the unit's latest figures, and buttons for the other informants at that unit. **Esc** closes it.
+  and buttons for the other informants at that unit. **Esc** closes it.
 - **Request live from offline units** asks every offline phone in the current view to start its camera.
 - **No tap needed on the phone.** The instant you request live video, the informant's camera starts by itself — the
   informant doesn't touch anything. The phone still shows **"● LIVE Streaming"** on screen the whole time; that notice,
@@ -321,55 +313,7 @@ If the tiles say live video is not set up, ask your platform provider to enable 
 
 ---
 
-## 8. Global Collation — the running tally
-
-![Global Collation](img/05-collation.png)
-
-**Global Collation** shows figures as informants report them, highest first, re-ordering live. Drill
-**LGA → Ward → Post**. Use **PARTY** (or type a party name in the search box) to show one party, and
-**CONTEST** to pick the election.
-
-**Whole state, or this Command Center only**
-
-- **Whole state** (default) adds the vote counts of every Command Center in your state, by LGA, ward and polling
-  unit. A blue note says how many posts and votes come from **external informants**. Each post is
-  counted once: your own figure always stands; where you have none, the best-evidenced figure from another centre
-  is used.
-- **This Command Center only** shows just your own figures.
-
-Only vote counts are combined. You never see another centre's map, video, audio, photos or informant details, and
-they never see yours.
-
----
-
-## 9. Results Review — defend your numbers
-
-![Results Review](img/06-results.png)
-
-**Results Review** shows each post with its status, **every informant's figures side by side**, registered
-and accredited voters, warnings (more votes than accredited, differing voter counts) and the **EC8A photos**.
-
-| Status | Meaning |
-|---|---|
-| **pending** | no figures yet |
-| **single** | only one informant has reported |
-| **partial** | both reported but some parties differ |
-| **matched** | both informants' figures agree |
-| **disputed** | the two informants disagree |
-| **resolved** | a supervisor settled the dispute |
-| **verified** | matched *or* resolved **and** an EC8A photo is on file |
-
-### Resolve a dispute
-1. Filter to **Disputed**.
-2. Open the unit and compare the informants' figures with the **EC8A photo**.
-3. Enter the correct figures and press **Resolve**. Use **Reopen** if you need to change it.
-
-**Verified** means two independent witnesses agree (or a dispute was resolved) *and* a photo of the EC8A proves it.
-Each photo carries a SHA-256 fingerprint recorded at upload, as tamper evidence.
-
----
-
-## 10. Radio monitor
+## 8. Radio monitor
 
 ![Radio](img/08-radio.png)
 
@@ -404,7 +348,7 @@ It needs mobile data. Keep a few radios as backup where there is no mobile cover
 
 ---
 
-## 11. Broadcast messages and incidents
+## 9. Broadcast messages and incidents
 
 ![Broadcast](img/07-broadcast.png)
 
@@ -418,7 +362,7 @@ each is time-stamped in the audit trail.
 
 ---
 
-## 12. Contacts
+## 10. Contacts
 
 ![Contacts](img/10-contacts.png)
 
@@ -427,25 +371,25 @@ spreadsheet.
 
 ---
 
-## 13. Export & Archive
+## 11. Export & Archive
 
 ![Export & Archive](img/11-export.png)
 
-"Your data, exportable any time." Download results and data as **CSV / JSON**, and the automatic database
+"Your data, exportable any time." Download your data as **CSV / JSON**, and the automatic database
 snapshots. Export at the end of the day, and periodically, so you always hold your own copy of the evidence.
 
 ---
 
-## 14. Audit Log
+## 12. Audit Log
 
 ![Audit Log](img/12-audit.png)
 
-A time-stamped record of actions in *your* Command Center — sign-ins, room and informant changes, resolutions. This is
+A time-stamped record of actions in *your* Command Center — sign-ins, room and informant changes, dispatches. This is
 your accountability trail.
 
 ---
 
-## 15. App Settings and Help
+## 13. App Settings and Help
 
 ![App Settings](img/13-settings.png)
 
@@ -457,21 +401,21 @@ your accountability trail.
 
 ---
 
-## 16. When the signal is weak or gone
+## 14. When the signal is weak or gone
 
 The apps are built for poor networks:
 
-- **Informants can keep working with no internet.** Figures are saved on the phone and sent automatically when the
-  signal returns; the app reopens offline and keeps what is queued. EC8A photos wait on the phone and upload later.
+- **Informants can keep working with no internet.** Incident reports and the GPS trail are saved on the
+  phone and sent automatically when the signal returns; the app reopens offline and keeps what is queued.
 - On **2G / EDGE** the screens are light (a few hundred KB the first time, far less after), and photos are
   automatically made smaller.
-- **Live video needs a better connection.** On 2G rely on figures and photos; save video and the Multi-screen wall
+- **Live video needs a better connection.** On 2G rely on incident reports, messages and push-to-talk; save video and the Multi-screen wall
   for places with 3G or better.
 - Officers and dashboards need a connection to act — make sure yours is stable on the day.
 
 ---
 
-## 17. Election-day checklist
+## 15. Operation checklist
 
 **The week before**
 - [ ] Change your passcode and turn on two-step login (all operators).
@@ -480,20 +424,20 @@ The apps are built for poor networks:
 - [ ] Print the QR cards (rooms, officers, informants) and distribute them privately.
 - [ ] Every informant installs the app, signs in once **with signal** and chooses a PIN.
 - [ ] Every Situation Room sets **Recording & Storage** and runs **Save & test connection**.
-- [ ] Test one informant end-to-end: a figure, an EC8A photo, a live video request, and see the recording appear.
+- [ ] Test one informant end-to-end: an incident report, a push-to-talk call, a live video request, and see the recording appear.
 
 **On the day**
 - [ ] Watch **Multi-screen** and **Informants & Map** for units with no phone or offline.
 - [ ] **Broadcast** reminders; use **Request live** where you need eyes.
-- [ ] Work **Results Review**: clear *Disputed* units against the EC8A photos.
+- [ ] Work incidents: **Dispatch** the nearest free unit and mark them resolved.
 
 **After**
-- [ ] **Export** everything (section 13) and keep a copy off the system.
+- [ ] **Export** everything (section 11) and keep a copy off the system.
 - [ ] **Deactivate** rooms and **Revoke** anyone who should no longer have access.
 
 ---
 
-## 18. Good security habits
+## 16. Good security habits
 
 - Change your passcode on day one; turn on **two-step login**.
 - Give each Situation Room its **own** passcode; use **New passcode** if one leaks.
@@ -504,7 +448,7 @@ The apps are built for poor networks:
 
 ---
 
-## 19. Troubleshooting
+## 17. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -512,7 +456,7 @@ The apps are built for poor networks:
 | The Android app says "Failed to fetch" on its first screen | That screen wants the **web address** (`statesecurity.ng`), not the passcode. Tap **Scan QR code**, or enter the address, then type the passcode on the next screen. |
 | An informant's code won't work on a new phone | **Reset device** on that informant. |
 | Can't generate informant codes for a ward | The ward has no Ward Officer yet — name one in the same step. |
-| An informant's figures are not showing | They may be offline; the figures arrive when signal returns. Check the **Multi-screen** tile status. |
+| An informant's reports are not showing | They may be offline; their reports arrive when signal returns. Check the **Multi-screen** tile status. |
 | No live video | Confirm the informant tapped to go live and has signal. On 2G, live video is not expected to work. |
 | Tiles say live video is not set up | The video server is not enabled — ask your platform provider. |
 | Radio monitor is empty | A listening post has not been connected for that area yet. |

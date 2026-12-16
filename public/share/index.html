@@ -123,7 +123,7 @@
       // ---------- passcode gate ----------
       function gate(msg) {
         D = null;
-        $("#app").innerHTML = `<div class="gate"><i class="fas fa-shield-halved big"></i><h1 style="font-size:22px">Live view</h1><p class="muted">${LINK ? "Enter the passcode you were given to open this live view." : "This link is incomplete. Open the full link you were sent."}</p>${LINK ? `<input id="pw" type="password" placeholder="Passcode" autocomplete="off" onkeydown="event.key=='Enter'&&unlock()"><button onclick="unlock()" id="go">Open</button>` : ""}<div class="err" id="err">${esc(msg || "")}</div><p class="muted">View only. Nothing on this page can change the election data.</p></div>`;
+        $("#app").innerHTML = `<div class="gate"><i class="fas fa-shield-halved big"></i><h1 style="font-size:22px">Live view</h1><p class="muted">${LINK ? "Enter the passcode you were given to open this live view." : "This link is incomplete. Open the full link you were sent."}</p>${LINK ? `<input id="pw" type="password" placeholder="Passcode" autocomplete="off" onkeydown="event.key=='Enter'&&unlock()"><button onclick="unlock()" id="go">Open</button>` : ""}<div class="err" id="err">${esc(msg || "")}</div><p class="muted">View only. Nothing on this page can change any data.</p></div>`;
         $("#pw")?.focus();
       }
       async function unlock() {

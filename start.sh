@@ -19,9 +19,7 @@ LK_SECRET=$(r 40)
 COMPOSE_PROFILES=restream,turn
 APP_NAME=State Security
 COMMAND_PASSCODE=$(r 12)
-PARTIES=
 BACKUP_MINS=30
-STT_URL=
 EOF
 fi
 docker compose up -d --build

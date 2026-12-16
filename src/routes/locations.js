@@ -37,7 +37,7 @@ app.post(
     res.json(x);
   }),
 );
-// every polling unit of the chosen LGAs in one go (for bulk observer creation): GET /api/locations/units?state=Kano&lgas=Rogo,Karaye
+// every post of the chosen LGAs in one go (for bulk observer creation): GET /api/locations/units?state=Kano&lgas=Rogo,Karaye
 app.get(
   "/api/locations/units",
   auth("cmd", "room"),

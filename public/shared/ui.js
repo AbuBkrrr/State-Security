@@ -168,7 +168,6 @@ let CFG,
   F = {},
   SEL = null,
   DRILL = null,
-  LVL = "nat",
   MS = null,
   fit = true,
   NEWPASS = null;
@@ -187,18 +186,6 @@ const DATA = {
   cu: [],
   tn: [],
 };
-const PCOL = [
-  "#2b6cb0",
-  "#e53e3e",
-  "#38a169",
-  "#d69e2e",
-  "#805ad5",
-  "#dd6b20",
-  "#319795",
-  "#b83280",
-  "#718096",
-  "#2d3748",
-];
 const st = (o) => {
   const a = Date.now() - (o.seen ? new Date(o.seen) : 0);
   return !o.seen ? "Offline" : a < 30000 ? "Live" : a < 300000 ? "Idle" : "Offline";
@@ -211,100 +198,22 @@ const seenTxt = (o) => {
 };
 const pill = (s) =>
   `<span class="pill ${{ Live: "g", Idle: "a", Offline: "s", active: "g", inactive: "s", suspended: "a", Online: "g" }[s] || "s"}">${s}</span>`;
-const tot = (o) => Object.values(o.t || {}).reduce((a, x) => a + x.v, 0),
-  anom = (o) => tot(o) > o.reg;
 const hav = (a, b, c, d) => {
   const r = Math.PI / 180,
     x =
       Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
 };
-// ---- collation (computed on the server: reconciles the 2 informants per PU) ----
-const COLL_KEYS = ["state", "lga", "ward", "pu", "room", "contest"];
-// the elections a Situation Room can be for
-// names of the older room-type codes some existing data still carries, in command terms
-const CNAME = { lga: "Division", governor: "State Command", president: "State Command", senate: "Area Command", reps: "Area Command", zone: "Area Command", general: "General" };
 let CR = null; // room id when Command drills into one room
-let POOLED = true; // Global Collation: whole state (all pooled Command Centers) or this Command Center only
-const poolOn = () => POOLED && !F.room && (A.role == "cmd" ? TAB == "col" && (!!ME.tenantState || !!ME.su) : A.role == "room");
-const collKey = () => JSON.stringify([LVL, poolOn(), ...COLL_KEYS.map((k) => (k == "room" ? F.room || CR || "" : F[k] || ""))]);
-async function loadColl() {
-  const k = collKey(),
-    p = new URLSearchParams({ level: LVL });
-  COLL_KEYS.forEach((x) => (x == "room" ? F.room || CR : F[x]) && p.set(x, x == "room" ? F.room || CR : F[x]));
-  if (poolOn()) p.set("pool", "1");
-  DATA.collKey = k;
-  try {
-    DATA.coll = await A.get("collation?" + p);
-  } catch (e) {
-    DATA.coll = { error: e.message };
-  }
-  refresh();
-}
-const SC = {
-  verified: ["g", "Verified (EC8A)"],
-  matched: ["g", "Matched"],
-  resolved: ["b", "Resolved"],
-  single: ["a", "Single informant"],
-  partial: ["a", "Entering"],
-  disputed: ["r", "Disputed"],
-  pending: ["s", "Pending"],
-  anomaly: ["r", "Over reg. voters"],
-};
-// parties ordered by votes collated, highest first (ties keep ballot order) - re-sorts live
-const byVotes = (ps, t) =>
-  ps
-    .map((p, i) => [p, i])
-    .sort((a, b) => (t[b[0]] || 0) - (t[a[0]] || 0) || a[1] - b[1])
-    .map((x) => x[0]);
-const pillS = (k, n) => `<span class="pill ${SC[k][0]}">${SC[k][1]}${n != null ? " · " + n : ""}</span>`;
-function hist() {
-  const c = DATA.coll;
-  if (!c) return '<div class="muted">Loading collation…</div>';
-  if (c.error) return '<div class="muted">⚠️ ' + esc(c.error) + "</div>";
-  const s = c.sum,
-    n = s.counts,
-    show = byVotes(c.parties, s.totals).filter((p, i) => (PF() ? p == PF() : i < 10 || s.totals[p] > 0));
-  return (
-    `<div class="muted" style="margin-bottom:8px">${n.verified}/${n.pus} PUs verified · ${s.total.toLocaleString()} votes counted · ${n.disputed} disputed (not counted until resolved)${PF() ? " · showing <b>" + PF() + "</b> only" : ""}</div>${!F.contest && (c.contests || []).length > 1 ? `<div style="margin-bottom:8px;background:#fffaf0;border:1px solid #f6ad55;border-radius:8px;padding:8px 10px;font-size:12.5px"><i class="fas fa-triangle-exclamation"></i> These totals add up <b>different elections</b> (${c.contests.map((x) => esc(CNAME[x] || x)).join(", ")}). Choose a <b>CONTEST</b> in the search above to see one election at a time.</div>` : ""}${c.pooled ? `<div class="muted" style="margin-bottom:8px;background:#ebf8ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px"><i class="fas fa-layer-group"></i> <b>${c.pooled.all ? "All states · platform-wide" : c.pooled.lga ? esc(c.pooled.lga.split(",").join(", ")) + (c.pooled.lga.includes(",") ? " zone-wide" : " LGA-wide") : esc(c.pooled.state) + " state-wide"}</b>: vote counts from ${c.pooled.lga ? "every Situation Room covering " + (c.pooled.lga.includes(",") ? "these LGAs" : "this LGA") + ", across " : ""}${c.pooled.centres} Command Center${c.pooled.centres == 1 ? "" : "s"}. ${c.pooled.extPus ? `<b>${c.pooled.extPus}</b> post${c.pooled.extPus == 1 ? "" : "s"} (<b>${c.pooled.extVotes.toLocaleString()}</b> votes) come from <b>external informants</b> — informants of other ${c.pooled.lga ? "Situation Rooms and " : ""}Command Centers. Vote counts only: their map, video, audio and informant details are not shared.` : "No figures from external informants yet."}</div>` : ""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.keys(SC)
-      .filter((k) => n[k])
-      .map((k) => pillS(k, n[k]))
-      .join("")}</div>` +
-    show
-      .map((p) => {
-        const i = c.parties.indexOf(p),
-          pc = s.total ? Math.round((s.totals[p] / s.total) * 100) : 0;
-        return `<div class="histogram-row"><div class="party-name" style="color:${PCOL[i % PCOL.length]}">${p}</div><div class="bar-bg"><div class="bar-fill" style="width:${pc}%;background:${PCOL[i % PCOL.length]}"></div></div><div class="pct">${(s.totals[p] || 0).toLocaleString()} · ${pc}%</div></div>`;
-      })
-      .join("")
-  );
-}
-function drill() {
-  const c = DATA.coll;
-  if (!c || c.error) return "";
-  const ps = byVotes(c.parties, c.sum.totals).filter((p, i) => (PF() ? p == PF() : i < 10 || c.sum.totals[p] > 0));
-  return `<div class="tw"><table><tr><th>${c.level == "nat" ? "Scope" : c.level.toUpperCase()}</th><th>PUs</th><th>Verified</th><th>Disputed</th>${ps.map((p) => "<th>" + p + "</th>").join("")}<th>Total</th></tr>${
-    c.rows
-      .map(
-        (r) =>
-          `<tr><td><b>${esc(r.key)}</b></td><td>${r.counts.pus}</td><td>${r.counts.verified}</td><td>${r.counts.disputed ? '<span class="pill r">' + r.counts.disputed + "</span>" : 0}</td>${ps.map((p) => "<td>" + (r.totals[p] || 0) + "</td>").join("")}<td><b>${r.total}</b></td></tr>`,
-      )
-      .join("") || "<tr><td colspan=30>No data</td></tr>"
-  }</table></div>`;
-}
-// the party being searched for: chosen in the PARTY list, or typed into the search box (e.g. "apc")
-const PF = () => F.party || ((CFG?.parties || []).includes((F.q || "").trim().toUpperCase()) ? F.q.trim().toUpperCase() : "");
 const flt = (l) =>
   l.filter(
     (o) =>
-      (!PF() || (o.t && o.t[PF()])) &&
       (!F.state || o.state == F.state) &&
       (!F.lga || o.lga == F.lga) &&
       (!F.ward || o.ward == F.ward) &&
       (!F.pu || o.pu == F.pu) &&
       (!F.room || o.room_id == F.room) &&
       (!F.q ||
-        (PF() && !F.party) ||
         (o.code + (o.name || "") + o.pu + o.ward + o.lga + o.state + o.room_id)
           .toLowerCase()
           .includes(F.q.toLowerCase())),
@@ -328,7 +237,6 @@ function cardSearch(cmd, all) {
       // one-state Command Center (or a room): the state is fixed, and every LGA of that state is listed
       if (k == "state" && FIXST) return `<select disabled title="This ${cmd ? "Command Center" : "room"} covers ${esc(FIXST)} only"><option>STATE: ${esc(FIXST)}</option></select>`;
       if (k == "lga" && cmd && DATA.lgas) v = [...new Set([...v, ...DATA.lgas])];
-      if (k == "state" && cmd && ME.su && DATA.coll?.states) v = [...new Set([...v, ...DATA.coll.states])]; // every state on the platform
       v.sort();
       return `<select onchange="setF('${k}',this.value)"><option value="">${({ state: "STATE", lga: "LGA", ward: "WARD", pu: "POST" })[k]}: All</option>${v.map((x) => `<option ${F[k] == x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
     })
@@ -517,7 +425,7 @@ function cWall() {
 function cardFeed(ro) {
   const o = DATA.obs.find((x) => x.code == SEL);
   return `<div class="card"><div class="card-header"><h3><i class="fas fa-video"></i> Live Video Feed</h3><span class="tag">${o ? esc(o.code) + " · " + esc(o.lga) + " · Post " + esc(o.pu) + " · " + (o.streaming ? "🔴 streaming" : o.live_req ? "⏳ live requested" : "not streaming") : "Select an informant"}</span></div><div class="video-container" id="vslot">${o ? "" : '<span style="opacity:.6">Click an informant marker or row</span>'}</div>
-${o && !ro ? `<div class="video-controls">${o.live_req ? `<button class="btn btn-danger" onclick="liveReq(SEL,false)"><i class="fas fa-video-slash"></i> End live video</button>` : `<button class="btn btn-danger" onclick="liveReq(SEL,true)"><i class="fas fa-video"></i> Request live video</button>`}<button class="btn btn-success" onclick="A.watch(SEL,vv,false)"><i class="fas fa-play"></i> Watch</button><button class="btn btn-outline" id="pttb" onpointerdown="event.preventDefault();pttDown()" onpointerup="pttUp()" onpointerleave="pttUp()" oncontextmenu="return false" title="Hold to talk — the informant and the other dashboard watching this feed hear you"><i class="fas fa-microphone"></i> Hold to talk</button><button class="btn btn-outline" id="listenb" onclick="toggleListen()">${LISTEN ? '<i class="fas fa-volume-high"></i> Sound on' : '<i class="fas fa-volume-xmark"></i> Sound off'}</button><button class="btn btn-outline" onclick="A.unwatch(SEL);vv.srcObject=null"><i class="fas fa-stop"></i> Stop</button><button class="btn btn-outline" onclick="msgTo('obs:'+SEL,'Please save your clip now','save')"><i class="fas fa-record-vinyl"></i> Save 60s Clip</button><button class="btn btn-outline" onclick="snapshot()"><i class="fas fa-camera"></i> Snapshot</button>${CFG.lk ? '<button class="btn btn-outline" onclick="restream()"><i class="fas fa-tower-broadcast"></i> Restream (YouTube/FB)</button><button class="btn btn-outline" onclick="restreamStop()">Stop restream</button>' : ""}<div class="share-dropdown"><button class="btn btn-primary" onclick="event.stopPropagation();$('#sm').classList.toggle('show')"><i class="fas fa-share-nodes"></i> Share Feed</button><div class="share-menu" id="sm">${["CP Command", "INEC", "NSCDC", "Dispatch", "Command Center"].map((x) => `<div onclick="shareTo('${x}')">${x}</div>`).join("")}</div></div></div>` : ""}</div>`;
+${o && !ro ? `<div class="video-controls">${o.live_req ? `<button class="btn btn-danger" onclick="liveReq(SEL,false)"><i class="fas fa-video-slash"></i> End live video</button>` : `<button class="btn btn-danger" onclick="liveReq(SEL,true)"><i class="fas fa-video"></i> Request live video</button>`}<button class="btn btn-success" onclick="A.watch(SEL,vv,false)"><i class="fas fa-play"></i> Watch</button><button class="btn btn-outline" id="pttb" onpointerdown="event.preventDefault();pttDown()" onpointerup="pttUp()" onpointerleave="pttUp()" oncontextmenu="return false" title="Hold to talk — the informant and the other dashboard watching this feed hear you"><i class="fas fa-microphone"></i> Hold to talk</button><button class="btn btn-outline" id="listenb" onclick="toggleListen()">${LISTEN ? '<i class="fas fa-volume-high"></i> Sound on' : '<i class="fas fa-volume-xmark"></i> Sound off'}</button><button class="btn btn-outline" onclick="A.unwatch(SEL);vv.srcObject=null"><i class="fas fa-stop"></i> Stop</button><button class="btn btn-outline" onclick="msgTo('obs:'+SEL,'Please save your clip now','save')"><i class="fas fa-record-vinyl"></i> Save 60s Clip</button><button class="btn btn-outline" onclick="snapshot()"><i class="fas fa-camera"></i> Snapshot</button>${CFG.lk ? '<button class="btn btn-outline" onclick="restream()"><i class="fas fa-tower-broadcast"></i> Restream (YouTube/FB)</button><button class="btn btn-outline" onclick="restreamStop()">Stop restream</button>' : ""}<div class="share-dropdown"><button class="btn btn-primary" onclick="event.stopPropagation();$('#sm').classList.toggle('show')"><i class="fas fa-share-nodes"></i> Share Feed</button><div class="share-menu" id="sm">${["CP Command", "NSCDC", "Dispatch", "Command Center"].map((x) => `<div onclick="shareTo('${x}')">${x}</div>`).join("")}</div></div></div>` : ""}</div>`;
 }
 // on-demand video: the informant phone starts its camera when asked and stops when ended (saves data + battery)
 async function liveReq(code, on) {
@@ -565,14 +473,6 @@ const restreamStop = () =>
   A.post("restream/stop", { code: SEL })
     .then(() => toast("Restream stopped."))
     .catch((e) => toast("⚠️ " + e.message));
-const tallyCell = (o) =>
-  Object.entries(o.t || {})
-    .sort((a, b) => b[1].v - a[1].v)
-    .map(
-      ([p, x]) =>
-        `<span class="tag" title="${esc((x.hist || []).map((h) => h.v + " (" + h.src + " " + TM(h.ts) + ")").join(" → "))}">${p} ${x.v}${x.edits ? " ✎" : ""}</span>`,
-    )
-    .join(" ") || "—";
 async function shareTo(x) {
   await A.post("share", { code: SEL, to: x });
   toast("📤 Feed " + SEL + " shared to " + x + " (logged).");
@@ -600,129 +500,6 @@ function cardMsgs(targets) {
       )
       .join("") || '<div class="muted">No messages.</div>'
   }</div></div>`;
-}
-// ---------- collation ----------
-function cardColl() {
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-chart-column"></i> Real-Time Collation</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${[
-    ["nat", "All"],
-    ["state", "State"],
-    ["lga", "LGA"],
-    ["ward", "Ward"],
-    ["pu", "PU"],
-  ]
-    .map(
-      ([k, n]) =>
-        `<button class="btn btn-sm ${LVL == k ? "btn-primary" : "btn-outline"}" onclick="LVL='${k}';render()">${n}</button>`,
-    )
-    .join("")}${(A.role == "cmd" && TAB == "col" && (ME.tenantState || ME.su)) || (A.role == "room" && ME.room?.state) ? `<span style="width:1px;background:#e2e8f0;margin:0 4px"></span><button class="btn btn-sm ${POOLED ? "btn-primary" : "btn-outline"}" onclick="POOLED=true;render()" title="Vote counts from every pooled Command Center">${A.role == "room" ? (!String(ME.room.scope || "").trim() ? "Whole state" : String(ME.room.scope).includes(",") ? "Whole zone" : "Whole LGA") : ME.su ? "All states" : "Whole state"}</button><button class="btn btn-sm ${!POOLED ? "btn-primary" : "btn-outline"}" onclick="POOLED=false;render()">${A.role == "room" ? "This room only" : "This Command Center only"}</button>` : ""}</div></div><div id="collSlot">${hist()}<div style="margin-top:12px">${drill()}</div></div></div>`;
-}
-// ---------- results & EC8A review (two informants per PU, supervisor resolves) ----------
-let PUF = "", // show every post by default (disputed ones are listed first); the buttons narrow it down
-  PUS_ = null,
-  PUK = null,
-  RES = null;
-function pusQ() {
-  const p = new URLSearchParams();
-  if (PUF) p.set("status", PUF);
-  COLL_KEYS.forEach((x) => (x == "room" ? F.room || CR : F[x]) && p.set(x, x == "room" ? F.room || CR : F[x]));
-  return String(p);
-}
-async function loadPus() {
-  const p = pusQ();
-  PUK = p;
-  try {
-    PUS_ = await A.get("pus?" + p);
-  } catch (e) {
-    PUS_ = { count: 0, items: [], error: e.message };
-  }
-  refresh();
-}
-async function viewEc8a(id) {
-  try {
-    // shown in the page: a new window opened after waiting on the server is blocked by browsers
-    const url = URL.createObjectURL(await A.get("ec8a/" + id + "/file"));
-    document.getElementById("ecm")?.remove();
-    const w = document.createElement("div");
-    w.id = "ecm";
-    w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:9500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px";
-    w.innerHTML = `<img src="${url}" alt="EC8A result sheet" style="max-width:100%;max-height:82vh;border-radius:10px;background:#fff"><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn btn-primary" href="${url}" download="EC8A-${id}.jpg"><i class="fas fa-download"></i> Download</a><a class="btn btn-outline" style="background:#fff" href="${url}" target="_blank" rel="noopener">Open full size</a><button class="btn btn-outline" style="background:#fff" id="ecx">Close</button></div>`;
-    w.onclick = (e) => (e.target == w || e.target.id == "ecx") && w.remove();
-    document.body.appendChild(w);
-  } catch (e) {
-    toast("⚠️ " + e.message);
-  }
-}
-function tabResults(ro) {
-  if (!PUS_ || PUK !== pusQ()) setTimeout(loadPus, 0);
-  const l = PUS_?.items || [];
-  const form = (x) => {
-    const ps = [...new Set([...x.obs.flatMap((o) => Object.keys(o.t)), ...Object.keys(x.fig || {})])],
-      src = x.fig || x.obs.find((o) => Object.keys(o.t).length)?.t || {};
-    return `<div class="search-bar" style="flex-direction:column;align-items:stretch"><div class="muted">Enter the figures on the EC8A sheet (pre-filled from ${x.fig ? "the counted figures" : "the first informant"}). Add parties with 0 if needed.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${CFG.parties
-      .filter((p) => ps.includes(p) || CFG.parties.indexOf(p) < 5)
-      .map((p) => `<label class="tag">${p} <input id="rf_${p}" type="number" min="0" style="width:80px" value="${src[p] ?? ""}"></label>`)
-      .join("")}</div><input id="rf_note" placeholder="Note (required), e.g. 'Matches EC8A photo; OBS-xxxx misheard PDP'"><div style="display:flex;gap:8px">${x.obs
-      .filter((o) => Object.keys(o.t).length)
-      .map((o) => `<button class="btn btn-sm btn-outline" onclick='fillRes(${JSON.stringify(o.t)})'>Use ${esc(o.code)}</button>`)
-      .join("")}<button class="btn btn-success btn-sm" onclick="saveRes()"><i class="fas fa-check"></i> Save final result</button><button class="btn btn-outline btn-sm" onclick="RES=null;render()">Cancel</button></div></div>`;
-  };
-  return `<div class="card"><div class="card-header"><h3><i class="fas fa-scale-balanced"></i> Results Review · 2 informants per PU · EC8A</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${[
-    ["disputed", "Disputed"],
-    ["unverified", "Not verified"],
-    ["partial", "Entering"],
-    ["single", "Single"],
-    ["matched", "Matched"],
-    ["resolved", "Resolved"],
-    ["", "All"],
-  ]
-    .map(([v, n]) => `<button class="btn btn-sm ${PUF == v ? "btn-primary" : "btn-outline"}" onclick="PUF='${v}';PUS_=null;render()">${n}</button>`)
-    .join("")}<button class="btn btn-sm btn-outline" onclick="loadPus()"><i class="fas fa-rotate"></i></button></div></div><div class="muted" style="margin-bottom:10px">${PUS_ ? PUS_.count + " PU(s)" + (PUS_.count > 1000 ? " - showing first 1000; narrow with the search above" : "") : "Loading…"}. Disputed PUs are left out of the totals until ${ro ? "the Situation Room supervisor" : "you"} resolve${ro ? "s" : ""} them. A PU is verified when the figures match (or are resolved) and an EC8A photo is on file.</div><div class="incident-list">${
-    l
-      .map((x) => {
-        const ps = [...new Set(x.obs.flatMap((o) => Object.keys(o.t)))];
-        return `<div class="incident-item ${x.status == "disputed" || x.anomaly ? "" : x.verified ? "green" : x.status == "resolved" ? "blue" : "yellow"}" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="incident-info"><div class="title">${esc(x.lga)} · ${esc(x.ward)} · Post ${esc(x.pu)}${x.pu_name ? " · " + esc(x.pu_name) : ""}${x.contest && x.contest != "general" ? " · " + esc(CNAME[x.contest] || x.contest) : ""}</div><div class="meta">${x.room_id} · registered ${x.reg}${x.acc != null ? " · accredited (BVAS) " + x.acc : ""}${x.sheetConflict ? ' · <b style="color:#e53e3e">informants read different EC8A voter figures</b>' : ""} · counted total ${x.total}${x.res ? " · resolved by " + esc(x.res.by) + ": " + esc(x.res.note) : ""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${pillS(x.status)}${x.verified ? pillS("verified") : ""}${x.anomaly ? pillS("anomaly") : ""}${x.photos.map((p, i) => `<button class="btn btn-sm btn-outline" onclick="viewEc8a(${p.id})" title="SHA-256 ${p.sha256}"><i class="fas fa-file-image"></i> EC8A ${i + 1}</button>`).join("") || '<span class="pill s">No EC8A</span>'}${ro ? "" : `<button class="btn btn-sm btn-primary" onclick="RES='${esc(x.key)}';render()">${x.status == "resolved" ? "Edit result" : "Resolve"}</button>${x.status == "resolved" ? `<button class="btn btn-sm btn-outline" onclick='unRes(${JSON.stringify({ state: x.state, lga: x.lga, ward: x.ward, pu: x.pu })})'>Reopen</button>` : ""}`}</div></div><div class="tw" style="margin-top:8px"><table><tr><th>Informant</th>${ps.map((p) => "<th>" + p + "</th>").join("")}<th>Total</th></tr>${x.obs
-          .map((o) => {
-            const t = Object.values(o.t).reduce((a, b) => a + b, 0);
-            return `<tr><td class="mono">${esc(o.code)}${o.name ? " · " + esc(o.name) : ""}</td>${ps.map((p) => {
-              const vs = new Set(x.obs.filter((z) => p in z.t).map((z) => z.t[p]));
-              return `<td style="${vs.size > 1 ? "color:#e53e3e;font-weight:700" : ""}">${o.t[p] ?? "—"}</td>`;
-            }).join("")}<td>${t}</td></tr>`;
-          })
-          .join("")}${x.status == "resolved" ? `<tr><td><b>FINAL</b></td>${ps.map((p) => "<td><b>" + (x.fig[p] ?? "—") + "</b></td>").join("")}<td><b>${x.total}</b></td></tr>` : ""}</table></div>${RES == x.key && !ro ? form(x) : ""}</div>`;
-      })
-      .join("") || '<div class="muted">Nothing in this list.</div>'
-  }</div></div>`;
-}
-function fillRes(t) {
-  CFG.parties.forEach((p) => {
-    const e = $("#rf_" + p);
-    if (e) e.value = t[p] ?? "";
-  });
-}
-async function saveRes() {
-  const x = PUS_.items.find((z) => z.key == RES),
-    final = {};
-  CFG.parties.forEach((p) => {
-    const e = $("#rf_" + p);
-    if (e && e.value !== "") final[p] = parseInt(e.value, 10);
-  });
-  try {
-    await A.post("pus/resolve", { state: x.state, lga: x.lga, ward: x.ward, pu: x.pu, final, note: $("#rf_note").value, by: ME.room?.operator || ME.id });
-    toast("✅ Final result saved for PU " + x.pu);
-    RES = null;
-    loadPus();
-  } catch (e) {
-    toast("⚠️ " + e.message);
-  }
-}
-async function unRes(k) {
-  if (!confirm("Reopen this PU? It goes back to the informants' figures.")) return;
-  try {
-    await A.post("pus/unresolve", k);
-    loadPus();
-  } catch (e) {
-    toast("⚠️ " + e.message);
-  }
 }
 // ---------- dispatch / radio ----------
 function cardDispatch(rid, ro) {
@@ -911,12 +688,10 @@ async function loadAll(bg) {
       DATA.mkv = await A.get("watch/stats").catch(() => null);
     }
   }
-  // unchanged data: do not redraw the whole page (the slow part on weak phones and big elections)
+  // unchanged data: do not redraw the whole page (the slow part on weak phones and big operations)
   const sig = JSON.stringify([DATA.obs, DATA.inc, DATA.msg, DATA.con, DATA.units, DATA.rooms, DATA.radio, DATA.rctl, heavy ? DATA._h : 0]);
   if (bg && sig == LASTSIG) return;
   LASTSIG = sig;
-  if ($("#collSlot")) loadColl();
-  if (TAB == "res" && PUS_) loadPus();
   if (A.role == "room")
     A.get("me")
       .then((m) => (ME = m))
@@ -957,10 +732,9 @@ function render() {
   stackTables();
   mapMount();
   if (window.Wall) Wall.mount();
-  if ($("#collSlot") && DATA.collKey !== collKey()) loadColl();
 }
 // which door this is, in big letters, with one-tap links to the others — and no browser autofill from another portal
-const PORTALS = { cmd: ["COMMAND CENTER", "#1a365d", "/command/"], room: ["SITUATION ROOM", "#2b6cb0", "/room/"], obs: ["OBSERVER", "#38a169", "/observer/"], officer: ["COLLATION OFFICER", "#805ad5", "/officer/"] };
+const PORTALS = { cmd: ["COMMAND CENTER", "#1a365d", "/command/"], room: ["SITUATION ROOM", "#2b6cb0", "/room/"], obs: ["INFORMANT", "#38a169", "/observer/"], officer: ["OFFICER", "#805ad5", "/officer/"] };
 function portalBar(kind) {
   const [n, c] = PORTALS[kind];
   return `<div style="margin-bottom:12px"><span style="display:inline-block;background:${c};color:#fff;font-weight:700;letter-spacing:.06em;font-size:12px;padding:5px 12px;border-radius:14px">${n} · SIGN IN</span><div class="muted" style="font-size:12px;margin-top:8px">Not the right place? ${Object.entries(PORTALS).filter(([k]) => k != kind).map(([, [l, , h]]) => `<a href="${h}">${l.charAt(0) + l.slice(1).toLowerCase()}</a>`).join(" · ")}</div></div>`;
@@ -1118,15 +892,15 @@ async function scanLogin(kind, fill) {
 }
 const credText = (c) => [c.title, ...c.lines.map(([k, v]) => k + ": " + v), c.link ? "Sign-in link: " + c.link : ""].filter(Boolean).join("\n");
 // one credential: text + QR, with copy / print. c = { title, lines:[[label,value]], link, note }
-// delete informant codes made by mistake / twice (kept if they already hold results — revoke those instead)
+// delete informant codes made by mistake / twice (kept if they already hold incidents or media — revoke those instead)
 async function obsDelete(codes, unused) {
   const what = unused ? "every informant code of this room that no phone has ever signed in with" : codes.length == 1 ? "informant code " + codes[0] : codes.length + " informant codes";
-  if (!confirm("Delete " + what + "?\nCodes that already hold results or media are kept.")) return;
+  if (!confirm("Delete " + what + "?\nCodes that already hold incidents or media are kept.")) return;
   try {
     const r = await A.post("obs/delete", { codes, unused: !!unused });
-    if (!r.deleted && !unused && codes.length == 1 && r.kept[0] && /results or media/.test(r.kept[0].why) && A.role == "cmd" && ME.su) {
+    if (!r.deleted && !unused && codes.length == 1 && r.kept[0] && /incidents or media/.test(r.kept[0].why) && A.role == "cmd" && ME.su) {
       // the platform administrator may delete it anyway: a copy of everything it sent is kept in the vault first
-      const t = prompt("Informant " + codes[0] + " already holds results or media.\nDelete it anyway? A copy of everything it sent is kept in the vault.\n\nType the code to confirm:");
+      const t = prompt("Informant " + codes[0] + " already holds incidents or media.\nDelete it anyway? A copy of everything it sent is kept in the vault.\n\nType the code to confirm:");
       if (t !== codes[0]) return toast("Cancelled — nothing deleted.");
       await A.post("admin/obs/" + encodeURIComponent(codes[0]) + "/delete", { confirm: t });
       toast("🗑️ Informant deleted; a copy of its data is in the vault");
@@ -1155,7 +929,7 @@ async function officerCard(id) {
   w.id = "credm";
   w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
   w.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><span class="otag otag-${o.level}">${esc(o.tag)}</span> ${esc(o.title)}</h3></div>
-    ${row("Name", esc(o.name))}${row("Phone", o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">—</span>')}${row("Area", esc(area))}${row("Status", o.active ? '<span style="color:#2f855a">Active</span>' : '<span style="color:#c53030">Archived (cannot sign in)</span>')}${row("Figures confirmed / corrected", o.confirmed)}${row("Physical results entered", o.manual)}${row("Officer code", `<span class="mono">${esc(o.code)}</span>`)}${row("Passcode", o.passcode ? `<span class="mono">${esc(o.passcode)}</span>` : '<span class="muted">changed by the officer</span>')}
+    ${row("Name", esc(o.name))}${row("Phone", o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">—</span>')}${row("Area", esc(area))}${row("Status", o.active ? '<span style="color:#2f855a">Active</span>' : '<span style="color:#c53030">Archived (cannot sign in)</span>')}${row("Officer code", `<span class="mono">${esc(o.code)}</span>`)}${row("Passcode", o.passcode ? `<span class="mono">${esc(o.passcode)}</span>` : '<span class="muted">changed by the officer</span>')}
     ${o.passcode ? `<div style="text-align:center;margin:14px 0 6px">${qrSvg(card.link, 5)}</div><div class="muted" style="text-align:center;font-size:12px">Scan with the phone camera or the Officer app's <b>Scan QR</b> button.</div>` : ""}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${o.passcode ? '<button class="btn btn-primary" id="oc_c"><i class="fas fa-copy"></i> Copy</button><button class="btn btn-outline" id="oc_p"><i class="fas fa-print"></i> Print</button>' : ""}${mgr ? `<button class="btn btn-outline" id="oc_r">Reset passcode</button><button class="btn btn-outline" id="oc_a">${o.active ? "Archive" : "Restore"}</button>` : ""}${mgr || A.role == "room" ? `<button class="btn btn-danger" id="oc_d">Delete</button>` : ""}<button class="btn btn-outline" id="oc_x">Done</button></div></div>`;
   document.body.appendChild(w);
@@ -1210,7 +984,7 @@ function afterModal(fn) {
     }
   }, 400);
 }
-// every collation officer's sign-in in one list: copy it, print the QR sheets, or open one card
+// every officer's sign-in in one list: copy it, print the QR sheets, or open one card
 async function officerSheet() {
   let l;
   try {
@@ -1223,7 +997,7 @@ async function officerSheet() {
   const w = document.createElement("div");
   w.id = "credm";
   w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
-  w.innerHTML = `<div class="card" style="max-width:760px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><i class="fas fa-clipboard-check"></i> Officer sign-ins (${l.length})</h3></div>${l.length ? `<div style="overflow:auto"><table><tr><th>Level</th><th>Officer</th><th>Area</th><th>Code</th><th>Passcode</th><th></th></tr>${l.map((o, i) => `<tr><td><span class="otag otag-${o.level}">${esc(o.tag)}</span></td><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.phone || "")}</span></td><td>${esc([o.lga, o.ward].filter(Boolean).join(" › ") || o.state || "All states")}</td><td class="mono">${esc(o.code)}</td><td class="mono">${o.passcode ? esc(o.passcode) : '<span class="muted">changed</span>'}</td><td><button class="btn btn-sm btn-outline" data-i="${i}">Details</button></td></tr>`).join("")}</table></div>` : '<div class="muted">No collation officers yet. Name them when you create a Command Center, a Situation Room or informant codes.</div>'}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="osp"${l.length ? "" : " disabled"}><i class="fas fa-print"></i> Print all QR cards</button><button class="btn btn-outline" id="osc"${l.length ? "" : " disabled"}><i class="fas fa-copy"></i> Copy all</button><button class="btn btn-outline" id="osd">Close</button></div></div>`;
+  w.innerHTML = `<div class="card" style="max-width:760px;width:100%;margin:auto;max-height:96vh;overflow:auto"><div class="card-header"><h3><i class="fas fa-clipboard-check"></i> Officer sign-ins (${l.length})</h3></div>${l.length ? `<div style="overflow:auto"><table><tr><th>Level</th><th>Officer</th><th>Area</th><th>Code</th><th>Passcode</th><th></th></tr>${l.map((o, i) => `<tr><td><span class="otag otag-${o.level}">${esc(o.tag)}</span></td><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.phone || "")}</span></td><td>${esc([o.lga, o.ward].filter(Boolean).join(" › ") || o.state || "All states")}</td><td class="mono">${esc(o.code)}</td><td class="mono">${o.passcode ? esc(o.passcode) : '<span class="muted">changed</span>'}</td><td><button class="btn btn-sm btn-outline" data-i="${i}">Details</button></td></tr>`).join("")}</table></div>` : '<div class="muted">No officers yet. Name them when you create a Command Center, a Situation Room or informant codes.</div>'}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="osp"${l.length ? "" : " disabled"}><i class="fas fa-print"></i> Print all QR cards</button><button class="btn btn-outline" id="osc"${l.length ? "" : " disabled"}><i class="fas fa-copy"></i> Copy all</button><button class="btn btn-outline" id="osd">Close</button></div></div>`;
   document.body.appendChild(w);
   w.querySelector("#osd").onclick = () => w.remove();
   w.querySelector("#osp").onclick = () => printCreds("Officer sign-in sheets", l.map(card));
@@ -1288,8 +1062,8 @@ function tabShare() {
     shown = obs.filter((o) => !q || [o.code, o.name, o.lga, o.ward, o.pu, o.pu_name].join(" ").toLowerCase().includes(q)).slice(0, 300);
   window.SHSEL = window.SHSEL || new Set();
   return `<div class="dashboard-grid"><div class="card"><div class="card-header"><h3><i class="fas fa-share-nodes"></i> Share a live view</h3></div>
-    <div class="muted" style="margin-bottom:10px">Creates a <b>view-only</b> page — live collation, map and video of the informants you choose — for anyone who has the link <b>and</b> the passcode. Viewers can move between posts and feeds${CFG.lk ? ", and talk to an informant if you allow it" : ""}. They cannot change anything.</div>
-    <input class="fi" id="sh_l" placeholder="Name of this view (e.g. Kano Central – Party HQ)">
+    <div class="muted" style="margin-bottom:10px">Creates a <b>view-only</b> page — live map and video of the informants you choose — for anyone who has the link <b>and</b> the passcode. Viewers can move between posts and feeds${CFG.lk ? ", and talk to an informant if you allow it" : ""}. They cannot change anything.</div>
+    <input class="fi" id="sh_l" placeholder="Name of this view (e.g. Kano Central – Joint Task Force)">
     <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="all" ${window.SHALL !== false ? "checked" : ""} onchange="SHALL=true;render()"> All ${A.role == "room" ? "informants of this room" : "informants of this Command Center"} (new ones are included automatically)</label>
     <label class="muted" style="display:block;margin:6px 0"><input type="radio" name="sh_w" value="pick" ${window.SHALL === false ? "checked" : ""} onchange="SHALL=false;render()"> Only the informants I tick (${SHSEL.size} ticked)</label>
     ${window.SHALL === false ? `<input class="fi" placeholder="Search code, LGA, ward, post…" value="${esc(F.sq || "")}" onchange="F.sq=this.value;render()"><div style="max-height:240px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:6px;margin-bottom:10px">${shown.map((o) => `<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px"><input type="checkbox" ${SHSEL.has(o.code) ? "checked" : ""} onchange="this.checked?SHSEL.add('${o.code}'):SHSEL.delete('${o.code}')"><span class="mono">${esc(o.code)}</span><span class="muted">${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</span></label>`).join("") || '<div class="muted" style="padding:8px">No informants match.</div>'}</div>` : ""}
@@ -1470,7 +1244,7 @@ const toggleTheme = () => {
 
 
 // On a phone a many-column table becomes one card per row, each value labelled with its column (CSS does the layout;
-// this only copies the header text onto each cell). Wide tables such as the collation grid keep scrolling sideways.
+// this only copies the header text onto each cell). Wide tables keep scrolling sideways.
 function stackTables() {
   document.querySelectorAll(".view table").forEach((t) => {
     const rows = [...t.querySelectorAll("tr")],

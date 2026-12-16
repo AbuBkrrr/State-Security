@@ -29,7 +29,6 @@
     "pg": "^8.11.5",
     "qrcode-generator": "^1.5.2",
     "read-excel-file": "^5.8.8",
-    "vosk-browser": "^0.0.8",
     "ws": "^8.23.2"
   }
 }

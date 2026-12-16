@@ -9,7 +9,7 @@ The restricted dev container cannot compile an APK (Google's SDK/Maven hosts are
 ## What each app does
 
 - **Informant** — first launch asks for the **Command Center web address**, then the normal informant screen: enter the code from the Situation Room and a PIN (the code locks to the phone). GPS keeps running with the screen off.
-- **Situation Room** — enter the same address, then sign in with the room ID and passcode: the live map, collation and results in your hand.
+- **Situation Room** — enter the same address, then sign in with the room ID and passcode: the live map, incidents and messages in your hand.
 
 The small gear at the bottom-left changes the saved address later.
 

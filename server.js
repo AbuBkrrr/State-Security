@@ -1,7 +1,7 @@
 const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
 for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt"]) require("./src/routes/" + r);
-// front-end libraries are served from this PC (no CDN dependency on election day)
+// front-end libraries are served from this PC (no CDN dependency on operation day)
 const V = { maxAge: "7d", immutable: true };
 for (const [u, d] of [
   ["/vendor/leaflet", "leaflet/dist"],
@@ -12,7 +12,6 @@ for (const [u, d] of [
   app.use(u, express.static(path.join(__dirname, "node_modules", d), V));
 for (const [u, f] of [
   ["/vendor/livekit-client.umd.js", "livekit-client/dist/livekit-client.umd.js"],
-  ["/vendor/vosk.js", "vosk-browser/dist/vosk.js"],
   ["/vendor/qrcode.js", "qrcode-generator/qrcode.js"],
   ["/vendor/jsqr.js", "jsqr/dist/jsQR.js"],
   ["/vendor/read-excel-file.min.js", "read-excel-file/bundle/read-excel-file.min.js"],
@@ -87,7 +86,7 @@ const { server } = require("./src/ws");
     console.log((server instanceof https.Server ? "https" : "http") + "://0.0.0.0:" + PORT),
   );
 })();
-// one bad request or timer must never take the whole election server down; log it and keep serving
+// one bad request or timer must never take the whole server down; log it and keep serving
 process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e && e.stack ? e.stack : e));
 process.on("uncaughtException", (e) => console.error("uncaught exception:", e && e.stack ? e.stack : e));
 // finish in-flight requests and close the database cleanly when the service is stopped or restarted

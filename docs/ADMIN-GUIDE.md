@@ -8,8 +8,7 @@ other client.
 
 > Audience separation: you create and switch Command Centres on and off. You **cannot** see any
 > client's rooms, informants, photos or audit — that isolation is enforced in the database, by
-> design, for trust. The only thing that crosses between centres is **vote counts**, and only
-> between centres of the same state that you have left in the pool (section 2).
+> design, for trust. Nothing crosses between centres.
 
 ---
 
@@ -17,9 +16,9 @@ other client.
 
 | Level | Who | Logs in at | Creates |
 |---|---|---|---|
-| **Command Centre** | A client organisation (e.g. a party, an informant group) | `/command/` | Situation Rooms + operators |
+| **Command Centre** | A client organisation (e.g. a State Command, an agency) | `/command/` | Situation Rooms + operators |
 | **Situation Room** | An LGA / area supervisor | `/room/` | Informant codes |
-| **Informant** | A field agent at a post | the Android app or `/observer/` | reports (video, GPS, tallies, EC8A) |
+| **Informant** | A field agent at a post | the Android app or `/observer/` | reports (incidents, video, GPS) |
 
 You operate at the very top: you create the **Command Centres** themselves.
 
@@ -43,7 +42,7 @@ tabs the clients never see: **Command Centres**, **Marketing**, and **Locations*
 This is your main job. Go to the **Command Centres** tab.
 
 1. Under **New Command Centre**:
-   - **Name** — the client's name, e.g. `Kano State Command` or `Blue Party National`.
+   - **Name** — the client's name, e.g. `Kano State Command` or `NSCDC Kano`.
    - **State (optional)** — pick one to auto-fill that state's LGAs, wards and posts for the
      client. Leave blank for a multi-state client.
    - **First operator name** — *leave blank* and the system makes a unique one from the name
@@ -79,57 +78,37 @@ or you suspect it leaked.
 ### Changing the state a Command Centre is locked to
 
 In the **Command Centres** list, the **State** column is a drop-down for you only. A client whose
-Command Centre has a state sees that state fixed everywhere (room creation, search, collation) and
+Command Centre has a state sees that state fixed everywhere (room creation, search) and
 cannot change it. "— all states —" leaves it unlocked (as your own Main Command Centre is).
-
-### Pooling vote counts across Command Centres of the same state
-
-When several Command Centres share a state, **Global Collation** adds their vote counts together
-(state → LGA → ward → post), counting each post once and telling each client how much
-comes from "external informants". Situation Rooms get the same for their LGA: rooms covering the same
-LGA, in the same or different Command Centres, are added together. **Only vote counts are pooled** — never maps, video, audio, photos,
-informants or messages.
-
-The **Pool votes** tick-box in the Command Centres list controls this per centre (on by default for
-a centre that has a state). **Untick it for any client whose figures must stay private** — for
-example when two clients in the same state are competitors. A centre that is not pooled neither
-contributes to nor sees the state-wide total.
 
 ### Archiving and deleting (only you can)
 
 Clients can suspend or deactivate their own rooms, but **only the platform administrator can archive or
-delete** — Command Centres, Situation Rooms and election data.
+delete** — Command Centres, Situation Rooms and their data.
 
 - **Archive** (Command Centres tab → **Archive**, or **Archive** on a room) switches it off and hides it
-  everywhere (lists, collation, broadcasts). **Nothing is deleted.**
-- **Situation Rooms tab.** Besides your own Main Command Center's rooms, it lists the rooms of **every client Command Center** (centre name, room, area, status, informant count) with Archive / Delete, so a client's room is never hard to find. Only the room's details are shown here; its informants, maps and results stay inside the client's own Command Center.
+  everywhere (lists, maps, broadcasts). **Nothing is deleted.**
+- **Situation Rooms tab.** Besides your own Main Command Center's rooms, it lists the rooms of **every client Command Center** (centre name, room, area, status, informant count) with Archive / Delete, so a client's room is never hard to find. Only the room's details are shown here; its informants, maps and incidents stay inside the client's own Command Center.
 - **The Archive tab** (next to Command Centers) is where you find it all: **archived Command Centres**,
   **archived Situation Rooms** and **Stored records** (the copies kept when something was deleted or cleared).
-  Press **Review** on any of them to read its results right there — votes by party, every post with its
-  status and figures, and every informant with theirs. **Restore** brings an archived item back (then **Enable** /
+  Press **Review** on any of them to read its records right there — every post and every informant. **Restore** brings an archived item back (then **Enable** /
   activate it); **Delete** removes it for good (a stored copy is kept).
 - **Delete** removes things **with everything under them**, and asks you to **type the ID** to confirm:
   - deleting a **Command Centre** deletes **all its Situation Rooms and every informant** under them, its
     operators, messages and audit trail;
-  - deleting a **Situation Room** deletes **all its informants** and their results, photos and clips.
+  - deleting a **Situation Room** deletes **all its informants** and their incidents, photos and clips.
 - **Stored records.** Nothing collected is lost silently. Before anything is deleted or cleared, a full copy
-  — informants, tallies, results, EC8A records, incidents, radio, messages and audit — is saved to **Stored
+  — informants, incidents, radio, messages and audit — is saved to **Stored
   records** (Archive tab: **Review** it on screen or **Download** it as a file), and the photos, clips and radio audio are moved to
   the server's `archive` folder. They stay until you remove them on the server. Everything live is also in the
   database, which is backed up automatically (every 30 minutes by default).
 - **Rooms** (on a Command Centre row) opens that centre's rooms: archive, restore or delete any of them,
-  **Delete ALL rooms**, or **Clear data** (removes a room's informants and results but keeps the room).
-- **Clear all election data** empties a whole Command Centre of results and informants but keeps the centre, its
+  **Delete ALL rooms**, or **Clear data** (removes a room's informants and records but keeps the room).
+- **Clear all operational data** empties a whole Command Centre of informants and records but keeps the centre, its
   rooms and operators — handy after a demo or a rehearsal.
 - You cannot archive or delete your own Command Centre. **Rooms listed on your own Situation Rooms tab belong
   to your Main Command Centre**: deleting another Command Centre does not touch them — use **Delete** on a room
   there, or **Rooms → Delete ALL rooms** on the Main Command Centre row.
-
-### Your Global Collation covers every state
-
-On your own Global Collation tab the search lists **every state on the platform** and the totals add up all
-active Command Centres (vote counts only — never maps, video, audio or informant details). A switch limits it
-to your own centre.
 
 ### Turning a Command Centre off / on
 
@@ -138,7 +117,7 @@ their Situation Rooms are suspended — use this at the end of an engagement or 
 Click **Enable** to switch it back on. You cannot disable your own (`CC-MAIN`).
 
 > **Deleting:** there is deliberately no one-click "delete a Command Centre" button, so a client's
-> election record is never wiped by accident. Disabling is the safe, reversible equivalent. If a
+> record is never wiped by accident. Disabling is the safe, reversible equivalent. If a
 > client must be permanently removed, do it on the server with a database operation and a backup
 > first — ask your engineer.
 
@@ -161,7 +140,7 @@ client is scoped to it automatically.
 
 The **Marketing** tab is yours alone — it drives client acquisition.
 
-- **Tracking links** — type a label (e.g. `inec-kano`, `whatsapp-batch-1`) and copy the generated
+- **Tracking links** — type a label (e.g. `nscdc-kano`, `whatsapp-batch-1`) and copy the generated
   `…/pitch?ref=<label>` link. Share a different label with each person/channel.
 - **Opens** — total opens, **different devices**, **repeat opens (same device)**, unique visitors, today,
   by label and by day.
@@ -187,7 +166,7 @@ The public pitch page itself is at **`/pitch`** and the demo button opens your W
 ## 5. Your own live demo (for prospects)
 
 See **`DEMO-GUIDE.md`**. In short: run the system, `npm run seed:demo` fills a believable Kano
-election ("Kano State Command (Demo)") you can walk a client through, and re-running it resets the
+security operation ("Kano State Command (Demo)") you can walk a client through, and re-running it resets the
 demo. It never touches real client data.
 
 ---
@@ -247,7 +226,7 @@ If a client asks "can two of us watch the same informant at once?" — **yes**. 
 streams once and everyone authorised in that command/room sees the same live feed simultaneously,
 can talk back, and can push it to an external broadcast via **Restream**. Nothing extra to configure
 as long as LiveKit is running (it is, in the standard deployment). For people **outside** the client's
-team, the client uses **Share Live View**: a view-only page (collation, map, video, optional talk-back)
+team, the client uses **Share Live View**: a view-only page (map, video, optional talk-back)
 opened with a link and a passcode — see the operator manual, section 5a.
 
 ---
@@ -261,5 +240,5 @@ opened with a link and a passcode — see the operator manual, section 5a.
 - See platform-wide Marketing and Leads.
 - Set the platform name and your own security.
 
-Everything *inside* a Command Centre — rooms, informants, results — is the client's to run, with the
+Everything *inside* a Command Centre — rooms, informants, incidents — is the client's to run, with the
 operator guide below.

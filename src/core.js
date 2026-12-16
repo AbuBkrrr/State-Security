@@ -261,7 +261,7 @@ app.use((req, res, next) => {
 app.disable("x-powered-by"); // don't advertise the framework
 // Content-Security-Policy. Scripts/styles load only from our own origin (an injected <script src=evil>
 // is blocked), framing/objects/base-tag/forms are locked down, and the few external needs are named:
-// map tiles (img https:), Google Fonts (pitch page), LiveKit/WS (connect wss:), the Vosk worker (blob:).
+// map tiles (img https:), Google Fonts (pitch page), LiveKit/WS (connect wss:), workers (blob:).
 // Inline scripts/handlers and inline styles are used throughout the UI, so those keep 'unsafe-inline';
 // user-supplied text is still HTML-escaped at render. Override or relax with CSP=... / CSP_OFF=1.
 const CSP =
@@ -276,7 +276,7 @@ const CSP =
     "media-src 'self' blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:", // wasm-unsafe-eval: Vosk offline STT (WebAssembly)
+    "script-src 'self' 'unsafe-inline' blob:",
     "worker-src 'self' blob:",
     "connect-src 'self' https: wss:",
     "frame-src 'self'",

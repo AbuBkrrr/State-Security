@@ -120,7 +120,7 @@ app.get(
 // own licensed, official device or registry; this records its RESULT and ties it to the stop, so a
 // "mismatch" is documented and the wrong person is released, not held. No biometric matching is
 // performed here, and no identity database is queried from this app.
-const DOCT = ["NIN", "Driver's Licence", "Voter's Card", "Passport", "Other"],
+const DOCT = ["NIN", "Driver's Licence", "Passport", "Other"],
   METHOD = ["Official registry / device", "Thumbprint (1:1 on official device)", "Document inspection", "Licensed provider check"],
   RESULT = ["confirmed", "mismatch", "unable"];
 app.post(

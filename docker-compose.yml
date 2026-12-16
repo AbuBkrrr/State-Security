@@ -38,14 +38,12 @@ services:
       DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/collation
       JWT_SECRET: ${JWT_SECRET}
       COMMAND_PASSCODE: ${COMMAND_PASSCODE}
-      PARTIES: ${PARTIES}
       TURN_HOST: ${DOMAIN}
       TURN_SECRET: ${TURN_SECRET}
       LIVEKIT_URL: wss://${DOMAIN}/lk
       LIVEKIT_INTERNAL_URL: http://livekit:7880
       LIVEKIT_API_KEY: ${LK_KEY}
       LIVEKIT_API_SECRET: ${LK_SECRET}
-      STT_URL: ${STT_URL:-}
       GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-}
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}

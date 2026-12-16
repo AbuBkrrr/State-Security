@@ -1,7 +1,7 @@
 #!/bin/sh
 # Assembles mobile/www from one of the web apps so Capacitor can bundle it. The Android app ships the
 # UI and talks to the Command Center server (chosen on first launch) for API, WebSocket, LiveKit video,
-# maps and the Vosk model.
+# and maps.
 #
 # Usage:  sh build-www.sh [observer|room|officer]      (default: observer)
 set -e
@@ -24,9 +24,8 @@ lbl = sys.argv[1]; p = "www/index.html"
 s = open(p).read().replace("__LABEL__", lbl).replace("__APP__", sys.argv[2])   # read first, then truncate+write
 open(p, "w").write(s)
 PY
-cp "$ROOT/public/shared/ui.js" "$ROOT/public/shared/scan.js" "$ROOT/public/shared/wall.js" "$ROOT/public/shared/style.css" "$ROOT/public/shared/fonts.css" "$ROOT/public/shared/fa-lite.css" "$ROOT/public/shared/fa-lite.woff2" "$ROOT/public/shared/fa-brands-lite.woff2" www/shared/
+cp "$ROOT/public/shared/ui.js" "$ROOT/public/shared/wall.js" "$ROOT/public/shared/style.css" "$ROOT/public/shared/fonts.css" "$ROOT/public/shared/fa-lite.css" "$ROOT/public/shared/fa-lite.woff2" "$ROOT/public/shared/fa-brands-lite.woff2" www/shared/
 cp "$ROOT/node_modules/livekit-client/dist/livekit-client.umd.js" www/vendor/livekit-client.umd.js
-cp "$ROOT/node_modules/vosk-browser/dist/vosk.js" www/vendor/vosk.js
 cp "$ROOT/node_modules/read-excel-file/bundle/read-excel-file.min.js" www/vendor/read-excel-file.min.js
 cp "$ROOT/node_modules/qrcode-generator/qrcode.js" www/vendor/qrcode.js
 cp "$ROOT/node_modules/jsqr/dist/jsQR.js" www/vendor/jsqr.js

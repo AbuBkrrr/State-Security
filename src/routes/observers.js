@@ -60,7 +60,7 @@ app.post(
     res.json({ code });
   }),
 );
-// ---- bulk: several LGAs / wards / polling units at once, N observers per unit (names can be added later) ----
+// ---- bulk: several LGAs / wards / posts at once, N observers per unit (names can be added later) ----
 const puNorm = (v) => String(v || "").split(/[\/-]/).pop().replace(/\D/g, "").padStart(3, "0");
 app.post(
   "/api/room/obs/bulk",
@@ -69,17 +69,17 @@ app.post(
     const b = req.body || {},
       per = Math.min(5, Math.max(1, parseInt(b.per, 10) || 2)),
       units = Array.isArray(b.units) ? b.units.slice(0, 3000) : [];
-    if (!units.length) return res.status(400).json({ error: "Choose at least one polling unit" });
+    if (!units.length) return res.status(400).json({ error: "Choose at least one post" });
     const [rm] = await q("select state,scope from rooms where id=$1", [req.u.id]),
       sc = String(rm?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean),
       st = rm?.state;
     if (!STATES.includes(st)) return res.status(400).json({ error: "This room has no state" });
     const lgas = [...new Set(units.map((u) => String(u.lga || "")))];
     if (sc.length && lgas.some((l) => !sc.includes(l.trim().toLowerCase()))) return res.status(403).json({ error: "This room covers " + rm.scope + " only" });
-    // every unit must exist in the state's polling-unit list; its registered voters and name come from there
+    // every unit must exist in the state's list of posts; its name comes from there
     const known = new Map((await q("select lga,ward,pu,reg,name from locations where state=$1 and lga=any($2)", [st, lgas])).map((r) => [[r.lga, r.ward, r.pu].join("|"), r]));
     const bad = units.find((u) => !known.has([u.lga, u.ward, u.pu].join("|")));
-    if (bad) return res.status(400).json({ error: "Not a polling unit of " + st + ": " + [bad.lga, bad.ward, bad.pu].join(" / ") });
+    if (bad) return res.status(400).json({ error: "Not a post of " + st + ": " + [bad.lga, bad.ward, bad.pu].join(" / ") });
     {
       const O = require("./officers");
       if (await O.required()) {
@@ -136,7 +136,7 @@ app.post(
        select t.c,$2,'',$3,t.l,t.w,t.p,t.r,t.n from unnest($1::text[],$4::text[],$5::text[],$6::text[],$7::int[],$8::text[]) as t(c,l,w,p,r,n)`,
       [codes, req.u.id, st, want.map((w) => w.u.lga), want.map((w) => w.u.ward), want.map((w) => puNorm(w.u.pu)), want.map((w) => +w.r.reg || 500), want.map((w) => w.r.name || null)],
     );
-    aud(req.u.id, "Generated " + codes.length + " informant codes in bulk (" + units.length + " polling units)");
+    aud(req.u.id, "Generated " + codes.length + " informant codes in bulk (" + units.length + " posts)");
     res.json({ created: want.map((w, i) => ({ code: codes[i], lga: w.u.lga, ward: w.u.ward, pu: puNorm(w.u.pu), pu_name: w.r.name || "", reg: +w.r.reg || 500 })), skipped, officers: offs });
   }),
 );
