@@ -304,7 +304,7 @@ function mapMount() {
     mgrp.clearLayers();
     // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of informants
     const pts = [],
-      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d" },
+      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20" },
       ic = (c) => ({ radius: 7, weight: 3, color: COL[c], fillColor: "#fff", fillOpacity: 1, renderer: cv });
     MS.l.forEach((o) => {
       if (o.lat == null) return;
@@ -337,10 +337,19 @@ function mapMount() {
         L.circle([i.lat, i.lng], { color: "#e53e3e", fillOpacity: 0.1, radius: 800 }).addTo(mgrp);
         pts.push([i.lat, i.lng]);
       });
-    (MS.units || []).forEach((u) =>
+    (MS.units || []).filter((u) => u.lat != null).forEach((u) =>
       L.circleMarker([u.lat, u.lng], ic("blue"))
         .addTo(mgrp)
         .bindPopup("<b>🔵 " + esc(u.name) + "</b><br>" + u.st),
+    );
+    // field officers (purple) and predicted hotspots (orange rings)
+    (MS.off || []).filter((o) => o.lat != null && o.duty == "on").forEach((o) =>
+      L.circleMarker([o.lat, o.lng], ic(o.live ? "purple" : "grey"))
+        .addTo(mgrp)
+        .bindPopup(`<b>👮 ${esc((o.rank ? o.rank + " " : "") + o.name)}</b><br>${esc(o.unit || "")} · ${esc(o.avail || "")}<br><a href="#" onclick="officerProfile(${o.id});return false">Profile</a>`),
+    );
+    (MS.hot || []).forEach((h) =>
+      L.circle([h.lat, h.lng], { radius: 2500, color: "#dd6b20", weight: 2, fillOpacity: 0.12, renderer: cv }).addTo(mgrp).bindPopup("<b>🔥 Hotspot: " + esc(h.lga) + "</b><br>Risk " + h.risk + "%"),
     );
     if (MS.rooms)
       DATA.rooms.forEach((r) => {

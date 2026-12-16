@@ -29,7 +29,7 @@ async function hotspots(scope) {
     accuracy: acc,
     sample: last7.length,
     trend,
-    advice: trend > 15 ? "+" + Math.min(100, trend) + "% patrols recommended in the top hotspots" : trend < -15 ? "Activity falling: keep current patrols" : "Keep current patrols",
+    advice: rows.filter((x) => x.age < 30).length < 10 ? "Too few incidents yet for a trend" : trend > 15 ? "+" + Math.min(100, trend) + "% patrols recommended in the top hotspots" : trend < -15 ? "Activity falling: keep current patrols" : "Keep current patrols",
   };
 }
 

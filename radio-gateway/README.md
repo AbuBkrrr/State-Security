@@ -91,3 +91,74 @@ For many analog channels on one dongle, use trunk-recorder's conventional mode (
 | Mini PC (Intel N100) or Raspberry Pi 4/5 | runs the recorder and uploader |
 | Powered USB hub + UPS | survives power cuts |
 | Wired network | to reach the server |
+
+---
+
+## P25 / TETRA / DMR / analog radio gateway (two-way): `ptt-bridge.js`
+
+Connects your existing radio network to the State Security push-to-talk channel, **both ways**:
+
+- **Radio → system:** a call heard on the radio is recorded and posted to the Situation Room's channel. The Command Center, the room and the officer apps hear it, and it is kept in the radio log.
+- **System → radio:** when anyone talks on the channel (dashboard, officer app, informant app), the gateway keys the radio and plays it on air, so every handset on the talkgroup hears it.
+
+It works with any radio system because it uses a **donor radio**: an ordinary P25, TETRA, DMR or analog radio (handset or mobile) that is registered on your network and set to the talkgroup you want to bridge. Encryption, trunking and registration stay inside the radio, exactly as for any user. (For a console-level link without a donor radio, P25 ISSI / DFSI or a TETRA ISI / PEI gateway from your radio vendor can post calls to the same channel through the same interface this program uses: `POST /api/ptt/clip` with the `X-Gateway-Key` header, and the `/ws?gk=` socket for outgoing calls. Ask the vendor for that interface.)
+
+### What you need
+
+| Part | Example | Approx. |
+|---|---|---|
+| Donor radio on the talkgroup | Motorola APX / XTS (P25), Sepura / Hytera / Motorola MTP (TETRA), any DMR or analog radio | you have it |
+| Radio interface with a USB sound card and PTT | CM108/CM119 board ("AllStar / RIM-Lite" type), or a USB sound card + PTT cable | ₦25,000–₦90,000 |
+| Accessory cable for that radio model | speaker out, mic in, PTT, ground (and COS if the radio has it) | ₦10,000–₦30,000 |
+| Small Linux PC | Raspberry Pi 4/5 or any mini PC, with internet | ₦60,000–₦150,000 |
+| Power | radio charger / 12 V supply and UPS | |
+
+### Install (on the gateway PC)
+
+```bash
+sudo apt install -y nodejs alsa-utils ffmpeg python3-serial
+```
+
+Copy the `radio-gateway` folder to the PC. In the Situation Room dashboard open **Radio → Gateway key** and copy the key (`GW.SR-…`).
+
+### Set up
+
+1. Plug in the interface and find the sound card: `arecord -l` (e.g. card 1 → `plughw:1,0`).
+2. Set the receive level: `AUDIO_IN=plughw:1,0 node ptt-bridge.js --levels`, talk on another radio, and note the level shown during speech. Use a value a little below it as `VOX_LEVEL`. If the radio has a squelch/COS output wired to a GPIO, use `COS=gpio COS_GPIO=<n>` instead.
+3. Check transmit: `AUDIO_OUT=plughw:1,0 KEYING=cm108 node ptt-bridge.js --test` — the radio must key up and another radio must hear a tone. Adjust the interface's output level so the tone is clear but not distorted.
+4. Run it:
+
+```bash
+SERVER=https://command.statesecurity.com.ng \
+GATEWAY_KEY=GW.SR-KN-ABC.xxxxxxxx \
+AUDIO_IN=plughw:1,0 AUDIO_OUT=plughw:1,0 \
+KEYING=cm108 VOX_LEVEL=900 \
+SYSTEM=TETRA NAME="Kano TETRA" TALKGROUP=101 FREQ="380.1125 MHz" \
+node ptt-bridge.js
+```
+
+Keying options: `cm108` (most interface boards), `gpio` (`PTT_GPIO=17` on a Raspberry Pi through a transistor/relay), `serial` (`SERIAL=/dev/ttyUSB0`, RTS/DTR cables), `vox` (the radio keys itself on audio), `cmd` (`KEY_ON` / `KEY_OFF` shell commands for anything else).
+
+5. Keep it running after a reboot (systemd):
+
+```ini
+# /etc/systemd/system/ss-radio.service
+[Unit]
+Description=State Security radio gateway
+After=network-online.target
+[Service]
+WorkingDirectory=/opt/radio-gateway
+EnvironmentFile=/opt/radio-gateway/gateway.env
+ExecStart=/usr/bin/node ptt-bridge.js
+Restart=always
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now ss-radio
+```
+
+The gateway reports every 20 seconds; the Command Center's **Overview → Radio** panel and **Platform → System health** show it as online with its system, talkgroup and keying. It is half duplex like a radio (it never transmits while receiving), it never sends a call back to where it came from, and calls recorded while the internet is down are kept in `pending/` and sent when it returns.
+
+**Legal:** transmit only on networks and talkgroups your organization is licensed to use, with the network operator's approval for the donor radio.

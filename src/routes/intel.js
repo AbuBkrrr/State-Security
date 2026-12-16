@@ -269,9 +269,13 @@ app.post(
 );
 app.get(
   "/api/watchlist/:id/photo",
-  auth("cmd", "room", "officer"),
+  auth("cmd", "room", "officer", "citizen", "obs"),
   h(async (req, res) => {
-    const [w] = await q("select photo from watchlist where id=$1", [+req.params.id]);
+    // the public (citizen / informant apps) sees only the photo of an active entry that carries a bounty
+    const pub = req.u.role == "citizen" || req.u.role == "obs";
+    const [w] = pub
+      ? await (req.u.role == "citizen" ? qsys : q)("select photo from watchlist where id=$1 and status='active' and bounty>0", [+req.params.id])
+      : await q("select photo from watchlist where id=$1", [+req.params.id]);
     const m = String(w?.photo || "").match(/^data:(image\/[a-z]+);base64,(.+)$/);
     if (!m) return res.sendStatus(404);
     res.type(m[1]).send(Buffer.from(m[2], "base64"));

@@ -3,115 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Report an incident — State Security</title>
-<meta name="description" content="Report an incident to State Security. Your report reaches the command centre covering your area.">
+<title>Citizen · State Security</title>
+<meta name="description" content="Report an incident to State Security, get safety alerts for your area, and earn rewards for tips that help.">
+<link rel="stylesheet" href="/shared/fa-lite.css">
+<link rel="stylesheet" href="/shared/style.css">
 <style>
-  :root{--navy:#0a1322;--navy2:#0f1d33;--gold:#edc050;--blue:#2b6cb0;--ink:#eaf0f8;--muted:#9fb0c7;--line:rgba(237,192,80,.25);--red:#e53e3e}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--navy);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:6px}
-  .brand .s{width:30px;height:30px;border-radius:8px;background:var(--gold);color:#1a1300;display:grid;place-items:center;font-weight:800}
-  h1{font-size:26px;margin:16px 0 4px}
-  .muted{color:var(--muted);font-size:14px}
-  label{display:block;font-size:13px;color:var(--muted);margin:16px 0 6px;font-weight:600}
-  input,select,textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--navy2);color:#fff;font-size:15px;font-family:inherit}
-  textarea{min-height:110px;resize:vertical}
-  .row{display:flex;gap:10px}
-  .row>*{flex:1}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:12px;font-weight:700;font-size:16px;border:0;cursor:pointer;margin-top:20px}
-  .btn-go{background:var(--gold);color:#1a1300}
-  .btn-sos{background:var(--red);color:#fff}
-  .types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-  .type{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:var(--navy2);text-align:center;font-size:14px;cursor:pointer}
-  .type.on{border-color:var(--gold);background:rgba(237,192,80,.12);color:var(--gold);font-weight:700}
-  .note{font-size:12px;color:var(--muted);margin-top:8px}
-  .ok{background:rgba(56,161,105,.14);border:1px solid #38a169;border-radius:12px;padding:18px;text-align:center;margin-top:18px;display:none}
-  .err{color:#fc8181;font-size:13px;min-height:16px;margin-top:10px}
-  .loc{font-size:12px;color:var(--muted);margin-top:6px}
-  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+  body{padding:0;background:#eef2f6;display:block}
+  .wrap{max-width:620px;margin:0 auto;padding:16px 14px 96px;display:flex;flex-direction:column;gap:14px}
+  .hero{background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;border-radius:16px;padding:18px}
+  .hero h1{font-size:20px;margin:0}.hero p{opacity:.85;font-size:13px;margin-top:4px}
+  label{display:block;font-size:13px;color:#4a6a8b;margin:12px 0 6px;font-weight:600}
+  .types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .type{padding:10px 6px;border-radius:12px;border:1px solid #e2e8f0;background:#f7fafc;text-align:center;font-size:13px;cursor:pointer;font-weight:600;color:#1a365d}
+  .type.on{border-color:#2b6cb0;background:#ebf4ff;color:#2b6cb0}
+  .fi{margin-bottom:0}
+  textarea.fi{min-height:100px;resize:vertical;font-family:inherit}
+  .row2{display:flex;gap:10px}.row2>*{flex:1;min-width:0}
+  .big{width:100%;padding:15px;font-size:16px;margin-top:14px}
+  .bot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:4px;padding:6px;z-index:9200;max-width:620px;margin:auto}
+  .bot button{flex:1;border:0;background:transparent;color:#4a6a8b;font:600 11px Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:10px;cursor:pointer}
+  .bot button.on{background:#1a365d;color:#fff}.bot i{font-size:17px}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs div{background:#edf2f7;border-radius:8px;padding:6px 10px;font-size:12px}
+  .al{border-radius:12px;padding:12px 14px;border-left:5px solid #d69e2e;background:#fffaf0}.al.red{border-color:#e53e3e;background:#fff5f5}.al.info{border-color:#3182ce;background:#ebf8ff}
+  .al b{color:#1a365d}.al div{font-size:13px;color:#4a5568;margin-top:2px}
+  .bty{display:flex;gap:12px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff}
+  .bty img{width:70px;height:70px;object-fit:cover;border-radius:10px;background:#edf2f7}
+  #themeBtn{bottom:74px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="brand"><span class="s">🛡</span> State Security</div>
-  <h1>Report an incident</h1>
-  <p class="muted">Your report goes straight to the command centre covering your area. In immediate danger, call your local emergency number first.</p>
-
-  <form id="f" onsubmit="return submitReport(event)">
-    <label>What is happening?</label>
-    <div class="types" id="types"></div>
-
-    <label for="state">State</label>
-    <select id="state" required><option value="">Select your state…</option></select>
-
-    <div class="row">
-      <div><label for="lga">LGA / area (optional)</label><input id="lga" placeholder="e.g. Dala"></div>
-    </div>
-
-    <label for="note">Describe it</label>
-    <textarea id="note" required placeholder="What is happening, where exactly, who is involved…"></textarea>
-
-    <div class="row">
-      <div><label for="name">Your name (optional)</label><input id="name" autocomplete="name" placeholder="Anonymous"></div>
-      <div><label for="phone">Phone (optional)</label><input id="phone" inputmode="tel" autocomplete="tel" placeholder="So they can call back"></div>
-    </div>
-
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);margin-top:16px"><input type="checkbox" id="useloc" style="width:auto" onchange="toggleLoc()"> Share my current location</label>
-    <div class="loc" id="locmsg"></div>
-
-    <button type="submit" class="btn btn-go" id="go">Send report</button>
-    <div class="err" id="err"></div>
-  </form>
-
-  <div class="ok" id="ok">
-    <div style="font-size:30px">✅</div>
-    <div style="font-weight:700;margin:8px 0 4px">Report sent</div>
-    <div class="muted">Thank you. The command centre covering your area has it. If you left a number they may call you back.</div>
-    <button class="btn btn-go" onclick="location.reload()" style="margin-top:16px">Send another</button>
-  </div>
-
-  <footer>State Security · reports are handled in confidence</footer>
-</div>
-
+<a href="#main" class="skip">Skip to content</a>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="wrap" id="main"></div>
+<nav class="bot" id="bot" aria-label="Sections"></nav>
+<script src="/shared/a11y.js"></script>
 <script>
-  var TYPES=["Emergency","Crime in progress","Suspicious activity","Missing person","Accident","Complaint about an officer","Other"];
-  var picked="Emergency", coords=null;
-  var tc=document.getElementById("types");
-  TYPES.forEach(function(t){
-    var d=document.createElement("div");d.className="type"+(t==picked?" on":"");d.textContent=t;
-    d.onclick=function(){picked=t;[].forEach.call(tc.children,function(c){c.classList.toggle("on",c.textContent==t)});};
-    tc.appendChild(d);
-  });
-  fetch("/api/citizen/states").then(function(r){return r.json()}).then(function(j){
-    var s=document.getElementById("state");(j.states||[]).forEach(function(st){var o=document.createElement("option");o.value=o.textContent=st;s.appendChild(o);});
-  }).catch(function(){});
-  function toggleLoc(){
-    var m=document.getElementById("locmsg");
-    if(!document.getElementById("useloc").checked){coords=null;m.textContent="";return;}
-    if(!navigator.geolocation){m.textContent="Location not available on this device.";return;}
-    m.textContent="Getting your location…";
-    navigator.geolocation.getCurrentPosition(function(p){coords={lat:p.coords.latitude,lng:p.coords.longitude};m.textContent="📍 Location attached.";},
-      function(){m.textContent="Could not get location — you can still send the report.";document.getElementById("useloc").checked=false;},{enableHighAccuracy:true,timeout:8000});
+const $ = (s) => document.querySelector(s), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const naira = (n) => "₦" + Number(n || 0).toLocaleString();
+let tt; function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),3800);}
+const TYPES = [["Emergency","triangle-exclamation"],["Crime in progress","person-running"],["Robbery","mask"],["Kidnap","user-lock"],["Fire","fire"],["Accident","car-burst"],["Fight","hand-fist"],["Burglary","house-crack"],["Suspicious activity","eye"],["Missing person","person-circle-question"],["Traffic","traffic-light"],["Complaint about an officer","user-shield"],["Other","ellipsis"]];
+const S = { tok: localStorage.getItem("czt"), me: null, view: "home", picked: "Emergency", coords: null, media: [], states: [], com: null, reps: null, bty: null, earn: null, banks: null };
+async function api(p, o = {}) {
+  const h = { ...(S.tok ? { Authorization: "Bearer " + S.tok } : {}), ...(o.headers || {}) };
+  let b = o.body;
+  if (b && !(b instanceof Blob) && typeof b == "object") { b = JSON.stringify(b); h["Content-Type"] = "application/json"; }
+  const r = await fetch("/api/" + p, { method: o.method || (b ? "POST" : "GET"), headers: h, body: b });
+  const j = (r.headers.get("content-type") || "").includes("json") ? await r.json() : await r.blob();
+  if (r.status == 401 && S.tok && !p.startsWith("login")) { signOut(true); throw new Error("Please sign in again"); }
+  if (!r.ok) throw new Error(j.error || (r.status == 429 ? "Too many tries — wait a minute" : r.statusText));
+  return j;
+}
+function signOut(quiet) { S.tok = null; S.me = null; localStorage.removeItem("czt"); if (!quiet) { toast("Signed out"); draw(); } }
+async function signIn() {
+  try {
+    const r = await api("login/citizen", { body: { phone: $("#si_p").value, pass: $("#si_w").value } });
+    S.tok = r.token; localStorage.setItem("czt", r.token); S.me = r.citizen; S.view = "home"; toast("👋 Welcome, " + (r.citizen.name || "")); load();
+  } catch (e) { toast("❌ " + e.message); }
+}
+async function load() {
+  if (S.tok) S.me = await api("citizen/me").catch(() => null);
+  const st = S.me?.state || localStorage.getItem("cz_state") || "";
+  S.com = await api("public/community?" + new URLSearchParams({ state: st, lga: S.me?.lga || "" })).catch(() => null);
+  if (S.me) {
+    [S.reps, S.bty, S.earn] = await Promise.all([api("citizen/my-reports").catch(() => []), api("bounties").catch(() => []), api("earnings").catch(() => null)]);
   }
-  function submitReport(e){
-    e.preventDefault();
-    var err=document.getElementById("err");err.textContent="";
-    var body={type:picked,state:document.getElementById("state").value,lga:document.getElementById("lga").value,
-      note:document.getElementById("note").value,name:document.getElementById("name").value,phone:document.getElementById("phone").value};
-    if(coords){body.lat=coords.lat;body.lng=coords.lng;}
-    if(!body.state){err.textContent="Please choose your state.";return false;}
-    if(!body.note.trim()){err.textContent="Please describe what is happening.";return false;}
-    var go=document.getElementById("go");go.disabled=true;go.textContent="Sending…";
-    fetch("/api/citizen/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
-      .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
-      .then(function(x){
-        if(!x.ok){throw new Error(x.j.error||"Could not send");}
-        document.getElementById("f").style.display="none";document.getElementById("ok").style.display="block";
-      })
-      .catch(function(ex){err.textContent="⚠️ "+ex.message;go.disabled=false;go.textContent="Send report";});
-    return false;
+  draw(); flushQueue();
+}
+// ---- reports, with an offline queue (sent automatically when the connection returns) ----
+const Q = () => JSON.parse(localStorage.getItem("cz_q") || "[]");
+async function flushQueue() {
+  const q = Q(); if (!q.length || !navigator.onLine) return;
+  const left = [];
+  for (const b of q) { try { await api("citizen/report", { body: b }); } catch (e) { if (!/valid|describe/i.test(e.message)) left.push(b); } }
+  localStorage.setItem("cz_q", JSON.stringify(left));
+  if (q.length > left.length) toast("📤 " + (q.length - left.length) + " saved report(s) sent");
+}
+addEventListener("online", flushQueue);
+function pickType(t) { S.picked = t; document.querySelectorAll(".type").forEach((d) => d.classList.toggle("on", d.dataset.t == t)); }
+function loc() {
+  const m = $("#locmsg");
+  if (!$("#useloc").checked) { S.coords = null; m.textContent = ""; return; }
+  if (!navigator.geolocation) { m.textContent = "Location is not available on this device."; return; }
+  m.textContent = "Getting your location…";
+  navigator.geolocation.getCurrentPosition((p) => { S.coords = { lat: p.coords.latitude, lng: p.coords.longitude }; m.textContent = "📍 Location attached."; },
+    () => { m.textContent = "Could not get your location — you can still send the report."; $("#useloc").checked = false; }, { enableHighAccuracy: true, timeout: 8000 });
+}
+function addMedia(video) {
+  const i = document.createElement("input"); i.type = "file"; i.accept = video ? "video/*" : "image/*"; i.capture = "environment";
+  i.onchange = async () => {
+    const f = i.files[0]; if (!f) return;
+    if (f.size > 40e6) return toast("That file is over 40 MB — record a shorter clip");
+    toast("⬆️ Uploading " + Math.round(f.size / 1024) + " KB…");
+    try { const r = await api("citizen/media", { method: "POST", body: f, headers: { "Content-Type": f.type || "image/jpeg" } }); S.media.push({ ...r, name: f.name }); drawMedia(); toast("✅ Attached"); }
+    catch (e) { toast("❌ " + e.message); }
+  };
+  i.click();
+}
+function drawMedia() { const t = $("#thumbs"); if (t) t.innerHTML = S.media.map((m, i) => `<div>${m.mime.startsWith("video") ? "🎥" : "📷"} ${esc(m.name.slice(0, 18))} <a href="#" onclick="S.media.splice(${i},1);drawMedia();return false" aria-label="Remove">✕</a></div>`).join(""); }
+async function send(e) {
+  e.preventDefault();
+  const b = { type: S.picked, state: $("#state").value, lga: $("#lga").value, note: $("#note").value, name: $("#name")?.value || S.me?.name || "", phone: $("#phone")?.value || S.me?.phone || "", media: S.media.map(({ id, mime }) => ({ id, mime })) };
+  if (S.coords) Object.assign(b, S.coords);
+  if (!b.state) return toast("Please choose your state"), false;
+  if (!b.note.trim()) return toast("Please describe what is happening"), false;
+  localStorage.setItem("cz_state", b.state);
+  const go = $("#go"); go.disabled = true; go.textContent = "Sending…";
+  try { await api("citizen/report", { body: b }); S.media = []; S.view = "sent"; draw(); load(); }
+  catch (ex) {
+    if (!navigator.onLine || /fetch|network/i.test(ex.message)) { localStorage.setItem("cz_q", JSON.stringify([...Q(), b])); S.view = "sent"; S.queued = 1; draw(); }
+    else { toast("⚠️ " + ex.message); go.disabled = false; go.textContent = "Send report"; }
   }
+  return false;
+}
+// ---- bounty hunt ----
+async function tip(id, label) {
+  const note = prompt("You saw “" + label + "”. Where and when? (Do not approach — just tell us.)"); if (!note) return;
+  const c = await new Promise((r) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => r(p.coords), () => r(null), { timeout: 7000 }) : r(null));
+  try { await api("bounties/" + id + "/tip", { body: { note, lat: c?.latitude, lng: c?.longitude } }); toast("✅ Tip sent. If it leads to an arrest, the bounty is yours."); load(); }
+  catch (e) { toast("❌ " + e.message); }
+}
+async function saveAcct() {
+  const sel = $("#bk"), o = sel.options[sel.selectedIndex];
+  try { await api("earnings/account", { body: { bank: o.text, bank_code: o.value, account_no: $("#an").value, account_name: $("#am").value } }); toast("✅ Bank account saved"); load(); }
+  catch (e) { toast("❌ " + e.message); }
+}
+async function saveMe() {
+  try { await api("citizen/me", { body: { name: $("#p_n").value, email: $("#p_e").value, nin: $("#p_i").value, state: $("#p_s").value, lga: $("#p_l").value, address: $("#p_a").value } }); toast("✅ Saved"); load(); }
+  catch (e) { toast("❌ " + e.message); }
+}
+const card = (ic, t, b, r) => `<section class="card"><div class="card-header"><h3><i class="fas fa-${ic}"></i> ${t}</h3>${r || ""}</div>${b}</section>`;
+const ST = { new: ["Received", "a"], seen: ["Seen", "b"], dispatched: ["Officers sent", "b"], closed: ["Closed", "g"], resolved: ["Resolved", "g"] };
+function draw() {
+  const me = S.me, c = S.com || { alerts: [], news: [], contacts: {} };
+  const stOpts = (v) => `<option value="">Select state…</option>` + S.states.map((s) => `<option ${s == v ? "selected" : ""}>${esc(s)}</option>`).join("");
+  const alerts = c.alerts.length ? c.alerts.map((a) => `<div class="al ${a.level}"><b>⚠ ${esc(a.title)}</b><div>${esc(a.body || "")}</div><div>${esc(a.place || a.lga || "")} · ${esc(a.command || "")} · ${new Date(a.ts).toLocaleDateString()}</div></div>`).join("") : '<div class="muted">No safety alerts for your area right now.</div>';
+  const hero = `<header class="hero"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><h1><i class="fas fa-shield-halved"></i> State Security</h1><p>${me ? "Welcome, " + esc(me.name || "citizen") + " · 🏅 " + esc(me.badge || "") + " · " + (me.points | 0) + " pts" : "Report incidents · safety alerts · Bounty Hunt"}</p></div>${me ? "" : `<button class="btn btn-sm" style="background:rgba(255,255,255,.2);color:#fff" onclick="S.view='me';draw()">Sign in</button>`}</div></header>`;
+  let body = "";
+  if (S.view == "sent") body = card("circle-check", S.queued ? "Saved — will send when you're online" : "Report sent", `<div class="muted">${S.queued ? "You are offline. The report is saved on this phone and goes out automatically as soon as there is a connection." : "Thank you. The command covering your area has it." + (me ? " Follow it under My Reports — you earn points, and a reward if it proves true." : " Sign up to follow your reports and earn rewards.")}</div><button class="btn btn-primary big" onclick="S.view='report';S.queued=0;draw()">Send another</button>`);
+  else if (S.view == "report") body = card("bullhorn", "Report an incident", `<form onsubmit="return send(event)"><label>What is happening?</label><div class="types" role="radiogroup">${TYPES.map(([t, ic]) => `<div class="type ${t == S.picked ? "on" : ""}" data-t="${esc(t)}" role="radio" tabindex="0" aria-checked="${t == S.picked}" onclick="pickType(this.dataset.t)" onkeydown="event.key=='Enter'&&pickType(this.dataset.t)"><i class="fas fa-${ic}"></i><br>${esc(t)}</div>`).join("")}</div>
+    <div class="row2"><div><label for="state">State</label><select class="fi" id="state" required>${stOpts(me?.state || localStorage.getItem("cz_state"))}</select></div><div><label for="lga">LGA / area</label><input class="fi" id="lga" placeholder="e.g. Dala" value="${esc(me?.lga || "")}"></div></div>
+    <label for="note">Describe it</label><textarea class="fi" id="note" required placeholder="What is happening, where exactly, who is involved…"></textarea>
+    <label>Photo / video (optional)</label><div style="display:flex;gap:8px"><button type="button" class="btn btn-outline" onclick="addMedia(false)"><i class="fas fa-camera"></i> Photo</button><button type="button" class="btn btn-outline" onclick="addMedia(true)"><i class="fas fa-video"></i> Video</button></div><div class="thumbs" id="thumbs"></div>
+    ${me ? "" : `<div class="row2"><div><label for="name">Your name (optional)</label><input class="fi" id="name" autocomplete="name" placeholder="Anonymous"></div><div><label for="phone">Phone (optional)</label><input class="fi" id="phone" inputmode="tel" autocomplete="tel" placeholder="For a call back"></div></div>`}
+    <label style="display:flex;align-items:center;gap:8px;color:#1a365d"><input type="checkbox" id="useloc" onchange="loc()"> Share my current location</label><div class="muted" id="locmsg"></div>
+    <button type="submit" class="btn btn-primary big" id="go"><i class="fas fa-paper-plane"></i> Send report</button><div class="muted" style="margin-top:8px">In immediate danger call <b>${esc(c.contacts?.emergency || "112")}</b> first. ${me ? "" : "You can report without an account."}</div></form>`);
+  else if (S.view == "mine") body = me ? card("list-check", "My Reports", (S.reps || []).length ? S.reps.map((r) => { const [l, k] = ST[r.status] || [r.status, "s"]; return `<div class="incident-item ${k == "g" ? "green" : k == "b" ? "blue" : "yellow"}"><div class="incident-info"><div class="title">${esc(r.type)} <span class="pill ${k}">${l}</span>${r.reward ? ` <span class="pill g">${naira(r.reward)}</span>` : ""}</div><div class="meta">${esc(r.note || "").slice(0, 120)}</div><div class="meta">${esc(r.lga || r.state || "")} · ${new Date(r.ts).toLocaleString()}</div></div></div>`; }).join("") : '<div class="muted">You have not sent a report yet.</div>') : signInCard();
+  else if (S.view == "bounty") body = me ? card("bullseye", "Bounty Hunt", `<div class="muted" style="margin-bottom:10px">Seen someone or a vehicle below? Send a tip. If it leads to an arrest or recovery, you earn the bounty. <b>Never approach — just report.</b></div>${(S.bty || []).length ? S.bty.map((w) => `<div class="bty" style="margin-bottom:8px">${w.has_photo ? `<img data-wp="${w.id}" alt="">` : `<div style="width:70px;height:70px;border-radius:10px;background:#edf2f7;display:grid;place-items:center;font-size:26px">${w.kind == "vehicle" ? "🚗" : "👤"}</div>`}<div style="flex:1;min-width:0"><b style="color:#1a365d">${esc(w.kind == "vehicle" ? (w.plate || "") + " " + (w.descr || "") : w.name)}</b> <span class="pill g">${naira(w.bounty)}</span>${w.alias ? `<div class="muted">a.k.a. ${esc(w.alias)}</div>` : ""}${w.kind != "vehicle" && w.descr ? `<div class="muted">${esc(w.descr)}</div>` : ""}${w.last_seen ? `<div class="muted">Last seen: ${esc(w.last_seen)}</div>` : ""}<button class="btn btn-sm btn-primary" style="margin-top:8px" onclick="tip(${w.id},'${esc((w.name || w.plate || "").replace(/'/g, ""))}')"><i class="fas fa-eye"></i> I saw this</button></div></div>`).join("") : '<div class="muted">No open bounties in your state right now.</div>'}`) : signInCard("Sign in to join Bounty Hunt and earn rewards.");
+  else if (S.view == "earn") { const e = S.earn || { history: [], tips: [] }; body = me ? card("wallet", "Earnings", `<div style="display:flex;gap:10px;margin-bottom:12px"><div class="card" style="flex:1;padding:12px"><b style="font-size:20px;color:#38a169">${naira(e.paid)}</b><div class="muted">Paid</div></div><div class="card" style="flex:1;padding:12px"><b style="font-size:20px;color:#d69e2e">${naira(e.pending)}</b><div class="muted">Pending</div></div><div class="card" style="flex:1;padding:12px"><b style="font-size:20px;color:#1a365d">${e.confirmed || 0}</b><div class="muted">Confirmed tips</div></div></div>${(e.history || []).map((r) => `<div class="contact-item"><div class="info"><div class="role">${esc(r.note || r.kind)}</div><div class="loc">${esc(r.command || "")} · ${new Date(r.ts).toLocaleDateString()}</div></div><b>${naira(r.amount)}</b> <span class="pill ${r.status == "paid" ? "g" : r.status == "rejected" ? "s" : "a"}">${esc(r.status)}</span></div>`).join("") || '<div class="muted">No rewards yet. Confirmed tips and true reports earn cash.</div>'}`) + card("building-columns", "Bank account for payouts", `${e.account ? `<div class="muted" style="margin-bottom:8px">Saved: <b>${esc(e.account.bank)} ${esc(e.account.account_no)}</b> · ${esc(e.account.account_name || "")}</div>` : ""}<select class="fi" id="bk" aria-label="Bank">${(S.banks || []).map((b) => `<option value="${esc(b.code)}">${esc(b.name)}</option>`).join("")}</select><input class="fi" id="an" inputmode="numeric" maxlength="10" placeholder="10-digit account number" style="margin-top:8px"><input class="fi" id="am" placeholder="Account name" style="margin-top:8px"><button class="btn btn-primary big" onclick="saveAcct()">Save account</button>`) : signInCard(); if (me && !S.banks) api("banks").then((b) => ((S.banks = b), draw())).catch(() => {}); }
+  else if (S.view == "com") body = card("triangle-exclamation", "Safety alerts", alerts) + card("newspaper", "Community updates", c.news.length ? c.news.map((n) => `<div class="al info"><b>📰 ${esc(n.title)}</b><div>${esc(n.body || "")}</div><div>${esc(n.command || "")} · ${new Date(n.ts).toLocaleDateString()}</div></div>`).join("") : '<div class="muted">No updates yet.</div>') + card("phone", "Emergency contacts", `<div class="contact-item"><div class="info"><div class="role">Emergency</div></div><a class="btn btn-danger btn-sm" href="tel:112">${esc(c.contacts?.emergency || "112")}</a></div>${c.contacts?.support ? `<div class="contact-item"><div class="info"><div class="role">Command help line</div></div><a class="btn btn-primary btn-sm" href="tel:${esc(c.contacts.support)}">${esc(c.contacts.support)}</a></div>` : ""}`);
+  else if (S.view == "me") body = me ? card("user", "My profile", `<label for="p_n">Name</label><input class="fi" id="p_n" value="${esc(me.name || "")}"><label for="p_e">Email</label><input class="fi" id="p_e" type="email" value="${esc(me.email || "")}"><label for="p_i">NIN (optional)</label><input class="fi" id="p_i" inputmode="numeric" maxlength="11" placeholder="${me.nin ? esc(me.nin) : "11 digits"}"><div class="row2"><div><label for="p_s">State</label><select class="fi" id="p_s">${stOpts(me.state)}</select></div><div><label for="p_l">LGA</label><input class="fi" id="p_l" value="${esc(me.lga || "")}"></div></div><label for="p_a">Address</label><input class="fi" id="p_a" value="${esc(me.address || "")}"><button class="btn btn-primary big" onclick="saveMe()">Save</button>`) + card("medal", "Points & badge", `<div style="font-size:22px;font-weight:700;color:#1a365d">🏅 ${esc(me.badge || "")} · ${me.points | 0} pts</div><div class="muted" style="margin-top:6px">Report: +10 · report acted on: +40 · reward: +50 · confirmed tip: +100. ${me.reports | 0} report(s) sent.</div>`) + `<button class="btn btn-outline" onclick="signOut()"><i class="fas fa-right-from-bracket"></i> Sign out</button>` : signInCard();
+  else {
+    const q = Q().length;
+    body = `${q ? `<div class="al"><b>${q} report(s) waiting for a connection</b><div>They go out automatically.</div></div>` : ""}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn btn-danger" style="padding:18px;flex-direction:column;font-size:16px;font-weight:800" onclick="S.picked='Emergency';S.view='report';draw()"><i class="fas fa-triangle-exclamation" style="font-size:24px"></i> Report emergency</button><a class="btn btn-success" style="padding:18px;flex-direction:column;font-size:16px;font-weight:800;text-decoration:none" href="tel:112"><i class="fas fa-phone" style="font-size:24px"></i> Call 112</a><button class="btn btn-primary" style="padding:14px;flex-direction:column" onclick="S.view='report';draw()"><i class="fas fa-bullhorn" style="font-size:20px"></i> Report an incident</button><button class="btn btn-warn" style="padding:14px;flex-direction:column" onclick="S.view='bounty';draw()"><i class="fas fa-bullseye" style="font-size:20px"></i> Bounty Hunt</button></div>
+    ${card("triangle-exclamation", "Safety alerts", alerts, `<button class="btn btn-sm btn-outline" onclick="S.view='com';draw()">All</button>`)}
+    ${me ? card("list-check", "My recent reports", (S.reps || []).slice(0, 3).map((r) => { const [l, k] = ST[r.status] || [r.status, "s"]; return `<div class="contact-item"><div class="info"><div class="role">${esc(r.type)}</div><div class="loc">${new Date(r.ts).toLocaleString()}</div></div><span class="pill ${k}">${l}</span></div>`; }).join("") || '<div class="muted">None yet.</div>', `<button class="btn btn-sm btn-outline" onclick="S.view='mine';draw()">All</button>`) + card("wallet", "Report & Earn", `<div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:20px;color:#38a169">${naira(S.earn?.paid)}</b> paid · <b style="color:#d69e2e">${naira(S.earn?.pending)}</b> pending</div><button class="btn btn-sm btn-outline" onclick="S.view='earn';draw()">Details</button></div>`) : card("user-plus", "Join to earn", `<div class="muted">Create a free account to follow your reports, earn points and badges, and get paid for tips that help catch wanted suspects.</div><div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-primary" href="/signup">Sign up</a><button class="btn btn-outline" onclick="S.view='me';draw()">Sign in</button></div>`)}`;
+  }
+  $("#main").innerHTML = hero + body + `<footer class="muted" style="text-align:center">State Security · reports are handled in confidence</footer>`;
+  const nb = (k, ic, l) => `<button class="${S.view == k ? "on" : ""}" onclick="S.view='${k}';draw();scrollTo(0,0)" aria-label="${l}"><i class="fas fa-${ic}"></i>${l}</button>`;
+  $("#bot").innerHTML = nb("home", "house", "Home") + nb("report", "bullhorn", "Report") + nb("mine", "list-check", "My Reports") + nb("bounty", "bullseye", "Bounty") + nb("com", "newspaper", "Alerts") + nb("me", "user", me ? "Me" : "Sign in");
+  drawMedia();
+  document.querySelectorAll("img[data-wp]").forEach((im) => api("watchlist/" + im.dataset.wp + "/photo").then((b) => b instanceof Blob && (im.src = URL.createObjectURL(b))).catch(() => {}));
+}
+function signInCard(msg) {
+  return card("right-to-bracket", "Sign in", `${msg ? `<div class="muted" style="margin-bottom:8px">${msg}</div>` : ""}<label for="si_p">Phone number</label><input class="fi" id="si_p" inputmode="tel" autocomplete="tel" placeholder="080…"><label for="si_w">Password</label><input class="fi" id="si_w" type="password" autocomplete="current-password" onkeydown="event.key=='Enter'&&signIn()"><button class="btn btn-primary big" onclick="signIn()">Sign in</button><div class="muted" style="margin-top:10px">New here? <a href="/signup">Create an account</a> — or <a href="#" onclick="S.view='report';draw();return false">report without one</a>.</div>`);
+}
+fetch("/api/citizen/states").then((r) => r.json()).then((j) => { S.states = j.states || []; draw(); }).catch(() => {});
+if (location.hash == "#report") S.view = "report";
+draw(); load();
+if (window.A11Y) { A11Y.cmd(/^(bounty|bounty hunt)$/, () => { S.view = "bounty"; draw(); }); A11Y.cmd(/^my reports?$/, () => { S.view = "mine"; draw(); }); A11Y.cmd(/^(alerts|safety alerts|news)$/, () => { S.view = "com"; draw(); }); A11Y.cmd(/^(earnings|my earnings)$/, () => { S.view = "earn"; draw(); }); A11Y.cmd(/^(report( an)? incident|new report)$/, () => { S.view = "report"; draw(); }); A11Y.cmd(/^(sos|emergency)$/, () => { S.picked = "Emergency"; S.view = "report"; draw(); }); }
 </script>
 </body>
 </html>
