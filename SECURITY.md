@@ -8,17 +8,15 @@ This document describes how **State Security** is hardened, and the few steps on
 - Login tokens are signed JWTs in the `Authorization: Bearer` header — **no cookies**, so cross-site request forgery (CSRF) is not a usable attack surface.
 - `JWT_SECRET` must be long and random. If it is set to a short or placeholder value the server **refuses to start in production** (and warns in dev). Leave it unset to auto-generate and persist a 48-byte secret (`DATA_DIR/.jwt_secret`, mode 600).
 - Passwords/passcodes are hashed with **bcrypt**; plaintext is never stored. Two-step login (TOTP) is available for Command operators.
-- Observer codes are **device-locked** (first phone + PIN); a reset ends the session on the old device.
+- Informant codes are **device-locked** (first phone + PIN); a reset ends the session on the old device.
 
 **Multi-tenant isolation (defense in depth)**
-- **Deliberate exception — pooled vote counts.** Global Collation can add up the vote counts of the Command Centers of one state (aggregates only: no observers, codes, photos, video, audio or positions). The platform administrator controls this per Command Center ("Pool votes"); switch it off for clients whose figures must stay private from each other.
 - Every Command Center is isolated at the **database layer** with PostgreSQL **Row-Level Security**. Authenticated queries run as a restricted role with the tenant/room set per request, so one command physically cannot read another's rooms, observers, results, photos, radio or audit — even if an application check were missed.
 
 **Abuse resistance**
-- Login endpoints are **rate-limited** per IP and per account (failed attempts only, so many observers behind one mobile-carrier IP are not blocked).
+- Login endpoints are **rate-limited** per IP and per account (failed attempts only, so many informants behind one mobile-carrier IP are not blocked).
 - All SQL uses **bound parameters**; dynamic `WHERE` clauses are built only from server-side role/tenant values, never from user input.
-- Uploads are capped and type-checked: EC8A photos are `image/*` only, max 20 MB, stored under server-generated filenames (no path traversal); radio audio is `audio/*` only, max 60 MB, one file.
-- EC8A photos carry a **SHA-256** recorded at upload as tamper evidence.
+- Uploads are capped and type-checked and stored under server-generated filenames (no path traversal); radio audio is `audio/*` only, max 60 MB, one file.
 
 **Browser hardening (HTTP response headers)**
 - **Content-Security-Policy**: scripts and styles load only from our own origin, so an injected `<script src="evil">` is blocked. Framing, `<object>`, `<base>` and cross-origin form posts are locked down. External needs are explicitly allow-listed (map tiles, Google Fonts on the pitch page, LiveKit/WebSocket, the Vosk WASM worker).

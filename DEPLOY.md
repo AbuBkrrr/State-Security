@@ -1,6 +1,6 @@
 # Going live on statesecurity.ng
 
-One central server runs everything. All Command Centers log in at `https://statesecurity.ng/command/`; you (the platform administrator) create and manage them from the same place. Each Command Center sees only its own rooms, observers and data.
+One central server runs everything. All Command Centers log in at `https://statesecurity.ng/command/`; you (the platform administrator) create and manage them from the same place. Each Command Center sees only its own rooms, informants and data.
 
 Do the steps in order. Budget about an hour, plus DNS propagation time.
 
@@ -10,7 +10,7 @@ Do the steps in order. Budget about an hour, plus DNS propagation time.
 
 You need a Linux VPS with a **public IPv4 address**. Minimum for a pilot, comfortable for Kano:
 
-- **8 vCPU, 16 GB RAM, 160 GB SSD**, Ubuntu 24.04 LTS (24 GB+ RAM if many observers stream video at once).
+- **8 vCPU, 16 GB RAM, 160 GB SSD**, Ubuntu 24.04 LTS (24 GB+ RAM if many informants stream video at once).
 - A 4 vCPU / 8 GB server also works for a smaller test, but has little headroom for live video.
 
 Good options:
@@ -97,30 +97,30 @@ They log in at the same URL and see only their own Command Center. You can disab
 
 Inside a Command Center (for Kano):
 1. **Situation Rooms → One room per LGA → Kano** → creates all 44 LGA rooms; the passcodes download as a CSV. Give each LGA supervisor their room ID + passcode.
-2. Each room **activates**, then issues **two observer codes per post** (Observer Manager), setting registered voters per PU.
-3. Observers install the Android app (or open `/observer/`), enter `https://statesecurity.ng`, log in with their code and set a PIN.
+2. Each room **activates**, then issues **informant codes** for its posts (Informant Manager).
+3. Informants install the Android app (or open `/observer/`), enter `https://statesecurity.ng`, log in with their code and set a PIN.
 4. Add emergency/security/supervisor contacts (bulk upload supported).
 
-Full election-day runbook is in `README.md`.
+Full operation-day runbook is in `README.md`.
 
 ---
 
 ## Step 7 — Put the Android app on the landing page
 
-Build the APK once (on a PC with Android Studio, see `mobile/README.md`), then copy it onto the server so observers can download it from `https://statesecurity.ng`:
+Build the APK once (on a PC with Android Studio, see `mobile/README.md`), then copy it onto the server so informants can download it from `https://statesecurity.ng`:
 
 ```bash
 # on the server, from the collation folder
 cp /path/to/app-release.apk data/app/observer.apk
 ```
 
-The home page then shows a **Download the app (.apk)** button and a QR code observers can scan. No restart needed. Replace the file to publish a new version.
+The home page then shows a **Download the app (.apk)** button and a QR code informants can scan. No restart needed. Replace the file to publish a new version.
 
 ---
 
 ## Keeping it running
 
-- **Backups** are automatic every 30 minutes into `./data/app/backups` on the server. Download them from **App Settings → Backups**, and copy `./data/app` to another location regularly. Video clips, EC8A photos and radio audio live in that same folder.
+- **Backups** are automatic every 30 minutes into `./data/app/backups` on the server. Download them from **App Settings → Backups**, and copy `./data/app` to another location regularly. Video clips and radio audio live in that same folder.
 - **Update the code**: `git pull && docker compose up -d --build`.
 - **Logs**: `docker compose logs -f app`.
 - **Restart**: `docker compose restart`.
@@ -129,10 +129,10 @@ The home page then shows a **Download the app (.apk)** button and a QR code obse
 
 ## A note on scale
 
-One 8 vCPU / 16 GB server comfortably handles Kano's data for many rooms and observers (load-tested). Live video is the limit — plan ~100–150 simultaneous 360p streams per server. Because video is **on demand** (a room starts a stream only when it needs one), simultaneous streams stay low. If you later run several states at once with heavy video, add a second server for LiveKit and point `LIVEKIT_URL` at it; ask me and I'll set that up.
+One 8 vCPU / 16 GB server comfortably handles Kano's data for many rooms and informants (load-tested). Live video is the limit — plan ~100–150 simultaneous 360p streams per server. Because video is **on demand** (a room starts a stream only when it needs one), simultaneous streams stay low. If you later run several states at once with heavy video, add a second server for LiveKit and point `LIVEKIT_URL` at it; ask me and I'll set that up.
 
-## Recordings (videos, tallies, locations)
-Observers' streamed video is recorded continuously and each Situation Room chooses where it goes (Recording & Storage tab): the server disk, an external drive, an S3-compatible bucket, Google Cloud Storage, Google Drive, OneDrive or Dropbox.
+## Recordings (videos, locations)
+Informants' streamed video is recorded continuously and each Situation Room chooses where it goes (Recording & Storage tab): the server disk, an external drive, an S3-compatible bucket, Google Cloud Storage, Google Drive, OneDrive or Dropbox.
 To offer an external drive, plug it in, mount it on the PC and set `RECORD_HOST_DIR=/path/to/drive` in `.env` — rooms then see it as `/recordings`. Without it, files go to `./data/app/recordings` (the server disk).
 Optional: `RECORD_DIRS` (comma list of allowed folders inside the container), `ALLOW_PRIVATE_S3=1` (allow a MinIO on your own network).
 
@@ -141,7 +141,7 @@ Google Cloud Storage and S3 need nothing on the server (each room supplies its o
 - **Google Drive** (Google Cloud console, enable the Drive API, create an OAuth client of type Web application, scope `drive.file`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Publish the consent screen ("In production"); in "Testing" Google expires the sign-in after 7 days.
 - **OneDrive** (Entra / Azure portal, App registrations, any organisational directory and personal Microsoft accounts, Web redirect, delegated permissions `Files.ReadWrite`, `offline_access`, `User.Read`, then a client secret): `MS_CLIENT_ID`, `MS_CLIENT_SECRET`.
 - **Dropbox** (dropbox.com/developers, create app, scoped access; permissions `files.content.write`, `files.content.read`, `account_info.read`): `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`.
-Recordings of a room go to `State Security/<room id>/…` in the connected account. Consumer accounts have limited space (about 180 GB for 100 observers over 8 hours); use Google Cloud Storage or S3 for large operations.
+Recordings of a room go to `State Security/<room id>/…` in the connected account. Consumer accounts have limited space (about 180 GB for 100 informants over 8 hours); use Google Cloud Storage or S3 for large operations.
 
-## Working without internet (observers)
-Nothing to configure on the server. The observer app keeps the GPS trail and every action with its real time and uploads them when signal returns (`POST /api/observer/ops`). In the Android app, phones near each other also relay sealed updates (`POST /api/mesh/ingest`) using Google Nearby Connections. This needs a fresh APK build (the native part changed): push to the repo and let CI build, then reinstall the observer APK on the phones.
+## Working without internet (informants)
+Nothing to configure on the server. The informant app keeps the GPS trail and every action with its real time and uploads them when signal returns (`POST /api/observer/ops`). In the Android app, phones near each other also relay sealed updates (`POST /api/mesh/ingest`) using Google Nearby Connections. This needs a fresh APK build (the native part changed): push to the repo and let CI build, then reinstall the informant APK on the phones.

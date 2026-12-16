@@ -31,8 +31,8 @@ app.post(
       whole = kind == "state", // a statewide room: no LGAs to choose
       lgas = whole ? [] : [...new Set(String(b.scope || "").split(",").map((x) => x.trim()).filter(Boolean))];
     if (badKind) return res.status(400).json({ error: "Unknown room type" });
-    if (kind == "single" && lgas.length != 1) return res.status(400).json({ error: "A single-LGA room covers exactly one LGA" });
-    if (kind && kind != "single" && !whole && !lgas.length) return res.status(400).json({ error: "Choose the LGAs this zone covers" });
+    if (kind == "single" && lgas.length != 1) return res.status(400).json({ error: "A Division covers exactly one LGA" });
+    if (kind && kind != "single" && !whole && !lgas.length) return res.status(400).json({ error: "Choose the LGAs this Area Command covers" });
     if (lgas.length) {
       // where the state's LGA list is loaded, every chosen LGA must be one of that state's
       const known = (await q("select distinct lga from locations where state=$1", [b.state])).map((x) => x.lga.toLowerCase());

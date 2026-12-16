@@ -18,7 +18,7 @@ const B64 = (s) => Buffer.from(String(s)).toString("base64url");
 
 // This deployment's name on the wire, and the data kinds an admin can choose to share.
 const SOURCE = "statesecurity";
-const SHARE_KINDS = ["incidents", "tally", "video", "map"]; // "all" = every kind
+const SHARE_KINDS = ["incidents", "video", "map"]; // "all" = every kind
 // Normalise an admin-supplied scopes value to a clean array of known kinds (or ["all"]).
 function cleanScopes(v) {
   let a = v;
@@ -173,9 +173,9 @@ async function drainOutbox() {
 setInterval(drainOutbox, 15000).unref();
 
 // ---- share-scope gate -------------------------------------------------------
-// Admins pick, per partner, what to share: incidents / tally / video / map / all.
+// Admins pick, per partner, what to share: incidents / video / map / all.
 // `liveScopes` is the union of kinds any enabled outbound partner currently wants,
-// refreshed on partner changes and every 60 s. High-volume emitters (tally/map/…)
+// refreshed on partner changes and every 60 s. High-volume emitters (map/…)
 // check it first, so they cost nothing at all until an admin opts a partner in.
 let liveScopes = new Set(["incidents"]);
 async function refreshScopes() {
@@ -221,7 +221,7 @@ async function emitShare(kind, roomId, payload) {
 
 // ---- hooks called from the app's routes (set on the shared bus) ----
 bus.incident = (event, row) => emitShare("incidents", row && row.room_id, wireIncident(event, row));
-// Generic sharer for the other kinds (tally / video / map). Callers pass a small
+// Generic sharer for the other kinds (video / map). Callers pass a small
 // payload; we stamp source/kind/ts so partners get a consistent envelope.
 bus.share = (kind, roomId, payload) =>
   emitShare(kind, roomId, { source: SOURCE, kind, room_id: roomId, ...payload, ts: (payload && payload.ts) || new Date().toISOString() });
@@ -280,7 +280,7 @@ app.post(
     } catch {
       return res.status(400).json({ error: "field_map must be valid JSON" });
     }
-    const scopes = cleanScopes(b.scopes); // what this partner receives: incidents/tally/video/map, or all
+    const scopes = cleanScopes(b.scopes); // what this partner receives: incidents/video/map, or all
     const [row] = await q(
       "insert into integration_partners(tenant,name,agency,direction,transport,auth_type,endpoint,field_map,scopes,in_token,key_hash,hmac_enc,auth_enc,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *",
       [

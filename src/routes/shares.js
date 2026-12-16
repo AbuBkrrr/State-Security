@@ -31,7 +31,7 @@ app.post(
       const want = [...new Set(b.codes.map((c) => String(c).toUpperCase()))].slice(0, 2000);
       // q() runs under row-level security, so only this command's (and, for a room, this room's) observers match
       const ok = await q("select code from observers where code=any($1)" + (room ? " and room_id=$2" : ""), room ? [want, room] : [want]);
-      if (ok.length != want.length) return res.status(400).json({ error: "Some of those observers are not yours to share" });
+      if (ok.length != want.length) return res.status(400).json({ error: "Some of those informants are not yours to share" });
       codes = ok.map((x) => x.code);
     }
     const typed = String(b.pass || "");
@@ -43,7 +43,7 @@ app.post(
       "insert into shares(token,tenant,room_id,label,pass_hash,codes,talkback,created_by,expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,case when $9>0 then now()+($9||' hours')::interval end)",
       [token, u.tn, room, label, await bcrypt.hash(pass, 10), codes, !!b.talkback, u.role == "cmd" ? "CMD:" + u.name : u.id, hours],
     );
-    aud(u.role == "cmd" ? "CMD" : u.id, "Shared live dashboard '" + label + "' (" + (codes ? codes.length + " observers" : room ? "room " + room : "whole command") + (b.talkback ? ", talk-back" : "") + ")");
+    aud(u.role == "cmd" ? "CMD" : u.id, "Shared live dashboard '" + label + "' (" + (codes ? codes.length + " informants" : room ? "room " + room : "whole command") + (b.talkback ? ", talk-back" : "") + ")");
     res.json({ token, passcode: pass, path: "/share/#" + token, label });
   }),
 );

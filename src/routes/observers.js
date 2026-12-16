@@ -47,7 +47,7 @@ app.post(
     {
       const O = require("./officers");
       if ((await O.required()) && !(await O.hasOfficer(req.u.tn, "ward", b.state, b.lga, b.ward)))
-        return res.status(400).json({ error: "Ward " + b.ward + " has no Ward Officer (Officer 1) yet — name one in the observer-code form (Generate observer codes) first" });
+        return res.status(400).json({ error: "Ward " + b.ward + " has no Ward Officer (Officer 1) yet — name one in the informant-code form (Generate informant codes) first" });
     }
     let code;
     do code = "OBS-" + (1000 + crypto.randomInt(9000)) + "-P" + pu + "-" + abbr(b.state);
@@ -56,11 +56,11 @@ app.post(
       "insert into observers(code,room_id,name,state,lga,ward,pu,reg,pu_name) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       [code, req.u.id, b.name || "", b.state, b.lga, b.ward, pu, +b.reg || 500, pl?.name || null],
     );
-    aud(req.u.id, "Generated observer code " + code);
+    aud(req.u.id, "Generated informant code " + code);
     res.json({ code });
   }),
 );
-// ---- bulk: several LGAs / wards / polling units at once, N observers per unit (names can be added later) ----
+// ---- bulk: several LGAs / wards / posts at once, N observers per unit (names can be added later) ----
 const puNorm = (v) => String(v || "").split(/[\/-]/).pop().replace(/\D/g, "").padStart(3, "0");
 app.post(
   "/api/room/obs/bulk",
@@ -69,17 +69,17 @@ app.post(
     const b = req.body || {},
       per = Math.min(5, Math.max(1, parseInt(b.per, 10) || 2)),
       units = Array.isArray(b.units) ? b.units.slice(0, 3000) : [];
-    if (!units.length) return res.status(400).json({ error: "Choose at least one polling unit" });
+    if (!units.length) return res.status(400).json({ error: "Choose at least one post" });
     const [rm] = await q("select state,scope from rooms where id=$1", [req.u.id]),
       sc = String(rm?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean),
       st = rm?.state;
     if (!STATES.includes(st)) return res.status(400).json({ error: "This room has no state" });
     const lgas = [...new Set(units.map((u) => String(u.lga || "")))];
     if (sc.length && lgas.some((l) => !sc.includes(l.trim().toLowerCase()))) return res.status(403).json({ error: "This room covers " + rm.scope + " only" });
-    // every unit must exist in the state's polling-unit list; its registered voters and name come from there
+    // every unit must exist in the state's list of posts; its name comes from there
     const known = new Map((await q("select lga,ward,pu,reg,name from locations where state=$1 and lga=any($2)", [st, lgas])).map((r) => [[r.lga, r.ward, r.pu].join("|"), r]));
     const bad = units.find((u) => !known.has([u.lga, u.ward, u.pu].join("|")));
-    if (bad) return res.status(400).json({ error: "Not a polling unit of " + st + ": " + [bad.lga, bad.ward, bad.pu].join(" / ") });
+    if (bad) return res.status(400).json({ error: "Not a post of " + st + ": " + [bad.lga, bad.ward, bad.pu].join(" / ") });
     {
       const O = require("./officers");
       if (await O.required()) {
@@ -87,7 +87,7 @@ app.post(
           miss = [];
         for (const k of new Set(units.map((u) => u.lga + "|" + u.ward)))
           if (!named.has(k) && !(await O.hasOfficer(req.u.tn, "ward", st, k.split("|")[0], k.split("|")[1]))) miss.push(k.split("|")[1] + " (" + k.split("|")[0] + ")");
-        if (miss.length) return res.status(400).json({ error: "Every ward needs its Ward Officer (Officer 1) before observers are created. Name one for: " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? " and " + (miss.length - 6) + " more" : ""), missing: miss });
+        if (miss.length) return res.status(400).json({ error: "Every ward needs its Ward Officer (Officer 1) before informants are created. Name one for: " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? " and " + (miss.length - 6) + " more" : ""), missing: miss });
       }
     }
     // Ward Officers named in the same step (one per ward; a ward that already has one is left alone)
@@ -136,7 +136,7 @@ app.post(
        select t.c,$2,'',$3,t.l,t.w,t.p,t.r,t.n from unnest($1::text[],$4::text[],$5::text[],$6::text[],$7::int[],$8::text[]) as t(c,l,w,p,r,n)`,
       [codes, req.u.id, st, want.map((w) => w.u.lga), want.map((w) => w.u.ward), want.map((w) => puNorm(w.u.pu)), want.map((w) => +w.r.reg || 500), want.map((w) => w.r.name || null)],
     );
-    aud(req.u.id, "Generated " + codes.length + " observer codes in bulk (" + units.length + " polling units)");
+    aud(req.u.id, "Generated " + codes.length + " informant codes in bulk (" + units.length + " posts)");
     res.json({ created: want.map((w, i) => ({ code: codes[i], lga: w.u.lga, ward: w.u.ward, pu: puNorm(w.u.pu), pu_name: w.r.name || "", reg: +w.r.reg || 500 })), skipped, officers: offs });
   }),
 );
@@ -179,7 +179,7 @@ app.post(
       await q("delete from observers where code=$1", [code]);
       deleted.push(code);
     }
-    if (deleted.length) aud(req.u.role == "room" ? req.u.id : "CMD", "Deleted " + deleted.length + " unused observer code(s): " + deleted.slice(0, 5).join(", ") + (deleted.length > 5 ? "…" : ""));
+    if (deleted.length) aud(req.u.role == "room" ? req.u.id : "CMD", "Deleted " + deleted.length + " unused informant code(s): " + deleted.slice(0, 5).join(", ") + (deleted.length > 5 ? "…" : ""));
     res.json({ deleted: deleted.length, kept });
   }),
 );

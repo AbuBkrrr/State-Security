@@ -196,7 +196,7 @@ app.post(
     const [o] = await q("select * from observers where code=$1", [req.u.id]);
     await q("insert into radio(room_id,text,alert,freq,code) values($1,$2,false,$3,$4)", [
       o.room_id,
-      "Observer " +
+      "Informant " +
         o.code +
         " (Post " +
         o.pu +
@@ -225,7 +225,7 @@ app.get(
     const [o] = await q("select room_id from observers where code=$1", [req.u.id]);
     if (!o) return res.sendStatus(404);
     const log = await q(
-      "select id,ts,text,alert,freq,talkgroup,unit,code,(audio_path is not null) has_audio from radio where room_id=$1 order by id desc limit 60",
+      "select id,ts,text,alert,freq,talkgroup,unit,code,source,(audio_path is not null) has_audio from radio where room_id=$1 order by id desc limit 60",
       [o.room_id],
     );
     const [c] = await q("select freq,mode,power from radio_ctl where room_id=$1", [o.room_id]);

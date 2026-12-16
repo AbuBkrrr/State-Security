@@ -159,11 +159,11 @@ app.post(
         on = !!req.body.activate;
       await q(
         "insert into rooms(id,name,state,scope,operator,pass_hash,tenant,status,activated_at,pass_enc) values($1,$2,$3,$4,'',$5,$6,$7,$8,$9)",
-        [id, lga + " LGA Situation Room", st, lga, await bcrypt.hash(pass, 10), req.u.tn, on ? "active" : "inactive", on ? new Date() : null, seal(pass)],
+        [id, lga + " Division", st, lga, await bcrypt.hash(pass, 10), req.u.tn, on ? "active" : "inactive", on ? new Date() : null, seal(pass)],
       );
-      out.push({ id, name: lga + " LGA Situation Room", lga, passcode: pass });
+      out.push({ id, name: lga + " Division", lga, passcode: pass });
     }
-    aud("CMD", "Created " + out.length + " LGA Situation Rooms for " + st);
+    aud("CMD", "Created " + out.length + " Divisions (one Situation Room per LGA) for " + st);
     res.json({ created: out, skipped: lgas.length - out.length - needOfficer.length, needOfficer, officers: madeOfficers });
   }),
 );

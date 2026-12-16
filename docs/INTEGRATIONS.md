@@ -6,7 +6,7 @@ so incidents flow **out** to them, **in** from them, or both. Managed from the
 partner — each is a config row with its own direction, transport, auth and field map.
 
 ## Directions
-- **outbound** — when an observer reports an incident, or a room dispatches/resolves
+- **outbound** — when an informant reports an incident, or a room dispatches/resolves
   one, we enqueue it and a background worker delivers it to the partner (retry with
   backoff; nothing lost if they're briefly down).
 - **inbound** — the partner POSTs incidents to us; they appear on the dashboard instantly.

@@ -92,7 +92,7 @@
       let TOK = sessionStorage.getItem(KEY),
         D = null, // latest state from the server
         SC = { lga: "", ward: "", pu: "" }, // where the viewer has navigated to
-        SEL = null, // observer whose feed is open
+        SEL = null, // informant whose feed is open
         ROOM = null, // LiveKit connection
         MIC = false,
         map, layer, fitted = "", tt;
@@ -123,7 +123,7 @@
       // ---------- passcode gate ----------
       function gate(msg) {
         D = null;
-        $("#app").innerHTML = `<div class="gate"><i class="fas fa-shield-halved big"></i><h1 style="font-size:22px">Live view</h1><p class="muted">${LINK ? "Enter the passcode you were given to open this live view." : "This link is incomplete. Open the full link you were sent."}</p>${LINK ? `<input id="pw" type="password" placeholder="Passcode" autocomplete="off" onkeydown="event.key=='Enter'&&unlock()"><button onclick="unlock()" id="go">Open</button>` : ""}<div class="err" id="err">${esc(msg || "")}</div><p class="muted">View only. Nothing on this page can change the election data.</p></div>`;
+        $("#app").innerHTML = `<div class="gate"><i class="fas fa-shield-halved big"></i><h1 style="font-size:22px">Live view</h1><p class="muted">${LINK ? "Enter the passcode you were given to open this live view." : "This link is incomplete. Open the full link you were sent."}</p>${LINK ? `<input id="pw" type="password" placeholder="Passcode" autocomplete="off" onkeydown="event.key=='Enter'&&unlock()"><button onclick="unlock()" id="go">Open</button>` : ""}<div class="err" id="err">${esc(msg || "")}</div><p class="muted">View only. Nothing on this page can change any data.</p></div>`;
         $("#pw")?.focus();
       }
       async function unlock() {
@@ -191,7 +191,7 @@
         const fo = obs.filter(inScope),
           fresh = (o) => o.seen && Date.now() - new Date(o.seen) < 120000;
         $("#obscount").textContent = fo.filter(fresh).length + " online of " + fo.length;
-        $("#feeds").innerHTML = fo.slice(0, 400).map((o) => `<div class="it ${o.code == SEL ? "on" : ""}" onclick="pick('${o.code}')"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="dot ${o.streaming ? "s" : fresh(o) ? "a" : ""}"></span><div><b>${esc(o.code)}</b><small>${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</small></div></div><span class="pill">${o.streaming ? "Streaming" : fresh(o) ? "Online" : "Offline"}</span></div>`).join("") || '<div class="it muted">No observers here.</div>';
+        $("#feeds").innerHTML = fo.slice(0, 400).map((o) => `<div class="it ${o.code == SEL ? "on" : ""}" onclick="pick('${o.code}')"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="dot ${o.streaming ? "s" : fresh(o) ? "a" : ""}"></span><div><b>${esc(o.code)}</b><small>${esc(o.lga)} / ${esc(o.ward)} / Post ${esc(o.pu)}</small></div></div><span class="pill">${o.streaming ? "Streaming" : fresh(o) ? "Online" : "Offline"}</span></div>`).join("") || '<div class="it muted">No informants here.</div>';
         controls();
         // map
         layer.clearLayers();
@@ -214,10 +214,10 @@
       function controls() {
         const o = D.observers.find((x) => x.code == SEL),
           i = D.observers.filter(inScope).findIndex((x) => x.code == SEL);
-        $("#feedname").textContent = o ? "· " + o.code + " · " + o.lga + " Post " + o.pu : "· choose an observer below or on the map";
+        $("#feedname").textContent = o ? "· " + o.code + " · " + o.lga + " Post " + o.pu : "· choose an informant below or on the map";
         $("#vc").innerHTML = !o
           ? ""
-          : `${ROOM ? `<button class="r" onclick="stop();draw()"><i class="fas fa-stop"></i> Stop</button>` : `<button class="g" onclick="watch()" ${D.lk ? "" : "disabled"}><i class="fas fa-play"></i> Watch live</button>`}${D.talkback && ROOM ? `<button class="${MIC ? "r" : "o"}" onclick="talk()"><i class="fas fa-microphone${MIC ? "" : "-slash"}"></i> ${MIC ? "Talking — tap to mute" : "Talk to observer"}</button>` : ""}<button class="o" onclick="step(-1)" ${i > 0 ? "" : "disabled"}><i class="fas fa-chevron-left"></i> Previous</button><button class="o" onclick="step(1)" ${i >= 0 && i < D.observers.filter(inScope).length - 1 ? "" : "disabled"}>Next <i class="fas fa-chevron-right"></i></button>${D.lk ? "" : '<span class="muted" style="align-self:center">Live video is not enabled on this server.</span>'}`;
+          : `${ROOM ? `<button class="r" onclick="stop();draw()"><i class="fas fa-stop"></i> Stop</button>` : `<button class="g" onclick="watch()" ${D.lk ? "" : "disabled"}><i class="fas fa-play"></i> Watch live</button>`}${D.talkback && ROOM ? `<button class="${MIC ? "r" : "o"}" onclick="talk()"><i class="fas fa-microphone${MIC ? "" : "-slash"}"></i> ${MIC ? "Talking — tap to mute" : "Talk to informant"}</button>` : ""}<button class="o" onclick="step(-1)" ${i > 0 ? "" : "disabled"}><i class="fas fa-chevron-left"></i> Previous</button><button class="o" onclick="step(1)" ${i >= 0 && i < D.observers.filter(inScope).length - 1 ? "" : "disabled"}>Next <i class="fas fa-chevron-right"></i></button>${D.lk ? "" : '<span class="muted" style="align-self:center">Live video is not enabled on this server.</span>'}`;
       }
       function pick(code) {
         if (code == SEL) return;
@@ -255,7 +255,7 @@
           await room.connect(r.url, r.token);
           ROOM = room;
           controls();
-          toast(room.remoteParticipants.size ? "Connected" : "Connected — waiting for the observer's camera to start…");
+          toast(room.remoteParticipants.size ? "Connected" : "Connected — waiting for the informant's camera to start…");
         } catch (e) {
           if (e.message != "ended") toast("Could not open the feed: " + e.message);
         }
@@ -265,7 +265,7 @@
         try {
           MIC = !MIC;
           await ROOM.localParticipant.setMicrophoneEnabled(MIC);
-          const vd = document.getElementById("vid"); // while this viewer talks, the observer's sound is muted here so it cannot feed back
+          const vd = document.getElementById("vid"); // while this viewer talks, the informant's sound is muted here so it cannot feed back
           if (vd) vd.muted = MIC;
         } catch {
           MIC = false;

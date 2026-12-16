@@ -57,7 +57,7 @@ app.post(
   h(async (req, res) => {
     const code = req.body.code;
     if (!(await own(req.u, code))) return res.sendStatus(403);
-    if (!egr[code]) return res.status(404).json({ error: "No active restream for this observer" });
+    if (!egr[code]) return res.status(404).json({ error: "No active restream for this informant" });
     await EC().stopEgress(egr[code]);
     delete egr[code];
     aud(req.u.id, "Restream stopped for " + code);

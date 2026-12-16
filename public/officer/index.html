@@ -60,7 +60,7 @@
       // innocent look-alike is released rather than detained. No biometric matching happens here.
       function oVerify(watch_id) {
         const name = prompt("Identity check — name on the ID presented:"); if (name == null) return;
-        const dt = prompt("Document type: NIN, Driver's Licence, Voter's Card, Passport, Other", "NIN"); if (dt == null) return;
+        const dt = prompt("Document type: NIN, Driver's Licence, Passport, Other", "NIN"); if (dt == null) return;
         const ref = prompt("Document reference / number (as shown):") || "";
         const result = prompt("Outcome — type: confirmed / mismatch / unable", "confirmed"); if (result == null) return;
         const r = String(result).trim().toLowerCase();

@@ -35,7 +35,6 @@ app.get(
     res.json({
       states: STATES,
       ice,
-      stt: !!E.STT_URL,
       loc: c.n > 0,
       appName: await appName(await cfgTenant(req)),
       lk: !!(LK && E.LIVEKIT_URL && E.LIVEKIT_API_KEY),
@@ -164,14 +163,14 @@ app.post(
         [o.code, dh, await bcrypt.hash(pin, 10)],
       );
       if (!r.length) return res.status(409).json({ error: "This code was just claimed by another phone" });
-      aud(o.code, "Observer first login - device locked");
+      aud(o.code, "Informant first login - device locked");
     } else {
       if (o.device_hash != dh)
         return res
           .status(403)
           .json({ error: "This code is locked to another phone. Ask your Situation Room to reset the device." });
       if (!(await bcrypt.compare(pin, o.pin_hash || ""))) return res.status(401).json({ error: "Wrong PIN" });
-      aud(o.code, "Observer login");
+      aud(o.code, "Informant login");
     }
     res.json({
       token: jwt.sign({ role: "obs", id: o.code, room: o.room_id, dh: dh.slice(0, 16) }, SECRET, { expiresIn: "24h" }),

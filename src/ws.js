@@ -6,6 +6,7 @@ const server =
     : http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 bus.notify = notify;
+bus.push = push;
 // "changed" pushes are coalesced: at most one per Command Center every 1.5 s, however many writes happen
 const pend = new Map();
 function notify(tn) {
@@ -43,6 +44,11 @@ wss.on("connection", (ws, req) => {
     .catch(() => {});
   ws.allowed = new Set();
   ws.send(JSON.stringify({ type: "hello", id: ws.id }));
+  // an observer's room, so room-wide pushes (the push-to-talk channel) reach its phone
+  if (u.role == "obs")
+    q("select room_id from observers where code=$1", [u.id])
+      .then((r) => (ws.room = r[0]?.room_id))
+      .catch(() => {});
   if (u.role == "obs")
     q("update observers set seen=now() where code=$1", [u.id])
       .then(() => notify())

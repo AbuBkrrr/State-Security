@@ -30,7 +30,7 @@ app.get(
     }
     const c = (x) => '"' + String(x ?? "").replace(/"/g, '""') + '"';
     res
-      .attachment("observers.csv")
+      .attachment("informants.csv")
       .type("text/csv")
       .send(
         [
@@ -92,20 +92,5 @@ app.get(
     } catch (e) {
       res.status(502).json({ error: e.message });
     }
-  }),
-);
-app.post(
-  "/api/stt",
-  express.raw({ type: "*/*", limit: "10mb" }),
-  auth("obs"),
-  h(async (req, res) => {
-    if (!E.STT_URL) return res.status(501).json({ error: "No offline STT service configured (STT_URL)" });
-    const r = await fetch(E.STT_URL, {
-        method: "POST",
-        headers: { "Content-Type": req.headers["content-type"] || "audio/webm" },
-        body: req.body,
-      }),
-      j = await r.json().catch(() => ({}));
-    res.json({ text: j.text || j.result || "" });
   }),
 );
