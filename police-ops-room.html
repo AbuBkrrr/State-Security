@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NISIP · Police Operations Room (prototype)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#1a202c}
+header{background:#1a365d;color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header .sub{opacity:.8;font-size:13px}
+.banner{background:#fefcbf;color:#744210;padding:8px 20px;font-size:12.5px;border-bottom:1px solid #d69e2e}
+nav{display:flex;gap:6px;padding:12px 20px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+nav button{border:none;background:#edf2f7;padding:8px 16px;border-radius:999px;font-weight:600;cursor:pointer;color:#1a365d}
+nav button.active{background:#1a365d;color:#fff}
+main{padding:20px;max-width:1200px;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 12px;color:#1a365d}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+label{display:block;font-size:12px;color:#4a5568;margin-bottom:3px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid #cbd5e0;border-radius:8px;font:inherit;font-size:14px}
+textarea{min-height:60px;resize:vertical}
+.btn{border:none;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;background:#edf2f7;color:#1a365d;font-size:13px}
+.btn.primary{background:#2b6cb0;color:#fff}
+.btn.danger{background:#e53e3e;color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px;background:#f7fafc}
+.row .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.row .meta{font-size:12px;color:#4a5568;margin-top:4px}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:#e2e8f0}
+.tag.p1{background:#fed7d7;color:#9b2c2c}.tag.p2{background:#fefcbf;color:#975a16}.tag.p3{background:#bee3f8;color:#2c5282}
+.tag.closed{background:#c6f6d5;color:#276749}
+.hash{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;color:#2d3748}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+th{color:#4a5568;font-weight:600}
+.verify{margin-top:10px;font-weight:600}
+.toast{position:fixed;bottom:20px;right:20px;background:#1a365d;color:#fff;padding:12px 18px;border-radius:12px;display:none;max-width:420px;font-size:13px;z-index:10}
+.toast.show{display:block}
+.muted{color:#718096;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>NISIP · Police Operations Room</h1>
+    <div class="sub">Kano State · prototype</div>
+  </div>
+  <div style="margin-left:auto;min-width:220px">
+    <label style="color:#bee3f8">Your staff ID (recorded on every action)</label>
+    <input id="actor" placeholder="e.g. KN-OFF-0231" />
+  </div>
+</header>
+
+<div class="banner">
+  PROTOTYPE. Browser-only storage, no server, no real login. Use synthetic data only.
+  This room does not include observer, voter, or election data, facial recognition, or citizen tracking.
+</div>
+
+<nav>
+  <button class="active" data-tab="incidents">Incidents</button>
+  <button data-tab="evidence">Evidence &amp; custody</button>
+  <button data-tab="audit">Audit log</button>
+</nav>
+
+<main>
+
+  <!-- INCIDENTS -->
+  <section class="panel active" id="tab-incidents">
+    <div class="card">
+      <h2>New incident</h2>
+      <div class="grid">
+        <div><label>Type</label>
+          <select id="i-type">
+            <option>Robbery</option><option>Kidnapping</option><option>Assault</option>
+            <option>Burglary</option><option>Fire</option><option>Road traffic</option><option>Other</option>
+          </select></div>
+        <div><label>Priority</label>
+          <select id="i-prio"><option value="1">P1 · life at risk</option><option value="2">P2 · urgent</option><option value="3">P3 · routine</option></select></div>
+        <div><label>LGA</label><input id="i-lga" /></div>
+        <div><label>Location</label><input id="i-loc" /></div>
+      </div>
+      <div style="margin-top:10px"><label>Description (facts only)</label><textarea id="i-desc"></textarea></div>
+      <div style="margin-top:10px"><button class="btn primary" id="btnCreate">Log incident</button></div>
+    </div>
+    <div class="card">
+      <h2>Open and recent incidents</h2>
+      <div id="incidentList" class="muted">No incidents yet.</div>
+    </div>
+  </section>
+
+  <!-- EVIDENCE -->
+  <section class="panel" id="tab-evidence">
+    <div class="card">
+      <h2>Log evidence</h2>
+      <div class="grid">
+        <div><label>Case</label><select id="e-case"></select></div>
+        <div><label>File</label><input id="e-file" type="file" /></div>
+      </div>
+      <div style="margin-top:10px"><label>Description and where it was found</label><textarea id="e-desc"></textarea></div>
+      <p class="muted">The file is hashed (SHA-256) in your browser. The file itself is not stored in this prototype.</p>
+      <button class="btn primary" id="btnEvidence">Log evidence and hash</button>
+    </div>
+    <div class="card">
+      <h2>Evidence register</h2>
+      <div id="evidenceList" class="muted">No evidence logged.</div>
+    </div>
+  </section>
+
+  <!-- AUDIT -->
+  <section class="panel" id="tab-audit">
+    <div class="card">
+      <h2>Audit log</h2>
+      <p class="muted">Each entry is hashed together with the previous entry. Editing or deleting any entry breaks the chain.</p>
+      <button class="btn" id="btnVerify">Verify chain</button>
+      <div class="verify" id="verifyResult"></div>
+      <div style="overflow-x:auto;margin-top:10px">
+        <table><thead><tr><th>#</th><th>Time (UTC)</th><th>Staff ID</th><th>Action</th><th>Detail</th><th>Hash</th></tr></thead>
+        <tbody id="auditBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = 'nisip-police-ops-v1';
+const $ = id => document.getElementById(id);
+
+let S = load();
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.incidents && d.evidence && d.audit) return d; } catch(e){}
+  return { incidents: [], evidence: [], audit: [] };
+}
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast('Storage full or blocked'); } }
+
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2800); }
+
+function actor(){
+  const a = $('actor').value.trim();
+  if (!a) { toast('Enter your staff ID first. Every action needs it.'); $('actor').focus(); return null; }
+  return a;
+}
+
+async function sha256Text(text){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function sha256Buf(buf){
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function audit(actorId, action, detail){
+  const prev = S.audit.length ? S.audit[S.audit.length-1].hash : 'GENESIS';
+  const e = { n: S.audit.length+1, ts: new Date().toISOString(), actor: actorId, action, detail, prev };
+  e.hash = await sha256Text(JSON.stringify([e.n, e.ts, e.actor, e.action, e.detail, e.prev]));
+  S.audit.push(e);
+  persist();
+  renderAudit();
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  $('tab-' + b.dataset.tab).classList.add('active');
+}));
+
+/* ---------- Incidents ---------- */
+$('btnCreate').addEventListener('click', createIncident);
+async function createIncident(){
+  const a = actor(); if (!a) return;
+  const loc = $('i-loc').value.trim(), desc = $('i-desc').value.trim();
+  if (!loc || !desc) { toast('Location and description are required'); return; }
+  const n = S.incidents.length + 1;
+  const inc = {
+    id: 'CASE-' + new Date().getFullYear() + '-' + String(n).padStart(4,'0'),
+    type: $('i-type').value, priority: $('i-prio').value,
+    lga: $('i-lga').value.trim(), loc, desc,
+    status: 'Open', units: [], created: new Date().toISOString()
+  };
+  S.incidents.push(inc); persist();
+  await audit(a, 'INCIDENT_LOGGED', inc.id + ' ' + inc.type + ' P' + inc.priority + ' ' + inc.loc);
+  $('i-lga').value = ''; $('i-loc').value = ''; $('i-desc').value = '';
+  renderIncidents(); refreshCaseSelect();
+  toast('Logged ' + inc.id);
+}
+
+async function dispatch(inc){
+  const a = actor(); if (!a) return;
+  const u = prompt('Unit ID to dispatch (e.g. KN-PAT-07):'); if (!u || !u.trim()) return;
+  inc.units.push(u.trim()); inc.status = 'Dispatched'; persist();
+  await audit(a, 'UNIT_DISPATCHED', inc.id + ' -> ' + u.trim());
+  renderIncidents();
+}
+async function closeIncident(inc){
+  const a = actor(); if (!a) return;
+  const r = prompt('Resolution (required, facts only):'); if (!r || !r.trim()) return;
+  inc.status = 'Closed'; inc.resolution = r.trim(); persist();
+  await audit(a, 'INCIDENT_CLOSED', inc.id + ': ' + r.trim());
+  renderIncidents();
+}
+
+function renderIncidents(){
+  const box = $('incidentList'); box.innerHTML = '';
+  if (!S.incidents.length) { box.textContent = 'No incidents yet.'; box.className='muted'; return; }
+  box.className = '';
+  [...S.incidents].reverse().forEach(inc => {
+    const div = document.createElement('div'); div.className = 'row';
+    const head = document.createElement('div'); head.className = 'head';
+    const title = document.createElement('div');
+    const strong = document.createElement('strong'); strong.textContent = inc.id + ' · ' + inc.type;
+    const pr = document.createElement('span'); pr.className = 'tag p' + inc.priority; pr.textContent = ' P' + inc.priority + ' ';
+    const st = document.createElement('span'); st.className = 'tag' + (inc.status==='Closed'?' closed':''); st.textContent = ' ' + inc.status + ' ';
+    title.append(strong, document.createTextNode(' '), pr, document.createTextNode(' '), st);
+    head.append(title);
+    if (inc.status !== 'Closed') {
+      const b1 = document.createElement('button'); b1.className='btn'; b1.textContent='Dispatch unit';
+      b1.addEventListener('click', ()=>dispatch(inc));
+      const b2 = document.createElement('button'); b2.className='btn'; b2.textContent='Close';
+      b2.addEventListener('click', ()=>closeIncident(inc));
+      head.append(b1, b2);
+    }
+    const meta = document.createElement('div'); meta.className='meta';
+    meta.textContent = (inc.lga ? inc.lga + ' · ' : '') + inc.loc + ' · ' + new Date(inc.created).toLocaleString()
+      + (inc.units.length ? ' · Units: ' + inc.units.join(', ') : '')
+      + (inc.resolution ? ' · Resolution: ' + inc.resolution : '');
+    const desc = document.createElement('div'); desc.style.marginTop='6px'; desc.textContent = inc.desc;
+    div.append(head, meta, desc);
+    box.append(div);
+  });
+}
+
+/* ---------- Evidence ---------- */
+function refreshCaseSelect(){
+  const sel = $('e-case'); const cur = sel.value; sel.innerHTML = '';
+  S.incidents.forEach(i => { const o = document.createElement('option'); o.value = i.id; o.textContent = i.id + ' · ' + i.type; sel.append(o); });
+  if (cur) sel.value = cur;
+}
+
+$('btnEvidence').addEventListener('click', addEvidence);
+async function addEvidence(){
+  const a = actor(); if (!a) return;
+  const caseId = $('e-case').value, f = $('e-file').files[0], desc = $('e-desc').value.trim();
+  if (!caseId || !f || !desc) { toast('Case, file and description are required'); return; }
+  const hash = await sha256Buf(await f.arrayBuffer());
+  const ev = {
+    id: 'EV-' + String(S.evidence.length+1).padStart(4,'0'),
+    case: caseId, desc, fileName: f.name, size: f.size, sha256: hash,
+    custodian: a, collected: new Date().toISOString(),
+    custody: [{ ts: new Date().toISOString(), from: '-', to: a, reason: 'Collected', actor: a }]
+  };
+  S.evidence.push(ev); persist();
+  await audit(a, 'EVIDENCE_LOGGED', ev.id + ' for ' + caseId + ' sha256=' + hash);
+  $('e-file').value = ''; $('e-desc').value = '';
+  renderEvidence(); toast('Logged ' + ev.id);
+}
+
+async function transfer(ev){
+  const a = actor(); if (!a) return;
+  const to = prompt('Transfer custody to (staff ID):'); if (!to || !to.trim()) return;
+  const why = prompt('Reason for transfer (required):'); if (!why || !why.trim()) return;
+  ev.custody.push({ ts: new Date().toISOString(), from: ev.custodian, to: to.trim(), reason: why.trim(), actor: a });
+  ev.custodian = to.trim(); persist();
+  await audit(a, 'EVIDENCE_TRANSFERRED', ev.id + ' to ' + to.trim() + ': ' + why.trim());
+  renderEvidence();
+}
+
+function renderEvidence(){
+  const box = $('evidenceList'); box.innerHTML = '';
+  if (!S.evidence.length) { box.textContent = 'No evidence logged.'; box.className='muted'; return; }
+  box.className = '';
+  S.evidence.forEach(ev => {
+    const div = document.createElement('div'); div.className='row';
+    const head = document.createElement('div'); head.className='head';
+    const t = document.createElement('div'); const s = document.createElement('strong'); s.textContent = ev.id + ' · ' + ev.case;
+    t.append(s); head.append(t);
+    const b = document.createElement('button'); b.className='btn'; b.textContent='Transfer custody';
+    b.addEventListener('click', ()=>transfer(ev)); head.append(b);
+    const m = document.createElement('div'); m.className='meta';
+    m.textContent = ev.desc + ' · File: ' + ev.fileName + ' (' + ev.size + ' bytes) · Current custodian: ' + ev.custodian;
+    const h = document.createElement('div'); h.className='hash'; h.textContent = 'SHA-256: ' + ev.sha256;
+    const trail = document.createElement('div'); trail.className='meta';
+    trail.textContent = 'Custody trail: ' + ev.custody.map(c => new Date(c.ts).toLocaleString() + ' ' + c.from + ' → ' + c.to + ' (' + c.reason + ')').join(' | ');
+    div.append(head, m, h, trail); box.append(div);
+  });
+}
+
+/* ---------- Audit ---------- */
+function renderAudit(){
+  const body = $('auditBody'); body.innerHTML = '';
+  [...S.audit].reverse().forEach(e => {
+    const tr = document.createElement('tr');
+    [e.n, e.ts, e.actor, e.action, e.detail, e.hash.slice(0,16)+'…'].forEach(v => {
+      const td = document.createElement('td'); td.textContent = String(v); tr.append(td);
+    });
+    body.append(tr);
+  });
+}
+
+$('btnVerify').addEventListener('click', async ()=>{
+  let prev = 'GENESIS', msg = null;
+  for (const e of S.audit) {
+    if (e.prev !== prev) { msg = 'Chain broken at entry ' + e.n + ' (link does not match)'; break; }
+    const h = await sha256Text(JSON.stringify([e.n, e.ts, e.actor, e.action, e.detail, e.prev]));
+    if (h !== e.hash) { msg = 'Chain broken at entry ' + e.n + ' (content altered)'; break; }
+    prev = e.hash;
+  }
+  $('verifyResult').textContent = msg || ('Chain intact: ' + S.audit.length + ' entries verified');
+  $('verifyResult').style.color = msg ? '#c53030' : '#276749';
+});
+
+/* ---------- Init ---------- */
+renderIncidents(); renderEvidence(); renderAudit(); refreshCaseSelect();
+</script>
+</body>
+</html>

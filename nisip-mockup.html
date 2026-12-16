@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NISIP · State Security Operating System</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:#eef2f6;display:flex;justify-content:center;padding:24px}
+.mockup-container{max-width:1460px;width:100%;background:#fff;border-radius:32px;box-shadow:0 20px 60px rgba(0,0,0,.10);overflow:hidden;padding:20px 24px 30px}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;border-bottom:2px solid #e9edf2;flex-wrap:wrap;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand i{font-size:28px;color:#1a365d}
+.brand h1{font-size:24px;font-weight:700;color:#1a365d;letter-spacing:-.5px}
+.brand h1 span{font-weight:300;color:#4a6a8b}
+#orgName{font-weight:700;color:#1a365d}
+.brand h1 .editable{outline:none;border-radius:6px;padding:0 4px;margin:0 -4px;cursor:text;border-bottom:1px dashed transparent;transition:.15s}
+.brand h1 .editable:hover{border-bottom-color:#a0aec0}
+.brand h1 .editable:focus{background:#ebf8ff;border-bottom:1px solid #2b6cb0}
+.topbar-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.badge-red{background:#e53e3e;color:#fff;font-size:11px;font-weight:600;padding:4px 14px;border-radius:30px}
+.user-chip{display:flex;align-items:center;gap:10px;background:#edf2f7;padding:6px 16px 6px 12px;border-radius:40px;font-weight:500;font-size:14px;color:#1a365d;cursor:pointer}
+.user-chip i{font-size:18px;color:#2b6cb0}
+.audit-banner{background:#0d1117;color:#68d391;font-family:'JetBrains Mono',monospace;font-size:12px;padding:7px 16px;border-radius:30px;display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}
+.audit-banner .anchor{color:#63b3ed}.audit-banner .tenant{color:#d69e2e;font-weight:600}
+.role-tabs{display:flex;gap:8px;margin:18px 0 16px;flex-wrap:wrap}
+.role-tab{padding:8px 20px;border-radius:40px;font-weight:600;font-size:13px;background:#edf2f7;color:#2d3748;border:1px solid transparent;cursor:pointer;transition:.2s}
+.role-tab:hover{background:#e2e8f0}
+.role-tab.active{background:#1a365d;color:#fff;border-color:#1a365d}
+.role-tab.agency.active{background:#22543d;border-color:#22543d}
+.role-tab.oversight.active{background:#744210;border-color:#744210}
+.role-tab i{margin-right:7px}
+.view-container{display:none}.view-container.active{display:block}
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px}
+.full-width{grid-column:1/-1}
+.card{background:#fff;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,.04);border:1px solid #e9edf2;padding:18px 20px 20px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.card-header h3{font-size:15px;font-weight:600;color:#1a365d;display:flex;align-items:center;gap:9px}
+.card-header h3 i{color:#2b6cb0;font-size:17px}
+.action-link{font-size:13px;color:#2b6cb0;font-weight:500;cursor:pointer}
+.action-link:hover{text-decoration:underline}
+.stat-row{display:flex;flex-wrap:wrap;gap:12px 26px}
+.stat-item{display:flex;align-items:baseline;gap:6px}
+.stat-item .num{font-weight:700;font-size:20px;color:#1a365d}
+.stat-item .label{font-size:13px;color:#4a6a8b}
+.dot{display:inline-block;width:10px;height:10px;border-radius:10px;margin-right:4px}
+.dot.green{background:#38a169}.dot.red{background:#e53e3e}.dot.yellow{background:#d69e2e}.dot.blue{background:#3182ce}.dot.gray{background:#a0aec0}.dot.purple{background:#805ad5}
+.map-placeholder{background:#e2e8f0;border-radius:16px;height:160px;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(circle at 30% 40%,#cbd5e0 1px,transparent 1px);background-size:20px 20px;position:relative}
+.map-placeholder .markers{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.map-placeholder .marker-item{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.9);padding:4px 12px 4px 9px;border-radius:40px;font-size:12px;font-weight:500}
+.incident-list{display:flex;flex-direction:column;gap:9px}
+.incident-item{display:flex;justify-content:space-between;align-items:center;background:#f7fafc;padding:10px 14px;border-radius:14px;border-left:4px solid #e53e3e}
+.incident-item.yellow{border-left-color:#d69e2e}.incident-item.blue{border-left-color:#3182ce}.incident-item.green{border-left-color:#38a169}
+.incident-item .left .title{font-weight:600;font-size:13px;color:#1a365d}
+.incident-item .left .meta{font-size:11px;color:#4a6a8b}
+.incident-item .right{display:flex;gap:6px}
+.btn-sm{background:#edf2f7;border:none;padding:4px 12px;border-radius:30px;font-weight:500;font-size:11px;color:#1a365d;cursor:pointer;transition:.1s}
+.btn-sm:hover{background:#dce3ec}
+.btn-sm.primary{background:#2b6cb0;color:#fff}.btn-sm.primary:hover{background:#1a4f7a}
+.btn-sm.green{background:#38a169;color:#fff}.btn-sm.green:hover{background:#2f855a}
+.btn-sm.danger{background:#e53e3e;color:#fff}.btn-sm.danger:hover{background:#c53030}
+.tag{background:#edf2f7;padding:2px 12px;border-radius:30px;font-size:11px;font-weight:500;display:inline-block}
+.tag.green{background:#c6f6d5;color:#276749}.tag.red{background:#fed7d7;color:#9b2c2c}.tag.amber{background:#fefcbf;color:#975a16}.tag.blue{background:#bee3f8;color:#2c5282}.tag.purple{background:#e9d8fd;color:#553c9a}
+.alert-box{background:#fff5f5;border-left:4px solid #e53e3e;padding:11px 14px;border-radius:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.alert-box.yellow{border-left-color:#d69e2e;background:#fffbeb}.alert-box.green{border-left-color:#38a169;background:#f0fff4}
+.alert-box .alert-text{display:flex;align-items:center;gap:10px;font-weight:500;font-size:13px}
+.alert-box .alert-actions{display:flex;gap:6px}
+.alert-box .alert-actions span{background:#fff;padding:3px 12px;border-radius:30px;font-size:11px;font-weight:500;border:1px solid #e2e8f0;cursor:pointer}
+.alert-box .alert-actions span:hover{background:#edf2f7}
+.radio-module{background:#1a202c;border-radius:18px;padding:14px 16px;color:#e2e8f0;border:1px solid #2d3748}
+.radio-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.freq{background:#2d3748;padding:2px 12px;border-radius:30px;font-size:11px;font-weight:500;color:#a0aec0}
+.radio-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.radio-controls button{background:#2d3748;border:none;color:#e2e8f0;padding:5px 14px;border-radius:30px;font-weight:500;font-size:12px;cursor:pointer}
+.radio-controls button:hover{background:#4a5568}
+.radio-controls button.active{background:#2b6cb0;color:#fff}
+.radio-log{background:#0d1117;border-radius:12px;padding:9px 12px;margin-top:10px;max-height:92px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:12px;color:#cbd5e0}
+.log-entry{padding:2px 0;border-bottom:1px solid #1e2630}
+.log-entry .time{color:#718096;margin-right:10px}
+.log-entry .highlight{color:#63b3ed}.log-entry .alert{color:#fc8181}
+.hit-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #edf2f7;font-size:13px}
+.hit-row:last-child{border-bottom:none}
+.badge-hit{background:#e53e3e;color:#fff;font-size:10px;font-weight:700;padding:2px 9px;border-radius:30px}
+.badge-hit.yellow{background:#d69e2e}.badge-hit.green{background:#38a169}
+.profile-summary{display:flex;align-items:center;gap:14px}
+.avatar{width:56px;height:56px;background:#2b6cb0;border-radius:60px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:600}
+.avatar.green{background:#38a169}.avatar.amber{background:#744210}.avatar.purple{background:#805ad5}
+.profile-summary .info .name{font-weight:700;font-size:16px;color:#1a365d}
+.profile-summary .info .detail{font-size:12px;color:#4a6a8b;display:flex;flex-wrap:wrap;gap:3px 10px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 16px;margin-top:8px;font-size:13px}
+.detail-grid .label{color:#4a6a8b}.detail-grid .value{font-weight:500;color:#1a365d}
+.badge-status{display:inline-block;padding:2px 11px;border-radius:30px;font-size:11px;font-weight:600}
+.badge-status.on{background:#c6f6d5;color:#276749}.badge-status.off{background:#fed7d7;color:#9b2c2c}.badge-status.warn{background:#fefcbf;color:#975a16}.badge-status.blue{background:#bee3f8;color:#2c5282}
+.footer-note{margin-top:26px;border-top:1px solid #e9edf2;padding-top:16px;display:flex;justify-content:space-between;font-size:12px;color:#718096;flex-wrap:wrap;gap:8px}
+.officer-incident-card{background:#f7fafc;border-radius:14px;padding:11px 15px;margin-bottom:9px;border-left:4px solid #e53e3e}
+.officer-incident-card.yellow{border-left-color:#d69e2e}.officer-incident-card.green{border-left-color:#38a169}
+.officer-incident-card .title{font-weight:600;font-size:13px}
+.officer-incident-card .meta{font-size:11px;color:#4a6a8b}
+.officer-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.disconfirm-box{background:#fffaf0;border:1px dashed #d69e2e;border-radius:10px;padding:7px 11px;margin-top:7px;font-size:11px;color:#744210}
+.disconfirm-box strong{color:#975a16}
+.observer-phone{background:#1a202c;border-radius:32px;padding:18px 15px;color:#e2e8f0;max-width:360px;margin:0 auto;border:2px solid #2d3748;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.phone-header{display:flex;justify-content:space-between;font-size:11px;color:#a0aec0;margin-bottom:10px}
+.live-indicator{display:inline-block;width:8px;height:8px;background:#e53e3e;border-radius:50%;margin-right:5px;animation:pulse 1.5s infinite}
+@keyframes pulse{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+.video-feed{background:#2d3748;border-radius:12px;height:110px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#a0aec0;margin-bottom:10px;border:1px dashed #4a5568;text-align:center}
+.status-box{background:#2d3748;border-radius:12px;padding:11px;margin-bottom:10px}
+.status-row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px solid #4a5568}
+.status-row:last-child{border-bottom:none}
+.btn-row{display:flex;gap:7px;flex-wrap:wrap}
+.btn-row button{flex:1;padding:7px 0;border:none;border-radius:8px;font-weight:600;font-size:11px;cursor:pointer}
+.btn-confirm{background:#38a169;color:#fff}.btn-rerecord{background:#4a5568;color:#fff}
+.btn-report{background:#e53e3e;color:#fff;width:100%;padding:9px;border:none;border-radius:8px;font-weight:600;margin-top:7px;cursor:pointer;font-size:12px}
+.stealth-btn{background:#2d3748;color:#a0aec0;width:100%;padding:7px;border:none;border-radius:8px;font-weight:500;font-size:11px;margin-top:7px;cursor:pointer}
+.external-badge{background:#2d3748;color:#e2e8f0;font-size:9px;font-weight:700;padding:2px 7px;border-radius:30px;letter-spacing:.4px;text-transform:uppercase}
+.external-badge.interpol{background:#1a365d}.external-badge.nfiu{background:#744210}.external-badge.npf{background:#2c5282}.external-badge.ncdfc{background:#22543d}.external-badge.state{background:#805ad5}
+.provenance-row{font-size:11px;color:#4a6a8b;padding:4px 0;border-top:1px dashed #e2e8f0;margin-top:5px}
+.provenance-row .label{color:#718096}
+.device-row{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:#f7fafc;margin-bottom:6px;font-size:12px;flex-wrap:wrap;gap:6px}
+.device-row.warn{background:#fff5f5;border-left:3px solid #e53e3e}
+.device-id{font-family:'JetBrains Mono',monospace;font-weight:600;color:#1a365d}
+.officer-name{color:#2d3748;font-size:11px}
+.status-pill{font-size:10px;padding:2px 9px;border-radius:30px;font-weight:600}
+.status-pill.on-duty{background:#c6f6d5;color:#276749}.status-pill.en-route{background:#bee3f8;color:#2c5282}.status-pill.lost{background:#fed7d7;color:#9b2c2c}.status-pill.duress{background:#e53e3e;color:#fff}
+.oversight-list{display:flex;flex-direction:column;gap:7px}
+.oversight-row{display:flex;justify-content:space-between;align-items:center;padding:9px 13px;border-radius:12px;background:#f7fafc;font-size:13px;flex-wrap:wrap;gap:6px}
+.oversight-row.warn{background:#fffaf0;border-left:3px solid #d69e2e}
+.equity-bar{height:8px;border-radius:6px;background:#edf2f7;overflow:hidden;flex:1;margin:0 10px}
+.equity-bar .fill{height:100%;border-radius:6px}
+.equity-bar .fill.ok{background:#38a169}.equity-bar .fill.warn{background:#d69e2e}.equity-bar .fill.bad{background:#e53e3e}
+.federation-request{background:#f0fff4;border-radius:12px;padding:11px 13px;margin-bottom:7px;border-left:3px solid #38a169}
+.federation-request.amber{background:#fffaf0;border-left-color:#d69e2e}
+.req-meta{font-size:11px;color:#4a6a8b;margin-top:3px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:1000}
+.modal-backdrop.show{display:flex}
+.modal-card{background:#fff;border-radius:20px;max-width:600px;width:92%;padding:22px;max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-card h3{color:#1a365d;margin-bottom:5px;font-size:17px}
+.modal-sub{font-size:12px;color:#4a6a8b;margin-bottom:14px}
+.correction-step{background:#f7fafc;border-radius:10px;padding:9px 11px;margin-bottom:7px;font-size:12px;display:flex;gap:9px;align-items:flex-start}
+.modal-actions{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap}
+.modal-actions button{padding:7px 18px;border-radius:30px;border:none;font-weight:600;cursor:pointer;font-size:12px}
+.modal-actions .primary{background:#2b6cb0;color:#fff}.modal-actions .danger{background:#e53e3e;color:#fff}.modal-actions .secondary{background:#edf2f7;color:#1a365d}
+.toast{position:fixed;bottom:26px;right:26px;background:#1a365d;color:#fff;padding:13px 22px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-weight:500;z-index:1200;display:none;animation:slideUp .3s ease;max-width:420px;font-size:13px}
+.toast.show{display:block}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.verification-badge{font-size:9px;font-weight:700;padding:2px 8px;border-radius:30px;letter-spacing:.3px;text-transform:uppercase}
+.verification-badge.full{background:#c6f6d5;color:#276749}
+.verification-badge.probationary{background:#fefcbf;color:#975a16}
+.verification-badge.unverified{background:#fed7d7;color:#9b2c2c}
+.verification-badge.agency{background:#e9d8fd;color:#553c9a}
+.agency-card{background:#f0fff4;border-radius:14px;padding:12px 15px;margin-bottom:9px;border-left:4px solid #22543d}
+.agency-card .agency-name{font-weight:600;font-size:14px;color:#22543d}
+.agency-card .agency-meta{font-size:11px;color:#4a6a8b;margin-top:2px}
+.agency-card .agency-stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.parallel-track{background:#fffaf0;border:1px dashed #d69e2e;border-radius:12px;padding:11px 14px;font-size:12px;color:#744210;margin-top:8px}
+@media(max-width:900px){.dashboard-grid{grid-template-columns:1fr}.topbar{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="correctionModal">
+  <div class="modal-card">
+    <h3>⚠ Flag Record as Wrong</h3>
+    <div class="modal-sub">Record 2026-0872 · OKAFOR, CHIDI EMMANUEL · Face match flagged incorrect at 16:12</div>
+    <div style="background:#fff5f5;border-radius:10px;padding:9px 12px;font-size:12px;color:#9b2c2c;margin-bottom:11px">
+      <strong>Propagation analysis:</strong> 5 downstream actions were taken on this record. Each must be reviewed.
+    </div>
+    <div class="correction-step"><input type="checkbox" checked><span>Reverse dispatch — notify responding units</span></div>
+    <div class="correction-step"><input type="checkbox" checked><span>Notify EFCC: match corrected</span></div>
+    <div class="correction-step"><input type="checkbox" checked><span>Notify NFIU: cross-reference corrected</span></div>
+    <div class="correction-step"><input type="checkbox" checked><span>Notify Lagos State Command: federation query basis corrected</span></div>
+    <div class="correction-step"><input type="checkbox" checked><span>Add correction to face-recognition model training feedback</span></div>
+    <div class="correction-step"><input type="checkbox" checked><span>Notify State Oversight Body within 48h (person stopped in error)</span></div>
+    <div class="modal-actions">
+      <button class="primary" onclick="submitCorrection()">Submit Correction</button>
+      <button class="danger" onclick="escalateCorrection()">Escalate to Oversight</button>
+      <button class="secondary" onclick="closeCorrection()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="mockup-container">
+
+  <div class="topbar">
+    <div class="brand">
+      <i class="fas fa-shield-halved"></i>
+      <h1><span class="editable" id="orgName" data-key="orgName" contenteditable="true" spellcheck="false" title="Click to edit" aria-label="Organisation name">NISIP</span> <span>·</span> <span class="editable" id="orgState" data-key="orgState" contenteditable="true" spellcheck="false" title="Click to edit" aria-label="State">Kano State</span></h1>
+    </div>
+    <div class="topbar-actions">
+      <span class="badge-red"><i class="fas fa-circle"></i> 3 alerts</span>
+      <div class="user-chip" onclick="showToast('👤 CP Adebayo O. · Kano State Command')">
+        <i class="fas fa-user-circle"></i> CP Adebayo O.
+        <i class="fas fa-chevron-down" style="font-size:12px;margin-left:6px"></i>
+      </div>
+    </div>
+  </div>
+
+  <div class="audit-banner">
+    <span>🛡 AUDIT: WORM-ANCHORED ✓</span>
+    <span class="anchor">LAST ANCHOR: 14:32 (0.4s ago)</span>
+    <span class="tenant">TENANT: KANO</span>
+    <span style="margin-left:auto;color:#a0aec0">Logs are write-once. Cannot be deleted by Kano Command or the Governor.</span>
+  </div>
+
+  <div class="role-tabs">
+    <span class="role-tab active" data-view="command"><i class="fas fa-building-columns"></i> Command Center</span>
+    <span class="role-tab agency" data-view="agency"><i class="fas fa-people-group"></i> State Agency</span>
+    <span class="role-tab" data-view="officer"><i class="fas fa-user-police"></i> Officer</span>
+    <span class="role-tab" data-view="citizen"><i class="fas fa-user"></i> Citizen</span>
+    <span class="role-tab" data-view="observer"><i class="fas fa-camera"></i> Field Observer</span>
+    <span class="role-tab oversight" data-view="oversight"><i class="fas fa-scale-balanced"></i> Oversight</span>
+    <span class="role-tab" data-view="admin"><i class="fas fa-sliders-h"></i> Admin</span>
+  </div>
+
+  <!-- ============ COMMAND CENTER ============ -->
+  <div class="view-container active" id="view-command">
+    <div class="dashboard-grid">
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-map-location-dot"></i> Live Map · Kano State · All Agencies</h3>
+          <span class="action-link" onclick="showToast('🗺️ Opening full screen map...')">Full screen</span>
+        </div>
+        <div class="map-placeholder">
+          <div class="markers">
+            <span class="marker-item"><i class="fas fa-circle" style="color:#e53e3e"></i> 3 active</span>
+            <span class="marker-item"><i class="fas fa-circle" style="color:#d69e2e"></i> 7 in progress</span>
+            <span class="marker-item"><i class="fas fa-circle" style="color:#3182ce"></i> 2 BOLO</span>
+            <span class="marker-item"><i class="fas fa-user-police" style="color:#2c5282"></i> 410 NPF</span>
+            <span class="marker-item"><i class="fas fa-people-group" style="color:#22543d"></i> 1,240 Watch</span>
+            <span class="marker-item"><i class="fas fa-mosque" style="color:#805ad5"></i> 680 Hisbah</span>
+          </div>
+        </div>
+        <div class="stat-row" style="margin-top:12px">
+          <span class="stat-item"><span class="dot green"></span><span class="num">2,341</span><span class="label">State assets</span></span>
+          <span class="stat-item"><span class="dot blue"></span><span class="num">410</span><span class="label">NPF integrated</span></span>
+          <span class="stat-item"><span class="dot red"></span><span class="num">312</span><span class="label">On scene</span></span>
+          <span class="stat-item"><span class="dot yellow"></span><span class="num">101</span><span class="label">En route</span></span>
+          <span class="stat-item"><span class="dot gray"></span><span class="num">432</span><span class="label">Off duty</span></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-triangle-exclamation" style="color:#e53e3e"></i> Active Incidents</h3>
+          <span class="action-link" onclick="showToast('📋 Viewing all incidents...')">View all</span>
+        </div>
+        <div class="incident-list">
+          <div class="incident-item">
+            <div class="left"><span class="title">🔴 Kidnapping · Dala</span><span class="meta">2 min ago · LGA: Dala · Watch + Hisbah dispatched</span></div>
+            <div class="right"><span class="btn-sm primary" onclick="showToast('🚔 Dispatching...')">Dispatch</span><span class="btn-sm" onclick="showToast('📋 Viewing...')">View</span></div>
+          </div>
+          <div class="incident-item">
+            <div class="left"><span class="title">🔴 Armed Robbery · Fagge</span><span class="meta">5 min ago · LGA: Fagge · NPF (integrated) responding</span></div>
+            <div class="right"><span class="btn-sm primary" onclick="showToast('🚔 Dispatching...')">Dispatch</span><span class="btn-sm" onclick="showToast('📋 Viewing...')">View</span></div>
+          </div>
+          <div class="incident-item yellow">
+            <div class="left"><span class="title">🟡 Fire Outbreak · Nassarawa</span><span class="meta">8 min ago · LGA: Nassarawa · Fire Service on scene</span></div>
+            <div class="right"><span class="btn-sm primary" onclick="showToast('🚒 Dispatching...')">Dispatch</span><span class="btn-sm" onclick="showToast('📋 Viewing...')">View</span></div>
+          </div>
+          <div class="incident-item green">
+            <div class="left"><span class="title">🟢 Suspicious Movement · Kofar Nassarawa</span><span class="meta">12 min ago · Neighborhood Watch investigating</span></div>
+            <div class="right"><span class="btn-sm primary" onclick="showToast('🚔 Dispatching...')">Dispatch</span><span class="btn-sm" onclick="showToast('📋 Viewing...')">View</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-people-group" style="color:#22543d"></i> State Agency Dispatch Queue</h3>
+          <span class="tag green">state-first</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span><i class="fas fa-people-group" style="color:#22543d"></i> Neighborhood Watch</span><span><strong>1,180</strong> on duty</span></div>
+          <div class="oversight-row"><span><i class="fas fa-mosque" style="color:#805ad5"></i> Hisbah Board</span><span><strong>640</strong> on duty</span></div>
+          <div class="oversight-row"><span><i class="fas fa-shield" style="color:#744210"></i> Vigilante Network</span><span><strong>310</strong> on duty</span></div>
+          <div class="oversight-row"><span><i class="fas fa-fire" style="color:#e53e3e"></i> Fire Service</span><span><strong>88</strong> on duty</span></div>
+          <div class="oversight-row"><span><i class="fas fa-truck-medical" style="color:#2b6cb0"></i> Emergency Medical</span><span><strong>123</strong> on duty</span></div>
+        </div>
+        <div class="parallel-track" style="margin-top:8px">
+          Dispatch logic: nearest available <strong>state asset</strong> is selected first. If NPF is integrated and closer, they are also notified. The state's command does not depend on NPF response.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-handshake" style="color:#2c5282"></i> NPF Integration Status</h3>
+          <span class="tag blue">parallel track</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span><span class="external-badge npf">NPF</span> Kano Municipal Division</span><span class="badge-status on">● integrated</span></div>
+          <div class="oversight-row"><span><span class="external-badge npf">NPF</span> Fagge Division</span><span class="badge-status on">● integrated</span></div>
+          <div class="oversight-row warn"><span><span class="external-badge npf">NPF</span> Dala Division</span><span class="badge-status warn">○ pending</span></div>
+          <div class="oversight-row warn"><span><span class="external-badge npf">NPF</span> Nassarawa Division</span><span class="badge-status warn">○ pending</span></div>
+        </div>
+        <div class="parallel-track" style="margin-top:10px">
+          State-commissioned agencies operate at full capability today. When NPF divisions choose to integrate, their officers appear in the same map, dispatch and audit trail. The system is built for both tracks.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-mobile-screen"></i> Device Fleet Status</h3>
+          <span class="action-link" onclick="showToast('📱 Opening fleet manager...')">Manage</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <span class="tag">Pool: 2,500</span><span class="tag">Checked out: 2,341</span><span class="tag">In pool: 159</span>
+          <span class="tag red">⚠ Lost: 1</span><span class="tag red">⚠ Duress: 0</span>
+        </div>
+        <div class="device-row warn">
+          <div><div class="device-id">KN-D-1051 · Watch Officer Yakubu</div><div class="officer-name">LOST 14:22 · remote wipe initiated 14:23</div></div>
+          <div style="display:flex;gap:5px;align-items:center"><span class="status-pill lost">LOST</span></div>
+        </div>
+        <div class="device-row">
+          <div><div class="device-id">KN-D-1043 · Watch Officer Okonkwo</div><div class="officer-name">Neighborhood Watch · checked out 13:50</div></div>
+          <span class="status-pill on-duty">ON DUTY</span>
+        </div>
+        <div class="device-row">
+          <div><div class="device-id">KN-D-1044 · Hisbah Officer Musa</div><div class="officer-name">Hisbah Board · checked out 13:48</div></div>
+          <span class="status-pill on-duty">ON DUTY</span>
+        </div>
+        <div class="device-row">
+          <div><div class="device-id">KN-D-1045 · NPF Officer Bello</div><div class="officer-name">NPF (integrated) · checked out 14:01</div></div>
+          <span class="status-pill en-route">EN ROUTE</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-microchip"></i> Intelligence Hits</h3>
+          <span class="action-link" onclick="showToast('📋 Viewing all hits...')">View all</span>
+        </div>
+        <div class="hit-row"><span><span class="badge-hit green">✓</span> Cleared 847</span><span>today</span></div>
+        <div class="hit-row"><span><span class="badge-hit yellow">⚠</span> Flagged 23</span><span>pending review</span></div>
+        <div class="hit-row"><span><span class="badge-hit">🔴</span> Wanted 5</span><span>INTERPOL / EFCC / State</span></div>
+        <div class="hit-row" style="border-bottom:none;background:#ebf8ff;border-radius:12px;padding:8px 12px;margin-top:4px;cursor:pointer" onclick="showToast('Opening profile...')">
+          <span><i class="fas fa-face-smile" style="color:#2b6cb0"></i> Face match: Okafor, C. · GTBank Kano</span>
+          <span class="tag" style="background:#2b6cb0;color:#fff">98.7%</span>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-magnifying-glass"></i> Intelligence Search</h3>
+          <span class="tag">external queries logged</span>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;background:#f7fafc;padding:11px 15px;border-radius:40px;margin-bottom:10px">
+          <i class="fas fa-search" style="color:#718096"></i>
+          <span style="flex:1;color:#2d3748;font-size:13px">Okafor, Chidi OR KN-123-AB OR +234-803-555-1234</span>
+          <span class="tag" style="background:#2b6cb0;color:#fff;padding:3px 16px;cursor:pointer" onclick="showToast('🔍 Searching...')">Search</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:10px">
+          <span class="tag" style="background:#e6fffa;color:#234e52;cursor:pointer" onclick="showToast('Kano tenant only')">Kano tenant</span>
+          <span class="tag" style="background:#fff5f5;color:#9b2c2c;cursor:pointer" onclick="showToast('External queries are logged')">+ External (logged)</span>
+          <span class="tag" style="background:#fffaf0;color:#975a16;cursor:pointer" onclick="showToast('Federation request opens')">+ Federation</span>
+          <span class="tag" style="background:#f0fff4;color:#22543d;cursor:pointer" onclick="showToast('State agency records')">+ State agencies</span>
+        </div>
+        <div style="background:#fff5f5;border-radius:14px;padding:13px;border-left:4px solid #e53e3e;cursor:pointer" onclick="showToast('Opening record...')">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <span><strong>🔴 WANTED</strong> · Okafor, Chidi Emmanuel <span class="external-badge npf">NPF</span> <span class="external-badge state">Kano Watchlist</span></span>
+            <span><span class="badge-hit">INTERPOL Red</span></span>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:5px">
+            <span><i class="fas fa-id-card"></i> NIN: 9876543210</span>
+            <span><i class="fas fa-phone"></i> +234-803-555-1234</span>
+            <span><i class="fas fa-car"></i> KN-123-AB</span>
+            <span><i class="fas fa-location-dot" style="color:#e53e3e"></i> Last seen: GTBank Kano · 12 min</span>
+          </div>
+          <div class="provenance-row">
+            <span class="label">Provenance:</span> Kano Watchlist (verified 2026-01-12) · NPF central (2024-01-12, issuer EFCC) · Query logged
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+            <span class="tag" style="background:#e53e3e;color:#fff;cursor:pointer" onclick="showToast('Tracking...')">Track</span>
+            <span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer" onclick="showToast('Alerting nearest assets...')">Alert nearest</span>
+            <span class="tag" style="cursor:pointer" onclick="showToast('Notifying EFCC...')">Notify EFCC</span>
+            <span class="tag" style="background:#fffaf0;color:#975a16;cursor:pointer" onclick="openCorrection()">⚠ Flag as wrong</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-network-wired"></i> Federation & NPF Coordination</h3>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <span class="tag">Connected states: 3 (Lagos, Oyo, Ondo)</span>
+          <span class="tag blue">NPF integrated: 2 of 4 divisions</span>
+          <span class="tag amber">NPF pending: 2 divisions</span>
+        </div>
+        <div class="federation-request">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <span><strong>From:</strong> Lagos State · <strong>Subject:</strong> IBRAHIM, MUSA</span>
+            <span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer" onclick="showToast('Approving...')">APPROVE</span>
+          </div>
+          <div class="req-meta">Requested: Wanted status, ALPR hits · Purpose: Lagos robbery case 2026-0412</div>
+        </div>
+        <div class="federation-request amber">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <span><strong>From:</strong> NPF Dala Division (requesting integration)</span>
+            <span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer" onclick="showToast('Approving NPF integration...')">APPROVE</span>
+          </div>
+          <div class="req-meta">Division requests access to state incident feed and dispatch coordination. Read-only until approved.</div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-radio" style="color:#2b6cb0"></i> Radio Integration · P25 / Tetra</h3>
+          <span class="action-link" onclick="showToast('🔄 Syncing radio network...')">Sync</span>
+        </div>
+        <div class="radio-module">
+          <div class="radio-header">
+            <span><i class="fas fa-broadcast" style="color:#63b3ed"></i> <strong>Kano State Security Net</strong></span>
+            <span class="freq"><i class="fas fa-signal"></i> 154.250 MHz · Encrypted</span>
+          </div>
+          <div class="radio-controls">
+            <button id="radioTalkBtn" class="active" onclick="toggleRadioTalk()"><i class="fas fa-microphone"></i> Talk</button>
+            <button id="radioListenBtn" onclick="toggleRadioListen()"><i class="fas fa-headphones"></i> Listen</button>
+            <button id="radioEmergencyBtn" style="background:#9b2c2c;color:#fff" onclick="triggerRadioEmergency()"><i class="fas fa-triangle-exclamation"></i> Emergency</button>
+            <span style="margin-left:auto;color:#a0aec0;font-size:12px"><i class="fas fa-circle" style="color:#38a169"></i> connected · 6 agencies</span>
+          </div>
+          <div class="radio-log" id="radioLog">
+            <div class="log-entry"><span class="time">14:32:15</span> <span class="highlight">Dispatch:</span> Watch Unit 7, respond to Dala kidnapping</div>
+            <div class="log-entry"><span class="time">14:31:02</span> <span class="highlight">Watch 7:</span> En route, ETA 5 minutes</div>
+            <div class="log-entry"><span class="time">14:29:45</span> <span class="alert">⚠ BOLO:</span> KN-123-AB spotted near Kofar Nassarawa</div>
+            <div class="log-entry"><span class="time">14:27:30</span> <span class="highlight">Hisbah 3:</span> On scene at Nassarawa market</div>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button onclick="pushToTalk()" style="background:#2b6cb0;border:none;color:#fff;padding:7px 24px;border-radius:40px;font-weight:600;cursor:pointer">🎙️ Push to Talk</button>
+            <span style="color:#a0aec0;font-size:12px"><i class="fas fa-circle" style="color:#38a169"></i> Radio ID: KN-RADIO-07</span>
+            <span style="color:#a0aec0;font-size:12px">🔒 AES-256</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ STATE AGENCY ============ -->
+  <div class="view-container" id="view-agency">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="background:linear-gradient(135deg,#22543d 0%,#2f855a 100%);color:#fff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:13px;opacity:.85"><i class="fas fa-people-group"></i> STATE-COMMISSIONED AGENCY</div>
+            <div style="font-size:22px;font-weight:700">Kano Neighborhood Watch</div>
+            <div style="font-size:13px;opacity:.85;margin-top:3px">State Commissioned · 1,240 personnel · 44 LGAs · Verified by Kano State Government</div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <span class="verification-badge agency">✓ STATE COMMISSIONED</span>
+            <span class="tag" style="background:rgba(255,255,255,.2);color:#fff">Commander: Alhaji Sani Bello</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-users"></i> Agency Roster</h3>
+          <span class="tag green">1,180 on duty</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Total personnel</span><span><strong>1,240</strong></span></div>
+          <div class="oversight-row"><span>On duty now</span><span><strong>1,180</strong> <span class="tag green">95.2%</span></span></div>
+          <div class="oversight-row"><span>Verified (state commission)</span><span><strong>1,240</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Probationary</span><span><strong>0</strong></span></div>
+          <div class="oversight-row"><span>Devices issued</span><span><strong>1,180</strong> active</span></div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#4a6a8b">
+          Verification source: Kano State Government commission record + LGA attestation + agency commander endorsement. NPF personnel record not required for state-commissioned agencies.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-shield" style="color:#22543d"></i> Patrol & Response</h3>
+        </div>
+        <div class="stat-row" style="margin-bottom:10px">
+          <span class="stat-item"><span class="num">47</span><span class="label">Reports today</span></span>
+          <span class="stat-item"><span class="num">5.1</span><span class="label">Avg response (min)</span></span>
+          <span class="stat-item"><span class="num">31</span><span class="label">Resolved</span></span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Patrols active</span><span><strong>88</strong></span></div>
+          <div class="oversight-row"><span>Incidents handed to NPF</span><span><strong>6</strong> <span class="tag blue">NPF integrated</span></span></div>
+          <div class="oversight-row"><span>Incidents handled independently</span><span><strong>41</strong> <span class="tag green">state-first</span></span></div>
+        </div>
+        <div class="parallel-track" style="margin-top:8px">
+          This agency handles incidents independently. NPF coordination is optional and only invoked when the incident crosses a threshold the agency commander defines.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-triangle-exclamation" style="color:#e53e3e"></i> Assigned Incidents</h3>
+        </div>
+        <div class="officer-incident-card">
+          <div class="title">🔴 Kidnapping · Dala</div>
+          <div class="meta">2 min ago · 4 Watch units dispatched · ETA 3 min</div>
+          <div class="officer-actions">
+            <span class="btn-sm primary" onclick="showToast('Viewing incident...')">View</span>
+            <span class="btn-sm" onclick="showToast('Requesting NPF backup...')">Request NPF backup</span>
+          </div>
+        </div>
+        <div class="officer-incident-card green">
+          <div class="title">🟢 Suspicious Movement · Kofar Nassarawa</div>
+          <div class="meta">12 min ago · 2 Watch units investigating</div>
+          <div class="officer-actions">
+            <span class="btn-sm primary" onclick="showToast('Viewing...')">View</span>
+            <span class="btn-sm" onclick="showToast('Closing incident...')">Close</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-id-card" style="color:#2b6cb0"></i> Agency Verification Record</h3>
+          <span class="verification-badge agency">✓ VERIFIED</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>State commission record</span><span><strong>✓ verified</strong> · Kano State Government Gazette 2024-11</span></div>
+          <div class="oversight-row"><span>LGA attestation</span><span><strong>✓ verified</strong> · 44 LGAs</span></div>
+          <div class="oversight-row"><span>Agency commander endorsement</span><span><strong>✓ verified</strong> · Alhaji Sani Bello</span></div>
+          <div class="oversight-row"><span>Personnel verification</span><span><strong>1,240 / 1,240</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Next reverification</span><span><strong>2027-03-12</strong></span></div>
+          <div class="oversight-row"><span>Oversight body</span><span>Kano State House Committee on Security</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ OFFICER ============ -->
+  <div class="view-container" id="view-officer">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="background:linear-gradient(135deg,#22543d 0%,#2f855a 100%);color:#fff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:13px;opacity:.85"><i class="fas fa-user-police"></i> ON DUTY</div>
+            <div style="font-size:22px;font-weight:700">Watch Officer Adebayo O. Oluwafemi</div>
+            <div style="font-size:13px;opacity:.85;margin-top:3px">ID: KN-WATCH-12345 · Unit: Rapid Response · LGA: Nassarawa</div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <span class="verification-badge full">✓ FULL VERIFIED</span>
+            <span class="tag" style="background:rgba(255,255,255,.2);color:#fff">📱 KN-D-1042</span>
+            <span class="tag" style="background:#38a169;color:#fff">🟢 Available</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-toggle-on" style="color:#38a169"></i> On-Duty Toggle</h3>
+          <span class="tag">Policy v2.1 · co-designed with Kano Watch Association</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:15px;font-weight:600;color:#276749"><i class="fas fa-circle" style="font-size:9px"></i> ON DUTY — Tracking: ON</div>
+            <div style="font-size:12px;color:#4a6a8b;margin-top:3px">Tracking since 14:00 (2h 32min) · You can view your own data at any time</div>
+          </div>
+          <span class="btn-sm" style="background:#fed7d7;color:#9b2c2c;padding:7px 18px;cursor:pointer" onclick="showToast('Switching to OFF DUTY...')">Switch to OFF DUTY</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-triangle-exclamation" style="color:#e53e3e"></i> Assigned Incidents</h3>
+        </div>
+        <div class="officer-incident-card">
+          <div class="title">🔴 Kidnapping · Dala</div>
+          <div class="meta">2 min ago · Distance: 2.1km · ETA: 4 min</div>
+          <div class="disconfirm-box">
+            <strong>⚠ Why this may NOT be your incident:</strong><br>
+            · 2 units closer with correct unit type<br>
+            · Your GPS accuracy: 12m (degraded)<br>
+            · Last dispatch: 41 min ago (fatigue flag)
+          </div>
+          <div class="officer-actions">
+            <span class="btn-sm primary" onclick="showToast('Accepting mission...')">Accept</span>
+            <span class="btn-sm" onclick="showToast('Declined — reason required')">Decline</span>
+            <span class="btn-sm" onclick="showToast('Opening navigation...')">Navigate</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-folder-open" style="color:#2b6cb0"></i> My Record</h3>
+          <span class="action-link" onclick="showToast('Exporting PDF...')">Export</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Dispatches accepted</span><span><strong>47</strong></span></div>
+          <div class="oversight-row"><span>Avg response time</span><span><strong>3.9 min</strong> <span class="tag green">agency avg 5.1</span></span></div>
+          <div class="oversight-row"><span>Incidents resolved</span><span><strong>31</strong></span></div>
+          <div class="oversight-row"><span>Citizen feedback</span><span><strong>4.6 / 5</strong></span></div>
+          <div class="oversight-row"><span>Complaints against you</span><span><strong>0</strong></span></div>
+          <div class="oversight-row"><span>Tracking data retention</span><span><strong>90 days</strong></span></div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#4a6a8b">
+          This is YOUR record of what you did. Use it for promotion, transfer, or to respond to an accusation.
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-radio"></i> Radio Communications</h3>
+        </div>
+        <div class="radio-log" style="max-height:70px">
+          <div class="log-entry"><span class="time">14:32:15</span> <span class="highlight">Dispatch:</span> Watch Unit 7, respond to Dala kidnapping</div>
+          <div class="log-entry"><span class="time">14:31:02</span> <span class="highlight">Watch 7:</span> En route, ETA 5 minutes</div>
+        </div>
+        <div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="showToast('Push to talk...')" style="background:#2b6cb0;border:none;color:#fff;padding:6px 22px;border-radius:30px;font-weight:600;cursor:pointer">🎙️ Talk</button>
+          <button onclick="showToast('Sending status...')" style="background:#edf2f7;border:none;padding:6px 22px;border-radius:30px;font-weight:500;cursor:pointer">📡 Status</button>
+          <button onclick="showToast('SOS pressed! Alerting dispatch...')" style="background:#e53e3e;border:none;color:#fff;padding:6px 22px;border-radius:30px;font-weight:600;cursor:pointer">🚨 SOS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ CITIZEN ============ -->
+  <div class="view-container" id="view-citizen">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="background:linear-gradient(135deg,#1a365d 0%,#2b6cb0 100%);color:#fff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:13px;opacity:.8"><i class="fas fa-user"></i> Welcome back</div>
+            <div style="font-size:22px;font-weight:700">Mr. Olaoluwa A. Adeyemi</div>
+            <div style="font-size:13px;opacity:.8;margin-top:3px">📍 Kofar Nassarawa, Kano · LGA: Nassarawa</div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <span class="verification-badge full">✓ NIN VERIFIED</span>
+            <span class="tag" style="background:rgba(255,255,255,.2);color:#fff">🏆 450 pts</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-bell" style="color:#d69e2e"></i> Safety Alerts</h3>
+        </div>
+        <div class="alert-box">
+          <div class="alert-text"><i class="fas fa-triangle-exclamation"></i> Kidnapping · Dala</div>
+          <div class="alert-actions"><span onclick="showToast('Viewing...')">View</span><span onclick="showToast('Reporting sighting...')">Report</span></div>
+        </div>
+        <div class="alert-box yellow">
+          <div class="alert-text"><i class="fas fa-car"></i> Stolen Vehicle · KN-123-AB</div>
+          <div class="alert-actions"><span onclick="showToast('Viewing...')">View</span><span onclick="showToast('Sharing...')">Share</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="fas fa-flag"></i> My Reports</h3>
+          <span class="action-link" onclick="showToast('History...')">History</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span><strong>#127</strong> · Robbery · Kofar Nassarawa</span><span class="badge-status on">Solved</span></div>
+          <div class="oversight-row"><span><strong>#118</strong> · Suspicious · Dala</span><span class="badge-status warn">Investigating</span></div>
+          <div class="oversight-row"><span><strong>#112</strong> · Traffic · Kofar Nassarawa</span><span class="badge-status on">Closed</span></div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-shield"></i> Report Incident</h3>
+          <span class="action-link" onclick="showToast('Full form...')">Full Form</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Robbery...')"><i class="fas fa-mask" style="display:block;font-size:20px;margin-bottom:4px;color:#2b6cb0"></i>Robbery</div>
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Fire...')"><i class="fas fa-fire" style="display:block;font-size:20px;margin-bottom:4px;color:#e53e3e"></i>Fire</div>
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Accident...')"><i class="fas fa-car-crash" style="display:block;font-size:20px;margin-bottom:4px;color:#d69e2e"></i>Accident</div>
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Kidnap...')"><i class="fas fa-handcuffs" style="display:block;font-size:20px;margin-bottom:4px;color:#e53e3e"></i>Kidnap</div>
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Burglary...')"><i class="fas fa-home" style="display:block;font-size:20px;margin-bottom:4px;color:#2b6cb0"></i>Burglary</div>
+          <div class="tag" style="background:#f7fafc;padding:10px 4px;text-align:center;cursor:pointer" onclick="showToast('Reporting Fight...')"><i class="fas fa-fist-raised" style="display:block;font-size:20px;margin-bottom:4px;color:#d69e2e"></i>Fight</div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;background:#f7fafc;padding:10px 14px;border-radius:14px;font-size:12px">
+          <span><i class="fas fa-camera"></i> Upload Photo/Video</span>
+          <span><i class="fas fa-location-dot" style="color:#e53e3e"></i> Location: Kofar Nassarawa, Kano</span>
+          <span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer" onclick="showToast('Submitting...')">Submit</span>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-scale-balanced" style="color:#d69e2e"></i> File a Complaint Against an Officer</h3>
+        </div>
+        <div style="background:#fffaf0;border-radius:12px;padding:11px 14px;font-size:12px;color:#744210;margin-bottom:9px">
+          Complaints cannot be deleted. They route to the Kano State Command and are visible to the Oversight Body (State House Committee on Security). You will receive a reference number and status updates.
+        </div>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer;padding:6px 16px" onclick="showToast('Complaint form opened.')">File complaint</span>
+          <span class="tag" style="cursor:pointer;padding:6px 16px" onclick="showToast('Complaint #C-2026-0112 status: under review')">Check status</span>
+          <span class="tag" style="cursor:pointer;padding:6px 16px" onclick="showToast('Appeal process opened.')">Appeal a decision</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FIELD OBSERVER ============ -->
+  <div class="view-container" id="view-observer">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="display:flex;flex-direction:column;align-items:center">
+        <div class="card-header" style="width:100%">
+          <h3><i class="fas fa-camera"></i> Field Observer App · Live View</h3>
+          <span class="action-link" onclick="showToast('Full screen...')">Full screen</span>
+        </div>
+        <div class="observer-phone">
+          <div class="phone-header">
+            <span><i class="fas fa-circle" style="color:#e53e3e"></i> <span class="live-indicator"></span> RECORDING</span>
+            <span>🔋 87%</span>
+          </div>
+          <div class="video-feed">
+            <i class="fas fa-video" style="font-size:28px;margin-bottom:6px"></i><br>LIVE VIDEO FEED<br><span style="font-size:10px">KN-OBS-0456 · Dala · 14:23:15</span>
+          </div>
+          <div class="status-box">
+            <div style="font-size:11px;color:#a0aec0;margin-bottom:5px">🎙️ OBSERVATION STATUS</div>
+            <div class="status-row"><span>Location</span><span>Dala, Kano</span></div>
+            <div class="status-row"><span>Stream quality</span><span>HD (auto)</span></div>
+            <div class="status-row"><span>Command center</span><span style="color:#68d391">✓ watching</span></div>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn-confirm" onclick="showToast('Stream confirmed.')">CONFIRM</button>
+              <button class="btn-rerecord" onclick="showToast('Re-recording...')">RE-RECORD</button>
+            </div>
+          </div>
+          <button class="btn-report" onclick="showToast('🚨 Incident reported!')">🚨 REPORT INCIDENT</button>
+          <button class="stealth-btn" onclick="showToast('🔇 Stealth mode activated.')">🔇 STEALTH SOS</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3><i class="fas fa-circle-info"></i> Observer Instructions</h3></div>
+        <div style="font-size:13px;display:flex;flex-direction:column;gap:7px">
+          <div>✅ <strong>Step 1:</strong> Connect phone to power bank.</div>
+          <div>✅ <strong>Step 2:</strong> Tap "Start Observation" to begin live stream.</div>
+          <div>✅ <strong>Step 3:</strong> Speak observation notes clearly.</div>
+          <div>✅ <strong>Step 4:</strong> Tap "Report Incident" for any violation.</div>
+          <div>✅ <strong>Step 5:</strong> Use Stealth SOS if you feel threatened.</div>
+          <div style="margin-top:6px;background:#edf2f7;padding:9px 12px;border-radius:12px;font-size:12px">
+            <i class="fas fa-cloud-upload-alt"></i> <strong>Offline queue:</strong> 3 reports saved locally.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ OVERSIGHT ============ -->
+  <div class="view-container" id="view-oversight">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="background:linear-gradient(135deg,#744210 0%,#975a16 100%);color:#fff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:13px;opacity:.85"><i class="fas fa-scale-balanced"></i> OVERSIGHT ACCESS</div>
+            <div style="font-size:22px;font-weight:700">Kano State House Committee on Security + Security Trust Fund</div>
+            <div style="font-size:13px;opacity:.85;margin-top:3px">Statutory transparency and audit read access · Cannot be removed by the Commissioner or Governor</div>
+          </div>
+          <span class="tag" style="background:rgba(255,255,255,.2);color:#fff">🛡 WORM audit read</span>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-shield-halved" style="color:#38a169"></i> Audit Integrity</h3>
+          <span class="badge-status on">● HEALTHY</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>WORM storage</span><span class="badge-status on">healthy</span></div>
+          <div class="oversight-row"><span>External anchor</span><span class="badge-status on">healthy</span> · 14:32 (0.4s ago)</span></div>
+          <div class="oversight-row"><span>Log writer identity</span><span class="badge-status on">verified</span></div>
+          <div class="oversight-row"><span>Tamper detection</span><span class="badge-status on">no anomalies</span> 30 days</div>
+        </div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-location-dot" style="color:#d69e2e"></i> Tracking Use — Transparency</h3>
+          <span class="tag">this month</span>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Total command-level tracking accesses</span><span><strong>1,247</strong></span></div>
+          <div class="oversight-row"><span>Linked to active incidents</span><span><strong>1,102</strong> <span class="tag green">88.4%</span></span></div>
+          <div class="oversight-row"><span>Linked to active disciplinary cases</span><span><strong>12</strong> <span class="tag">1.0%</span></span></div>
+          <div class="oversight-row"><span>Linked to active criminal cases</span><span><strong>89</strong> <span class="tag">7.1%</span></span></div>
+          <div class="oversight-row warn"><span>Unexplained accesses</span><span><strong>44</strong> <span class="tag red">3.5% ⚠</span></span></div>
+        </div>
+        <div style="margin-top:8px"><span class="tag" style="background:#2b6cb0;color:#fff;cursor:pointer;padding:6px 16px" onclick="showToast('Reviewing 44 unexplained accesses...')">Review flagged accesses</span></div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-scale-balanced" style="color:#2b6cb0"></i> Dispatch Equity — By LGA</h3>
+          <span class="tag">detects selective policing</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;align-items:center;font-size:12px"><span style="width:120px">Dala</span><div class="equity-bar"><div class="fill ok" style="width:88%"></div></div><span style="width:95px;text-align:right">4.1 min <span class="tag green">−0.7</span></span></div>
+          <div style="display:flex;align-items:center;font-size:12px"><span style="width:120px">Fagge</span><div class="equity-bar"><div class="fill ok" style="width:84%"></div></div><span style="width:95px;text-align:right">4.4 min <span class="tag green">−0.4</span></span></div>
+          <div style="display:flex;align-items:center;font-size:12px"><span style="width:120px">Nassarawa</span><div class="equity-bar"><div class="fill warn" style="width:65%"></div></div><span style="width:95px;text-align:right">5.9 min <span class="tag amber">+1.1 ⚠</span></span></div>
+          <div style="display:flex;align-items:center;font-size:12px"><span style="width:120px">Kano Municipal</span><div class="equity-bar"><div class="fill bad" style="width:48%"></div></div><span style="width:95px;text-align:right">6.8 min <span class="tag red">+2.0 ⚠</span></span></div>
+          <div style="display:flex;align-items:center;font-size:12px"><span style="width:120px">Gwale</span><div class="equity-bar"><div class="fill bad" style="width:42%"></div></div><span style="width:95px;text-align:right">7.2 min <span class="tag red">+2.4 ⚠</span></span></div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#4a6a8b">⚠ If gap persists &gt; 30 days, oversight review triggered automatically.</div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-flag" style="color:#e53e3e"></i> Citizen Complaints Against Officers</h3>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Received this month</span><span><strong>18</strong></span></div>
+          <div class="oversight-row"><span>Under review</span><span><strong>6</strong></span></div>
+          <div class="oversight-row"><span>Resolved</span><span><strong>11</strong></span></div>
+          <div class="oversight-row warn"><span>Escalated to oversight</span><span><strong>1</strong></span></div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#4a6a8b">⚠ No complaint can be closed without a documented reason. Complaints cannot be deleted.</div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h3><i class="fas fa-people-group" style="color:#22543d"></i> State Agency Oversight</h3>
+        </div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Neighborhood Watch · personnel verified</span><span><strong>1,240 / 1,240</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Hisbah Board · personnel verified</span><span><strong>680 / 680</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Vigilante Network · personnel verified</span><span><strong>320 / 320</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Fire Service · personnel verified</span><span><strong>101 / 101</strong> <span class="verification-badge full">FULL</span></span></div>
+          <div class="oversight-row"><span>Devices issued to state agencies</span><span><strong>2,341</strong></span></div>
+        </div>
+      </div>
+
+      <div class="card full-width" style="background:#f7fafc">
+        <div class="card-header">
+          <h3><i class="fas fa-globe" style="color:#2b6cb0"></i> Public Transparency Portal</h3>
+          <span class="action-link" onclick="showToast('Opening public portal...')">Open public view</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:12px">
+          <div style="background:#fff;padding:11px 13px;border-radius:12px"><div style="font-size:20px;font-weight:700;color:#1a365d">1,247</div><div style="color:#4a6a8b">Incidents this month</div></div>
+          <div style="background:#fff;padding:11px 13px;border-radius:12px"><div style="font-size:20px;font-weight:700;color:#1a365d">4.8 min</div><div style="color:#4a6a8b">Avg response time</div></div>
+          <div style="background:#fff;padding:11px 13px;border-radius:12px"><div style="font-size:20px;font-weight:700;color:#1a365d">18</div><div style="color:#4a6a8b">Citizen complaints</div></div>
+          <div style="background:#fff;padding:11px 13px;border-radius:12px"><div style="font-size:20px;font-weight:700;color:#1a365d">6</div><div style="color:#4a6a8b">State agencies reporting</div></div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#4a6a8b">Published monthly under the Kano State Police Transparency Charter. Derived from the NISIP audit log — cannot be edited by the state.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ADMIN ============ -->
+  <div class="view-container" id="view-admin">
+    <div class="dashboard-grid">
+      <div class="card full-width" style="background:linear-gradient(135deg,#1a365d 0%,#2b6cb0 100%);color:#fff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:13px;opacity:.8"><i class="fas fa-sliders-h"></i> System Administration</div>
+            <div style="font-size:22px;font-weight:700">CP Adebayo O. · Kano State Command</div>
+            <div style="font-size:13px;opacity:.8;margin-top:3px">Super Admin · Full System Access · Dual-control for high-impact actions</div>
+          </div>
+          <span class="verification-badge full">✓ FULL VERIFIED</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><i class="fas fa-users"></i> User Verification Queue</h3></div>
+        <div class="oversight-list">
+          <div class="oversight-row"><span>Watch Officer Adebayo O.</span><span class="verification-badge full">FULL</span></div>
+          <div class="oversight-row"><span>Hisbah Officer Musa I.</span><span class="verification-badge full">FULL</span></div>
+          <div class="oversight-row"><span>NPF Officer Bello K.</span><span class="verification-badge full">FULL</span></div>
+          <div class="oversight-row"><span>Watch Recruit Yakubu A.</span><span class="verification-badge probationary">PROBATIONARY</span></div>
+          <div class="oversight-row"><span>Citizen Olaoluwa A.</span><span class="verification-badge full">NIN VERIFIED</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3><i class="fas fa-server"></i> System Health</h3></div>
+        <div style="display:flex;flex-direction:column;gap:7px;font-size:13px">
+          <div><span class="dot green"></span> AI Engine · 99.98%</div>
+          <div><span class="dot green"></span> Database · 99.99%</div>
+          <div><span class="dot green"></span> API Gateway · 99.97%</div>
+          <div><span class="dot yellow"></span> NPF Sync · 98.50%</div>
+          <div><span class="dot green"></span> Radio Gateway · 99.95%</div>
+          <div><span class="dot green"></span> Audit Anchor · 100%</div>
+        </div>
+        <div style="margin-top:8px;background:#edf2f7;border-radius:12px;padding:9px;font-size:12px">📊 Storage: 67% · Memory: 45%</div>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header"><h3><i class="fas fa-lock"></i> Security Logs</h3><span class="action-link" onclick="showToast('Audit log...')">Audit</span></div>
+        <div style="font-size:12px;display:flex;flex-direction:column;gap:3px;background:#f7fafc;padding:11px;border-radius:12px">
+          <div>14:32:15 · CP Adebayo O. · LOGIN · ✅</div>
+          <div>14:30:45 · intruder · LOGIN · ❌ (3 attempts)</div>
+          <div>14:28:10 · Watch Adebayo · SEARCH · "Okafor, C." · ✅</div>
+          <div>14:25:00 · System · BACKUP · 2.4GB · ✅</div>
+          <div>14:18:00 · Oversight · AUDIT READ · 12 records · ✅</div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:7px;flex-wrap:wrap">
+          <span class="tag green">🔒 WORM</span>
+          <span class="tag green">⚓ Externally anchored</span>
+          <span class="tag green">✍️ Writer verified</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <span><i class="fas fa-copyright"></i> 2026 NISIP · Kano State · Audit WORM-anchored</span>
+    <span>
+      <span class="tag">v3.1</span>
+      <span class="tag green"><i class="fas fa-lock"></i> Secure</span>
+      <span class="tag">INTERPOL I-24/7</span>
+      <span class="tag">NCDFC</span>
+      <span class="tag">NFIU</span>
+      <span class="tag blue"><i class="fas fa-radio"></i> Radio</span>
+      <span class="tag purple"><i class="fas fa-people-group"></i> 6 state agencies</span>
+    </span>
+  </div>
+</div>
+
+<script>
+const tabs=document.querySelectorAll('.role-tab');
+const views={command:document.getElementById('view-command'),agency:document.getElementById('view-agency'),officer:document.getElementById('view-officer'),citizen:document.getElementById('view-citizen'),observer:document.getElementById('view-observer'),oversight:document.getElementById('view-oversight'),admin:document.getElementById('view-admin')};
+tabs.forEach(tab=>{tab.addEventListener('click',function(){tabs.forEach(t=>t.classList.remove('active'));this.classList.add('active');Object.values(views).forEach(v=>v&&v.classList.remove('active'));const k=this.dataset.view;if(views[k])views[k].classList.add('active');showToast('📱 Switched to '+this.textContent.trim()+' view');});});
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._timeout);t._timeout=setTimeout(()=>t.classList.remove('show'),2500);}
+let talkA=true,listenA=false;
+function toggleRadioTalk(){const b=document.getElementById('radioTalkBtn');if(!b)return;talkA=!talkA;b.classList.toggle('active');addRadioLog('🎙️ Talk mode '+(talkA?'enabled':'disabled'),true);showToast('🎙️ Talk '+(talkA?'on':'off'));}
+function toggleRadioListen(){const b=document.getElementById('radioListenBtn');if(!b)return;listenA=!listenA;b.classList.toggle('active');addRadioLog('🎧 Listen mode '+(listenA?'enabled':'disabled'),true);showToast('🎧 Listen '+(listenA?'on':'off'));}
+function triggerRadioEmergency(){addRadioLog('🚨 EMERGENCY ACTIVATED · All units respond',false,true);const b=document.getElementById('radioEmergencyBtn');if(b){b.style.backgroundColor='#e53e3e';setTimeout(()=>{b.style.backgroundColor='#9b2c2c';},300);}showToast('🚨 EMERGENCY ALERT SENT');}
+function pushToTalk(){const m=['Watch Unit 7: Requesting backup at Dala','Dispatch: Copy that, units en route','Hisbah 3: On scene at Nassarawa market','Command: All units, road closure at Kofar Nassarawa','Watch 5: Suspect vehicle spotted on Kano-Zaria road'];const r=m[Math.floor(Math.random()*m.length)];addRadioLog('🎙️ '+r,true);showToast('📡 Radio: "'+r+'"');setTimeout(()=>{const res=['Dispatch: Acknowledged','Watch 4: En route','Command: Roger that','Hisbah 2: On scene','Dispatch: Copy'];addRadioLog('📡 '+res[Math.floor(Math.random()*res.length)],false);},1500);}
+function addRadioLog(text,highlight=false,alert=false){const l=document.getElementById('radioLog');if(!l)return;const n=new Date();const t=n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0')+':'+n.getSeconds().toString().padStart(2,'0');const e=document.createElement('div');e.className='log-entry';let c=highlight?'highlight':(alert?'alert':'');e.innerHTML=`<span class="time">${t}</span> <span class="${c}">${text}</span>`;l.appendChild(e);l.scrollTop=l.scrollHeight;while(l.children.length>12)l.removeChild(l.firstChild);}
+function openCorrection(){document.getElementById('correctionModal').classList.add('show');}
+function closeCorrection(){document.getElementById('correctionModal').classList.remove('show');}
+function submitCorrection(){closeCorrection();showToast('✅ Correction submitted · downstream actions flagged · Oversight notified within 48h');}
+function escalateCorrection(){closeCorrection();showToast('🚨 Escalated to Kano State Oversight Body');}
+setInterval(()=>{const v=document.getElementById('view-command');if(v&&v.classList.contains('active')){const m=[{text:'Dispatch: Watch 4, status report',highlight:true},{text:'Watch 4: All clear, returning to patrol',highlight:true},{text:'⚠ BOLO update: KN-123-AB heading towards Kano-Zaria road',alert:true},{text:'Dispatch: Medical emergency at Kano General Hospital',highlight:true},{text:'Watch 7: On scene, requesting backup',alert:true}];const x=m[Math.floor(Math.random()*m.length)];addRadioLog(x.text,x.highlight||false,x.alert||false);}},8000);
+/* Editable header (organisation name + state). Saved per browser, reverts to defaults if cleared. */
+(function(){
+  const DEFAULTS={orgName:'NISIP',orgState:'Kano State'};
+  const MAX_LEN=40;
+  const storeKey=k=>'nisip-header:'+k;
+  const loadVal=k=>{try{return localStorage.getItem(storeKey(k));}catch(e){return null;}};
+  const saveVal=(k,v)=>{try{localStorage.setItem(storeKey(k),v);}catch(e){}};
+  const clean=s=>(s||'').replace(/\s+/g,' ').trim().slice(0,MAX_LEN);
+  const syncTitle=()=>{document.title=document.getElementById('orgName').textContent+' · '+document.getElementById('orgState').textContent+' · State Security Operating System';};
+  document.querySelectorAll('.brand .editable').forEach(el=>{
+    const k=el.dataset.key;
+    el.textContent=clean(loadVal(k))||DEFAULTS[k];
+    let prev=el.textContent;
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();el.blur();}
+      else if(e.key==='Escape'){el.textContent=prev;el.blur();}
+    });
+    el.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
+    el.addEventListener('blur',()=>{
+      const v=clean(el.textContent)||DEFAULTS[k];
+      el.textContent=v;
+      if(v!==prev){prev=v;saveVal(k,v);syncTitle();showToast('✏️ Header updated');}
+    });
+  });
+})();
+console.log('✅ NISIP v3.1 · State Security Operating System loaded.');
+console.log('📌 7 views: Command Center, State Agency, Officer, Citizen, Field Observer, Oversight, Admin.');
+console.log('🎯 Governor is a report consumer, not a system user — briefs go to Trust Fund & Assembly.');
+</script>
+</body>
+</html>
