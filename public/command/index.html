@@ -482,7 +482,19 @@
       }
       function cMkt() {
         const m = DATA.mkt, base = location.origin + "/pitch";
+        const vl = location.origin + "/watch", vt = "KISIP — One State. One Map. One Response. Watch the explainer: ";
         return `<div class="dashboard-grid"><div class="col">
+          <div class="card" id="mkvidshare"><div class="card-header"><h3><i class="fas fa-film"></i> KISIP explainer video · share</h3></div>
+            <video controls playsinline preload="none" poster="/media/kisip-poster.jpg" style="width:100%;border-radius:10px;background:#000;aspect-ratio:16/9"><source src="/media/KISIP-Explainer-4K.mp4" type='video/mp4; codecs="hvc1"'><source src="/media/explainer.mp4" type="video/mp4"></video>
+            <div class="search-bar" style="margin-top:10px"><input class="fi" id="mkvlink" readonly value="${vl}"><button class="btn btn-primary" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#mkvlink').value);toast('Video link copied')"><i class="fas fa-copy"></i> Copy link</button></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <a class="btn btn-sm btn-primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(vt + vl)}"><i class="fas fa-share-nodes"></i> WhatsApp</a>
+              <button class="btn btn-sm btn-outline" onclick="navigator.share?navigator.share({title:'KISIP explainer',text:'${vt}',url:'${vl}'}).catch(()=>{}):toast('Sharing not supported here, copy the link instead')"><i class="fas fa-share-nodes"></i> Share…</button>
+              <a class="btn btn-sm btn-outline" href="/media/KISIP-Explainer-4K.mp4" download="KISIP-Explainer-4K.mp4"><i class="fas fa-download"></i> Download 4K</a>
+              <a class="btn btn-sm btn-outline" href="/media/explainer.mp4" download="KISIP-Explainer-1080p.mp4"><i class="fas fa-download"></i> Download 1080p</a>
+            </div>
+            <div class="muted" style="margin-top:8px;font-size:12px">The link opens the video page, which counts plays and watch time (see "Explainer video" below). For a per-person link, use Tracking links and choose Explainer video. Downloads are under 32 MB, small enough for WhatsApp.</div>
+          </div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-link"></i> Tracking links</h3></div>
             <div class="muted" style="margin-bottom:8px">Give each person or channel its own link so you can see who opened it. The label is only for your reports.</div>
             <select class="fi" id="mktgt" onchange="mkBuild()" style="margin-bottom:8px"><option value="/pitch">Link to: Pitch page</option><option value="/watch">Link to: Explainer video (tracks who watches, and for how long)</option></select>
