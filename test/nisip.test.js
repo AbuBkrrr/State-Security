@@ -220,3 +220,17 @@ test("audit log is a tamper-evident hash chain: intact verifies, any edit is ref
   const bad = ok(await api("audit/verify", { tok: A }));
   assert.equal(bad.ok, false);
 });
+
+test("a citizen report becomes an incident in the covering Situation Room, ready to dispatch", async () => {
+  ok(await api("citizen/report", { body: { state: "Kano", lga: "Kano Municipal", type: "Robbery", note: "Two men robbing a shop", lat: 12.001, lng: 8.52 } }));
+  const r = ok(await api("citizen/reports", { tok: A })).find((x) => x.note == "Two men robbing a shop");
+  assert.ok(r && r.lat != null);
+  const x = ok(await api("citizen/reports/" + r.id + "/incident", { tok: A, body: {} }));
+  assert.ok(x.incident);
+  const again = ok(await api("citizen/reports/" + r.id + "/incident", { tok: A, body: {} }));
+  assert.equal(again.incident, x.incident); // never creates a second incident
+  const inc = ok(await api("incidents", { tok: A })).find((i) => i.id == x.incident);
+  assert.equal(inc.source, "citizen");
+  assert.equal(inc.priority, "high");
+  assert.equal(ok(await api("citizen/reports", { tok: A })).find((y) => y.id == r.id).status, "dispatched");
+});

@@ -304,7 +304,7 @@ function mapMount() {
     mgrp.clearLayers();
     // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of informants
     const pts = [],
-      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20" },
+      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20", pink: "#d53f8c" },
       ic = (c) => ({ radius: 7, weight: 3, color: COL[c], fillColor: "#fff", fillOpacity: 1, renderer: cv });
     MS.l.forEach((o) => {
       if (o.lat == null) return;
@@ -348,6 +348,14 @@ function mapMount() {
         .addTo(mgrp)
         .bindPopup(`<b>👮 ${esc((o.rank ? o.rank + " " : "") + o.name)}</b><br>${esc(o.unit || "")} · ${esc(o.avail || "")}<br><a href="#" onclick="officerProfile(${o.id});return false">Profile</a>`),
     );
+    // citizen reports awaiting action (Command Center): magenta pins, one click to make an incident and dispatch
+    if (A.role == "cmd")
+      (DATA.cz || []).filter((c) => c.lat != null && (c.status == "new" || c.status == "reviewing")).forEach((c) => {
+        L.circleMarker([c.lat, c.lng], { ...ic("pink"), radius: 9 })
+          .addTo(mgrp)
+          .bindPopup(`<b>📣 Citizen report · ${esc(c.type || "")}</b><br>${esc(c.lga || "")} · ${DT(c.ts)} · <i>unverified</i><br>${esc(String(c.note || "").slice(0, 140))}<br><a href="#" onclick="czIncident(${c.id});return false">Create incident &amp; dispatch</a>`);
+        pts.push([c.lat, c.lng]);
+      });
     (MS.hot || []).forEach((h) =>
       L.circle([h.lat, h.lng], { radius: 2500, color: "#dd6b20", weight: 2, fillOpacity: 0.12, renderer: cv }).addTo(mgrp).bindPopup("<b>🔥 Hotspot: " + esc(h.lga) + "</b><br>Risk " + h.risk + "%"),
     );
@@ -369,7 +377,7 @@ function mapMount() {
   }, 60);
 }
 const cardMap = (l, x) =>
-  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Informant GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Informants Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Informant</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${x || ""}</div></div>`;
+  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Informant GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Informants Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Informant</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${A.role == "cmd" ? "<span>🩷 Citizen report</span>" : ""}${x || ""}</div></div>`;
 // zoom to street level on the sharpest satellite layer available
 function pinpoint(lat, lng) {
   if (!map) return;
@@ -653,8 +661,8 @@ async function audVerify(b) {
   b.disabled = true;
   try {
     const r = await A.get("audit/verify");
-    alert(r.ok ? "Audit log intact: " + r.checked + " entries verified, hash chain unbroken." : "WARNING: audit log tampered. " + r.error + " (" + r.checked + " entries verified before it).");
-  } catch (e) { alert(e.message); }
+    toast(r.ok ? "✓ Audit log intact: " + r.checked + " entries verified, hash chain unbroken." : "⚠ WARNING: audit log tampered. " + r.error + " (" + r.checked + " entries verified before it).");
+  } catch (e) { toast(e.message); }
   b.disabled = false;
 }
 // ---------- shell ----------

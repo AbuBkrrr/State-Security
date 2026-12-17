@@ -661,6 +661,16 @@
         </div></div>`;
       };
       const CZ_NEXT = { new: "reviewing", reviewing: "dispatched", dispatched: "closed" };
+      // a citizen report becomes an incident in the covering Situation Room; then the normal nearest-officer dispatch opens
+      async function czIncident(id) {
+        try {
+          const r = await A.post("citizen/reports/" + id + "/incident", {});
+          toast("Incident #" + r.incident + " created from citizen report");
+          await loadAll();
+          if (typeof dispatchDlg == "function") dispatchDlg(r.incident);
+        } catch (e) { toast("⚠️ " + e.message); }
+      }
+      window.czIncident = czIncident;
       function czSet(id, s) {
         A.post("citizen/reports/" + id + "/status", { status: s }).then(() => { toast("Updated"); loadAll(); }).catch((e) => toast("⚠️ " + e.message));
       }
@@ -669,7 +679,7 @@
         const n = l.filter((r) => r.status == "new").length;
         return `<div class="card"><div class="card-header"><h3><i class="fas fa-phone-volume"></i> Citizen Reports (${l.length}${n ? " · " + n + " new" : ""})</h3><button class="btn btn-sm btn-outline" onclick="loadAll()"><i class="fas fa-rotate"></i></button></div>
         <div class="muted" style="margin-bottom:10px">Reports filed by the public at <span class="mono">${location.origin.replace(/^https?:\/\//, "")}/report</span> for this command's area. Share that link (or a QR to it) with the community.</div>
-        ${l.length ? `<div class="tw"><table><tr><th>When</th><th>Type</th><th>Area</th><th>Details</th><th>Contact</th><th>Status</th><th></th></tr>${l.map((r) => `<tr${r.status == "new" ? ' style="background:rgba(229,62,62,.06)"' : ""}><td>${DT(r.ts)}</td><td><b>${esc(r.type)}</b></td><td>${esc([r.state, r.lga].filter(Boolean).join(" · "))}${r.lat != null ? ` <a href="https://maps.google.com/?q=${r.lat},${r.lng}" target="_blank" rel="noopener">📍</a>` : ""}</td><td style="max-width:320px">${esc(r.note)}</td><td>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '<span class="muted">—</span>'}${r.name ? `<div class="muted">${esc(r.name)}</div>` : ""}</td><td>${pill(r.status)}</td><td style="white-space:nowrap">${CZ_NEXT[r.status] ? `<button class="btn btn-sm btn-primary" onclick="czSet(${r.id},'${CZ_NEXT[r.status]}')">${CZ_NEXT[r.status] == "reviewing" ? "Review" : CZ_NEXT[r.status] == "dispatched" ? "Dispatch" : "Close"}</button> ` : ""}${r.status != "closed" ? `<button class="btn btn-sm btn-outline" onclick="czSet(${r.id},'closed')">Close</button>` : ""}</td></tr>`).join("")}</table></div>` : '<div class="muted">No citizen reports yet. They appear here the moment someone files one for this command\'s area.</div>'}</div>`;
+        ${l.length ? `<div class="tw"><table><tr><th>When</th><th>Type</th><th>Area</th><th>Details</th><th>Contact</th><th>Status</th><th></th></tr>${l.map((r) => `<tr${r.status == "new" ? ' style="background:rgba(229,62,62,.06)"' : ""}><td>${DT(r.ts)}</td><td><b>${esc(r.type)}</b></td><td>${esc([r.state, r.lga].filter(Boolean).join(" · "))}${r.lat != null ? ` <a href="https://maps.google.com/?q=${r.lat},${r.lng}" target="_blank" rel="noopener">📍</a>` : ""}</td><td style="max-width:320px">${esc(r.note)}</td><td>${r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : '<span class="muted">—</span>'}${r.name ? `<div class="muted">${esc(r.name)}</div>` : ""}</td><td>${pill(r.status)}</td><td style="white-space:nowrap">${CZ_NEXT[r.status] ? `<button class="btn btn-sm btn-primary" onclick="${CZ_NEXT[r.status] == "dispatched" ? `czIncident(${r.id})` : `czSet(${r.id},'${CZ_NEXT[r.status]}')`}">${CZ_NEXT[r.status] == "reviewing" ? "Review" : CZ_NEXT[r.status] == "dispatched" ? "Create incident & dispatch" : "Close"}</button> ` : ""}${r.status != "closed" ? `<button class="btn btn-sm btn-outline" onclick="czSet(${r.id},'closed')">Close</button>` : ""}</td></tr>`).join("")}</table></div>` : '<div class="muted">No citizen reports yet. They appear here the moment someone files one for this command\'s area.</div>'}</div>`;
       };
       // ---------- Developer / inter-agency API ----------
       let DEVP = null, DEVNEW = null, DEVVIEW = null, DEVSC = null; // partners list, just-created secrets, open spec/log panel, open shares editor
