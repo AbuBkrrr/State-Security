@@ -220,6 +220,9 @@ separate audit log inside their own Command Centre.)
 
 ---
 
+
+**Tamper-evident.** Entries can never be edited or deleted (only a whole Command Center's log goes when that Command Center is permanently deleted). Each entry is chained to the one before it with a SHA-256 hash. **Verify integrity** on the Audit Log tab recomputes the whole chain and reports the first entry that was altered, removed or inserted, if any.
+
 ## 9. Live field video — what to tell clients
 
 If a client asks "can two of us watch the same informant at once?" — **yes**. The informant's phone

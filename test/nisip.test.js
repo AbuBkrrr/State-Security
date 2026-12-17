@@ -203,3 +203,20 @@ test("radio gateway: key-authenticated heartbeat and call upload; a bad key is r
   const st = ok(await api("status", { tok: A }));
   assert.equal(st.radio.ptt_online, 1);
 });
+
+test("audit log is a tamper-evident hash chain: intact verifies, any edit is refused, a forged change is detected", async () => {
+  const v = ok(await api("audit/verify", { tok: A }));
+  assert.equal(v.ok, true);
+  assert.ok(v.checked > 0);
+  const c = new Client({ connectionString: DB });
+  await c.connect();
+  await assert.rejects(c.query("update audit set action='x' where id=(select max(id) from audit)"), /cannot be changed/);
+  await assert.rejects(c.query("delete from audit where id=(select max(id) from audit)"), /cannot be changed/);
+  // an attacker with database-owner rights who disables the guard and rewrites an entry is still caught
+  await c.query("alter table audit disable trigger audit_lock_t");
+  await c.query("update audit set action='forged' where id=(select min(id) from audit where tenant is not null)");
+  await c.query("alter table audit enable trigger audit_lock_t");
+  await c.end();
+  const bad = ok(await api("audit/verify", { tok: A }));
+  assert.equal(bad.ok, false);
+});

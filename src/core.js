@@ -221,6 +221,29 @@ grant select,insert,update,delete on all tables in schema public to collation_ap
 grant usage,select on all sequences in schema public to collation_app;
 create or replace function app_tn() returns text language sql stable as $f$ select nullif(current_setting('app.tenant',true),'') $f$;
 create or replace function app_room() returns text language sql stable as $f$ select nullif(current_setting('app.room',true),'') $f$;
+-- Tamper-evident audit log: each Command Center's entries form a hash chain (seq, prev, hash). Changing or removing any
+-- entry breaks every hash after it, which /api/audit/verify detects. Entries can never be edited; they can only be
+-- removed when a whole Command Center is permanently deleted (app.purge), which removes its entire chain.
+alter table audit add column if not exists seq bigint;alter table audit add column if not exists prev text;alter table audit add column if not exists hash text;
+create index if not exists aud_chain_i on audit(coalesce(tenant,''),seq);
+create or replace function audit_chain() returns trigger language plpgsql security definer set search_path=public as $f$
+declare p record;
+begin
+  perform pg_advisory_xact_lock(7311, hashtext(coalesce(new.tenant,'')));
+  select seq,hash into p from audit where coalesce(tenant,'')=coalesce(new.tenant,'') and seq is not null order by seq desc limit 1;
+  new.ts := coalesce(new.ts, now());
+  new.seq := coalesce(p.seq,0)+1;
+  new.prev := coalesce(p.hash,'GENESIS');
+  new.hash := encode(sha256(convert_to(concat_ws('|',new.prev,new.seq,to_char(new.ts at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US'),coalesce(new.who,''),coalesce(new.action,''),coalesce(new.tenant,'')),'UTF8')),'hex');
+  return new;
+end $f$;
+create or replace function audit_lock() returns trigger language plpgsql as $f$
+begin
+  if tg_op='DELETE' and coalesce(current_setting('app.purge',true),'')='1' then return old; end if;
+  raise exception 'The audit log cannot be changed';
+end $f$;
+drop trigger if exists audit_chain_t on audit;create trigger audit_chain_t before insert on audit for each row execute function audit_chain();
+drop trigger if exists audit_lock_t on audit;create trigger audit_lock_t before update or delete on audit for each row execute function audit_lock();
 ${[
   ["rooms", "tenant=app_tn() and (app_room() is null or id=app_room())"],
   ["tenants", "id=app_tn()"],

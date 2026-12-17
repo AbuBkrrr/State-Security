@@ -55,6 +55,23 @@ app.delete(
     res.json({ ok: 1 });
   }),
 );
+// Verify the audit hash chain: recompute every entry's hash in order; report the first entry that does not match.
+app.get(
+  "/api/audit/verify",
+  auth("cmd"),
+  h(async (req, res) => {
+    const rows = await q(
+      "select id,seq,prev,hash,encode(sha256(convert_to(concat_ws('|',prev,seq,to_char(ts at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US'),coalesce(who,''),coalesce(action,''),coalesce(tenant,'')),'UTF8')),'hex') calc from audit where tenant=$1 and seq is not null order by seq",
+      [req.u.tn],
+    );
+    let last = "GENESIS", n = 0;
+    for (const r of rows) {
+      if (r.prev != last || r.calc != r.hash || +r.seq != n + 1) return res.json({ ok: false, checked: n, broken_at: r.id, error: "Entry #" + r.id + " was changed, removed or inserted out of order" });
+      last = r.hash; n++;
+    }
+    res.json({ ok: true, checked: n, head: last });
+  }),
+);
 app.get(
   "/api/audit",
   auth("cmd"),

@@ -647,7 +647,16 @@ async function addCon() {
 const tabData = () =>
   `<div class="dashboard-grid"><div class="card"><div class="card-header"><h3><i class="fas fa-file-arrow-down"></i> Text Data ${A.role == "room" ? "(this room)" : "(ALL rooms)"}</h3></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="A.dl('export/csv','officers.csv')"><i class="fas fa-file-csv"></i> Officers CSV</button><button class="btn btn-primary" onclick="A.dl('export/json','export.json')"><i class="fas fa-file-code"></i> ${A.role == "room" ? "Room JSON" : "Full Archive JSON"}</button></div><div class="muted" style="margin-top:12px">All data is stored in the PostgreSQL database and video on the disk of the server PC. Every export is audit-logged.</div></div><div class="card"><div class="card-header"><h3><i class="fas fa-film"></i> Video Recordings</h3><button class="btn btn-outline btn-sm" onclick="DATA.clips.forEach((c,i)=>setTimeout(()=>A.dl('clips/'+c.id+'/file',c.code+'_'+c.id+'.webm'),i*400))">Download all</button></div><div class="contact-list">${DATA.clips.map((c) => `<div class="contact-item"><div class="info"><div class="role">${esc(c.code)} · ${esc(c.kind)}</div><div class="loc">${DT(c.ts)}</div></div><button class="btn btn-sm btn-primary" onclick="A.dl('clips/${c.id}/file','${c.code}_${c.id}.webm')"><i class="fas fa-download"></i></button></div>`).join("") || '<div class="muted">No clips yet. Officers save clips on incidents, on stop, or on request.</div>'}</div></div></div>`;
 const tabAudit = () =>
-  `<div class="card"><div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Audit Log</h3></div><div class="tw"><table><tr><th>Time</th><th>Who</th><th>Action</th></tr>${DATA.aud.map((a) => `<tr><td>${DT(a.ts)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td></tr>`).join("")}</table></div></div>`;
+  `<div class="card"><div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Audit Log</h3><button class="btn btn-sm" onclick="audVerify(this)"><i class="fas fa-shield-halved"></i> Verify integrity</button></div><div class="tw"><table><tr><th>Time</th><th>Who</th><th>Action</th></tr>${DATA.aud.map((a) => `<tr><td>${DT(a.ts)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td></tr>`).join("")}</table></div></div>`;
+// Recompute the audit hash chain on the server: proves no entry was changed, removed or slipped in.
+async function audVerify(b) {
+  b.disabled = true;
+  try {
+    const r = await A.get("audit/verify");
+    alert(r.ok ? "Audit log intact: " + r.checked + " entries verified, hash chain unbroken." : "WARNING: audit log tampered. " + r.error + " (" + r.checked + " entries verified before it).");
+  } catch (e) { alert(e.message); }
+  b.disabled = false;
+}
 // ---------- shell ----------
 // bg = a background refresh (socket push / timer): the heavy admin data is refreshed at most once a minute, and
 // nothing is redrawn when the live data has not changed. A deliberate reload (after an action) refreshes everything.
