@@ -169,6 +169,22 @@ test("face match compares descriptors only against enrolled entries and is logge
   assert.equal((await api("intel/face", { tok: czTok, body: { descriptor: d } })).s, 403);
 });
 
+test("face check: the Situation Room sees matches; an informant gets only a yes/no lead and is rate-limited", async () => {
+  const d = Array.from({ length: 128 }, (_, i) => Math.sin(i) / 4);
+  const rm = ok(await api("intel/face", { tok: roomTok, body: { descriptor: d.map((v) => v + 0.001), place: "Situation Room" } }));
+  assert.equal(rm.matches[0].id, wid);
+  const code = ok(await api("room/obs", { tok: roomTok, body: { state: "Kano", lga: "Dala", ward: "W", pu: "001" } })).code;
+  const otok = ok(await api("login/observer", { body: { code, device: "dev-face-0123456789ab", pin: "1234" } })).token;
+  const hitR = ok(await api("intel/face", { tok: otok, body: { descriptor: d.map((v) => v + 0.001), place: "Informant" } }));
+  assert.equal(hitR.lead, true);
+  assert.equal(hitR.matches, undefined, "an informant never receives the suspect's details");
+  assert.ok(!JSON.stringify(hitR).includes("Musa"), "no name in the informant's answer");
+  assert.equal(ok(await api("intel/face", { tok: otok, body: { descriptor: d.map((v) => -v) } })).lead, false);
+  let last;
+  for (let i = 0; i < 20; i++) last = await api("intel/face", { tok: otok, body: { descriptor: d } });
+  assert.equal(last.s, 429, "an informant cannot probe the watchlist with endless photos");
+});
+
 test("organizations: a pending sign-up cannot sign in; approval creates its admin; tenants are isolated", async () => {
   const r = ok(await api("signup", { body: { kind: "organization", org_name: "Kaduna Vigilance", org_type: "Vigilance Group", region: "Kaduna", name: "Ibrahim Sani", phone: "08037778888", email: "a@example.com", password: "orgpass123" } }));
   assert.equal(r.status, "pending");

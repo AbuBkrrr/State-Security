@@ -20,6 +20,7 @@
     <script src="/shared/a11y.js"></script>
     <script src="/shared/dictate.js"></script>
     <script src="/shared/cam.js"></script>
+    <script src="/shared/face.js"></script>
     <script src="/shared/ocr.js"></script>
     <script src="/shared/ui.js"></script>
     <script>
@@ -229,7 +230,7 @@
           toast("⚠️ " + e.message);
         }
       }
-      const bountyPanel = () => `<div class="tally-panel"><div class="tally-title"><span><i class="fas fa-bullseye"></i> BOUNTY HUNT</span><span style="font-size:11px;color:#68d391">₦${Number(BTY.e?.paid || 0).toLocaleString()} paid · ₦${Number(BTY.e?.pending || 0).toLocaleString()} pending</span></div>${(BTY.l || []).slice(0, 6).map((w) => `<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #4a5568;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${w.kind == "vehicle" ? "🚗 " + esc(w.plate || "") : "👤 " + esc(w.name || "")} <b style="color:#68d391">₦${Number(w.bounty).toLocaleString()}</b>${w.last_seen ? `<br><span style="color:#a0aec0;font-size:11px">Last seen ${esc(w.last_seen)}</span>` : ""}</span><button class="btn btn-sm btn-warn" onclick="obsTip(${w.id},'${esc((w.name || w.plate || "").replace(/'/g, ""))}')">I saw this</button></div>`).join("") || '<div style="color:#a0aec0;font-size:13px">No open bounties</div>'}<button class="btn btn-sm btn-outline" style="margin-top:8px;width:100%" onclick="obsAcct()"><i class="fas fa-building-columns"></i> ${BTY.e?.account ? "Payout account: " + esc(BTY.e.account.bank + " " + BTY.e.account.account_no) : "Add bank account for rewards"}</button></div>`;
+      const bountyPanel = () => `<div class="tally-panel"><div class="tally-title"><span><i class="fas fa-bullseye"></i> BOUNTY HUNT</span><span style="font-size:11px;color:#68d391">₦${Number(BTY.e?.paid || 0).toLocaleString()} paid · ₦${Number(BTY.e?.pending || 0).toLocaleString()} pending</span></div>${(BTY.l || []).slice(0, 6).map((w) => `<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #4a5568;display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${w.kind == "vehicle" ? "🚗 " + esc(w.plate || "") : "👤 " + esc(w.name || "")} <b style="color:#68d391">₦${Number(w.bounty).toLocaleString()}</b>${w.last_seen ? `<br><span style="color:#a0aec0;font-size:11px">Last seen ${esc(w.last_seen)}</span>` : ""}</span><button class="btn btn-sm btn-warn" onclick="obsTip(${w.id},'${esc((w.name || w.plate || "").replace(/'/g, ""))}')">I saw this</button></div>`).join("") || '<div style="color:#a0aec0;font-size:13px">No open bounties</div>'}<button class="btn btn-sm btn-warn" style="margin-top:8px;width:100%" onclick="FACE.check({place:'Informant'})"><i class="fas fa-face-smile"></i> I see a wanted person — face check</button><button class="btn btn-sm btn-outline" style="margin-top:8px;width:100%" onclick="obsAcct()"><i class="fas fa-building-columns"></i> ${BTY.e?.account ? "Payout account: " + esc(BTY.e.account.bank + " " + BTY.e.account.account_no) : "Add bank account for rewards"}</button></div>`;
       // ---------- login ----------
       function loginV() {
         const LC = takeCreds("obs");
