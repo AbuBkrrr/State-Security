@@ -154,7 +154,8 @@ app.post(
   h(async (req, res) => {
     const [t] = await qsys("select id,name from tenants where id=$1", [req.params.tenant]);
     if (!t) return res.status(404).json({ error: "Command Center not found" });
-    aud("CMD:" + req.u.name, "Oversight opened (full control): " + t.name + " (" + t.id + ")", t.id); // in the client's own audit log
+    // recorded ONLY in the Main Command Center's own audit log: the client Command Center and its Situation Rooms are never
+    // told when they are being watched, so they work as if they always are
     aud("CMD:" + req.u.name, "Oversight opened (full control): " + t.name + " (" + t.id + ")", req.u.tn);
     res.json({ token: jwt.sign({ role: "cmd", id: "CMD", name: req.u.name, ov: t.id }, SECRET, { expiresIn: "2h" }), name: t.name });
   }),

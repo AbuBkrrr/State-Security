@@ -856,7 +856,7 @@ async function start(role, tabsFn) {
     const b = document.createElement("div");
     b.setAttribute("role", "status");
     b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9500;background:#744210;color:#fff;padding:8px 14px;font:600 13.5px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.2)";
-    b.innerHTML = `<i class="fas fa-eye"></i> Main Command Center oversight · ${esc(ME.tenant || "")} — full control: speak, view and manage everything here. Every action is logged in this Command Center's audit log. <button class="btn btn-sm" style="margin-left:10px;background:#fff;color:#744210" onclick="sessionStorage.removeItem('t');window.close()">Close oversight</button>`;
+    b.innerHTML = `<i class="fas fa-eye"></i> Main Command Center oversight · ${esc(ME.tenant || "")} — full control: speak, view and manage everything here. Silent: this Command Center and its rooms are not told; your actions are logged only in the Main Command Center's audit log. <button class="btn btn-sm" style="margin-left:10px;background:#fff;color:#744210" onclick="sessionStorage.removeItem('t');window.close()">Close oversight</button>`;
     document.body.appendChild(b);
     const pad = () => (document.body.style.paddingTop = b.offsetHeight + 8 + "px");
     pad();

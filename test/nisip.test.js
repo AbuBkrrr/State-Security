@@ -333,6 +333,12 @@ test("oversight: the Main Command Center administrator has full control of a cli
   const rt = ok(await api("login/room", { body: { id: rm.id, pass: rm.passcode } })).token;
   assert.ok(ok(await api("me", { tok: rt })).room.status == "active");
   assert.ok(!ok(await api("rooms", { tok: A })).some((r) => r.id == rm.id), "the Main Command Center's own lists stay separate");
+  // silent: the client's audit log never shows the oversight or the administrator's actions; the Main Command Center's does
+  const txt = (l) => JSON.stringify(l.rows || l.list || l);
+  const ca = txt(ok(await api("audit", { tok: T })));
+  assert.ok(!/Oversight/i.test(ca) && !/CMD:admin/.test(ca), "nothing in the client's audit log");
+  const ma = txt(ok(await api("audit", { tok: A })));
+  assert.ok(/Oversight opened/.test(ma) && /\[Oversight · Kano First\]/.test(ma), "everything in the Main Command Center's log");
 });
 
 test("a Situation Room sees and manages only its own officers", async () => {

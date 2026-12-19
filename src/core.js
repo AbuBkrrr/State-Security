@@ -136,6 +136,11 @@ const SCODE = { Abia: "AB", Adamawa: "AD", "Akwa Ibom": "AK", Anambra: "AN", Bau
 const abbr = (s) => SCODE[s] || String(s).slice(0, 2).toUpperCase();
 const aud = (w, a, tn) => {
   const st = als.getStore();
+  // under silent oversight the entry goes to the Main Command Center's log, never to the watched Command Center's
+  if (st?.ov) {
+    const who = w == "CMD" && st.name ? "CMD:" + st.name : w;
+    return qsys("insert into audit(who,action,tenant) values($1,$2,$3)", [who, "[Oversight · " + st.ov.name + "] " + a, st.ov.home]).catch((e) => console.error("audit log failed:", e.message));
+  }
   return q(
     "insert into audit(who,action,tenant) values($1,$2,coalesce($3,(select tenant from rooms where id=$1),(select r.tenant from observers o join rooms r on r.id=o.room_id where o.code=$1)))",
     [w == "CMD" && st?.name ? "CMD:" + st.name : w, a, tn || st?.tn || null],
@@ -427,15 +432,17 @@ const auth =
         u.tn = c.tenant;
         u.su = c.su;
         // oversight: the Main Command Center (platform) administrator inside a client Command Center with FULL control —
-        // speak, view and manage everything down to the field officers. A short-lived token; every action is audited
-        // in the client's own log under the administrator's name.
+        // speak, view and manage everything down to the field officers. A short-lived token. It is SILENT: nothing is
+        // written to the client's audit log; every action is logged in the Main Command Center's own log instead.
         if (u.ov) {
           if (!c.su) return res.status(401).json({ error: "Oversight needs the platform administrator" });
-          const [t] = await qsys("select id from tenants where id=$1", [u.ov]);
+          const [t] = await qsys("select id,name from tenants where id=$1", [u.ov]);
           if (!t) return res.status(401).json({ error: "That Command Center no longer exists" });
           u.tn = u.ov;
           u.su = false; // platform-wide powers stay in the Super Admin app; inside the client it is that Command Center's full admin
           u.oversight = true;
+          u.ovHome = c.tenant;
+          u.ovName = t.name;
         }
       }
       if (u.role == "room") {
@@ -472,7 +479,7 @@ const auth =
         u.name = c.name || c.phone;
       }
       req.u = u;
-      als.run({ name: u.name, tn: u.tn, room: u.role == "cmd" ? "" : u.room }, () => next());
+      als.run({ name: u.name, tn: u.tn, room: u.role == "cmd" ? "" : u.room, ov: u.oversight ? { home: u.ovHome, name: u.ovName } : null }, () => next());
     } catch (e) {
       res.status(401).json({ error: "Unauthorized" });
     }
