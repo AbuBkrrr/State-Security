@@ -57,8 +57,26 @@ app.post("/api/login/officer", rate, h(async (req, res) => {
   res.json({ token: jwt.sign({ role: "officer", id: o.id }, SECRET, { expiresIn: "12h" }), officer: pub(o) });
 }));
 // ---- Command Center: manage officers ----
+// A Situation Room manages only ITS officers: those attached to it, or the ward / LGA officers of its own LGAs that are
+// not attached to another room. State / federal officers belong to the Command Center.
+async function roomLgas(room) {
+  const [r] = await q("select scope from rooms where id=$1", [room]);
+  return String(r?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+const inRoom = (o, room, sc) =>
+  !!o && (o.room_id == room || (!o.room_id && o.level != "state" && o.level != "federal" && (!sc.length || sc.includes(String(o.lga || "").toLowerCase()))));
+async function roomFilter(u, list) {
+  if (u.role != "room") return list;
+  const sc = await roomLgas(u.id);
+  return list.filter((o) => inRoom(o, u.id, sc));
+}
+async function roomOwns(u, id) {
+  if (u.role != "room") return true;
+  const [o] = await q("select id,room_id,level,lga from officers where id=$1", [+id]);
+  return inRoom(o, u.id, await roomLgas(u.id));
+}
 app.get("/api/officers", auth("cmd", "room"), h(async (req, res) => {
-  const l = await q("select o.* from officers o order by level,state,lga,ward,name");
+  const l = await roomFilter(req.u, await q("select o.* from officers o order by level,state,lga,ward,name"));
   res.json(l.map(pub));
 }));
 app.post("/api/officers", auth("cmd", "room"), h(async (req, res) => {
@@ -100,7 +118,7 @@ app.delete("/api/officers/:id", auth("cmd", "room"), h(async (req, res) => {
       [rm] = await q("select scope from rooms where id=$1", [req.u.id]),
       sc = String(rm?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
     if (!o) return res.status(404).json({ error: "Not found" });
-    if (o.level == "state" || o.level == "federal" || (sc.length && !sc.includes((o.lga || "").toLowerCase()))) return res.status(403).json({ error: "That officer belongs to the Command Center" });
+    if (!inRoom(o, req.u.id, sc)) return res.status(403).json({ error: "That officer is not under this Situation Room" });
   }
   const r = await q("delete from officers where id=$1 returning code", [+req.params.id]);
   if (!r.length) return res.status(404).json({ error: "Not found" });
@@ -113,7 +131,7 @@ app.get("/api/officers/credentials", auth("cmd", "room"), h(async (req, res) => 
   if (req.u.role == "room") {
     const [r] = await q("select scope from rooms where id=$1", [req.u.id]),
       sc = String(r?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-    l = l.filter((o) => o.level != "state" && o.level != "federal" && (!sc.length || sc.includes((o.lga || "").toLowerCase())));
+    l = l.filter((o) => inRoom(o, req.u.id, sc));
   }
   res.json(l.map((o) => ({ ...pub(o), passcode: unseal(o.pass_enc) })));
 }));
@@ -124,15 +142,17 @@ app.get("/api/officers/:id/credential", auth("cmd", "room"), h(async (req, res) 
   if (req.u.role == "room") {
     const [r] = await q("select scope from rooms where id=$1", [req.u.id]),
       sc = String(r?.scope || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-    if (o.level == "state" || o.level == "federal" || (sc.length && !sc.includes((o.lga || "").toLowerCase()))) return res.sendStatus(403);
+    if (!inRoom(o, req.u.id, sc)) return res.sendStatus(403);
   }
   res.json({ ...pub(o), passcode: unseal(o.pass_enc) });
 }));
-module.exports = { mk, LEVELS, required, hasOfficer };
+module.exports = { mk, LEVELS, required, hasOfficer, roomFilter, roomOwns };
 
 // ---- officer profile (rank, service number, unit, post, supervisor, years) ----
 app.post("/api/officers/:id/profile", auth("cmd", "room"), h(async (req, res) => {
   const p = profile(req.body || {}), b = req.body || {};
+  if (!(await roomOwns(req.u, req.params.id))) return res.status(403).json({ error: "That officer is not under this Situation Room" });
+  if (req.u.role == "room") b.room_id = ""; // a room cannot move an officer to another room
   const r = await q("update officers set rank=$2,service_no=$3,ap_no=$4,unit=$5,post=$6,supervisor=$7,years=$8,name=coalesce(nullif($9,''),name),phone=coalesce(nullif($10,''),phone),room_id=coalesce(nullif($11,''),room_id),agency=coalesce($12,agency),duty_role=coalesce($13,duty_role) where id=$1 returning code", [
     +req.params.id, p.rank, p.service_no, p.ap_no, p.unit, p.post, p.supervisor, p.years, clean(b.name, 80), clean(b.phone, 40), clean(b.room_id, 40), p.agency, p.duty_role,
   ]);

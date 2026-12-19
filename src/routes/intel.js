@@ -1,11 +1,11 @@
-const { q, qsys, h, app, auth, aud, bus, getS, setS, seal, unseal, express } = require("../core");
+const { q, qsys, h, app, auth, aud, bus, getS, setS, seal, unseal, express, hit } = require("../core");
 const { assertSafe } = require("./integrations");
 // ---- Intelligence search ----
 // One box: names, plates, phone numbers, NINs or reference numbers, several at once with "OR". Searches this
 // command's own watchlist (exact or fuzzy, so misspellings and transliterations still match), then any connected
 // outside system — INTERPOL (I-24/7 via the national NCB gateway), EFCC, NIMC (NIN) or any agency API — through a
 // simple JSON connector the agency's IT team points at their service. Every search is audit-logged.
-const by = (u) => (u.role == "cmd" ? "CMD:" + u.name : u.role == "officer" ? "OFFICER:" + u.name : u.id);
+const by = (u) => (u.role == "cmd" ? "CMD:" + u.name : u.role == "officer" ? "OFFICER:" + u.name : u.role == "obs" ? "INFORMANT:" + u.id : u.id);
 const norm = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 // similarity 0..1 (Levenshtein on the normalized strings, plus token overlap for "Okafor, Chidi" vs "Chidi Okafor")
 function lev(a, b) {
@@ -285,10 +285,12 @@ app.get(
 );
 app.post(
   "/api/intel/face",
-  auth("cmd", "room", "officer"),
+  auth("cmd", "room", "officer", "obs"),
   h(async (req, res) => {
     const d = vec(req.body.descriptor);
     if (!d) return res.status(400).json({ error: "No face found in that photo" });
+    const inf = req.u.role == "obs"; // informants: a yes/no lead only, never the suspect's details; limited so the list cannot be probed
+    if (inf && hit("face:" + req.u.id, 20, 3600000)) return res.status(429).json({ error: "Too many face checks this hour. Send what you saw as a report instead." });
     const l = await q("select id,name,alias,reason,danger,source,ref_no,face from watchlist where status='active' and face is not null limit 20000");
     const m = l
       .map((w) => ({ id: w.id, name: w.name, alias: w.alias, reason: w.reason, danger: w.danger, source: w.source, ref_no: w.ref_no, d: dist(d, w.face) }))
@@ -305,6 +307,7 @@ app.post(
     );
     aud(by(req.u), "Face check: " + (top ? "possible match BOLO #" + top.id + " (" + top.similarity + "%) — needs ID confirmation" : "no match"), req.u.tn);
     if (top) bus.notify(req.u.tn);
+    if (inf) return res.json({ lead: !!top, note: top ? "Your photo and location were sent to the Command Center. A match is only a lead." : "Nothing was found. If you still think the person is wanted, send a report." });
     res.json({ matches: m, note: "A face match is a lead, not an identification. Confirm with the person's ID document or the official registry before any action." });
   }),
 );

@@ -762,6 +762,18 @@ function navHtml(tb) {
     .join("")}</nav>${inG.length > 1 ? `<div class="nav-tabs sub" role="tablist" aria-label="${esc(cur)}">${inG.map(([k, [l, i]]) => navTab(k, l, i)).join("")}</div>` : ""}`;
 }
 const NAV_LAST = {};
+// Main Command Center administrator: open a client Command Center (optionally one of its rooms) with full control in a new tab
+async function oversee(tn, room) {
+  const w = window.open("about:blank", "_blank");
+  try {
+    const r = await A.post("admin/oversee/" + encodeURIComponent(tn));
+    if (!w) return toast("Allow pop-ups for this site to open oversight");
+    w.location = "/command/#ov=" + encodeURIComponent(r.token) + (room ? "&room=" + encodeURIComponent(room) : "");
+  } catch (e) {
+    w && w.close();
+    toast("⚠️ " + e.message);
+  }
+}
 function navGo(g, first) {
   const t = TABS();
   TAB = NAV_LAST[g] && t[NAV_LAST[g]] && t[NAV_LAST[g]][3] == g ? NAV_LAST[g] : first;
@@ -773,7 +785,7 @@ function render() {
   const tb = {
     ...TABS(),
     ...(A.role == "cmd" && DRILL
-      ? { drill: [(DATA.rooms?.find((r) => r.id == DRILL)?.name || "Room") + " · " + DRILL + " (read-only)", "eye", () => roomDash(DRILL, true)] }
+      ? { drill: [(DATA.rooms?.find((r) => r.id == DRILL)?.name || "Room") + " · " + DRILL + (ME.oversight ? "" : " (read-only)"), "eye", () => roomDash(DRILL, !ME.oversight), "Operations"] }
       : {}),
   };
   if (!tb[TAB]) TAB = Object.keys(tb)[0];
@@ -818,6 +830,13 @@ async function doLogin() {
 async function start(role, tabsFn) {
   A.role = role;
   TABS = tabsFn;
+  // oversight link from the Super Admin app: #ov=<read-only token>[&room=<room id>] — kept in this tab only, then removed from the address
+  const ovm = location.hash.match(/[#&]ov=([^&]+)(?:&room=([^&]+))?/);
+  if (ovm) {
+    sessionStorage.setItem("t", decodeURIComponent(ovm[1]));
+    if (ovm[2]) sessionStorage.setItem("ovroom", decodeURIComponent(ovm[2]));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   try {
     CFG = await A.get("config");
     document.title = CFG.appName + " · " + (role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : "Command Center") : "Situation Room");
@@ -832,8 +851,27 @@ async function start(role, tabsFn) {
     sessionStorage.removeItem("t");
     return loginView(role);
   }
+  if (ME.oversight) {
+    // oversight banner: the Main Command Center administrator inside a client Command Center (full control)
+    const b = document.createElement("div");
+    b.setAttribute("role", "status");
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9500;background:#744210;color:#fff;padding:8px 14px;font:600 13.5px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+    b.innerHTML = `<i class="fas fa-eye"></i> Main Command Center oversight · ${esc(ME.tenant || "")} — full control: speak, view and manage everything here. Silent: this Command Center and its rooms are not told; your actions are logged only in the Main Command Center's audit log. <button class="btn btn-sm" style="margin-left:10px;background:#fff;color:#744210" onclick="sessionStorage.removeItem('t');window.close()">Close oversight</button>`;
+    document.body.appendChild(b);
+    const pad = () => (document.body.style.paddingTop = b.offsetHeight + 8 + "px");
+    pad();
+    addEventListener("resize", pad);
+    document.title = "Oversight · " + (ME.tenant || "") + " · " + (CFG.appName || "State Security");
+  }
   A.ws((m) => (m.type == "changed" ? debLoad() : m.type == "ptt" ? PTT.msg(m) : A.sig(m)));
   await loadAll();
+  const ovr = sessionStorage.getItem("ovroom");
+  if (ME.oversight && ovr && DATA.rooms?.some((r) => r.id == ovr)) {
+    sessionStorage.removeItem("ovroom");
+    DRILL = ovr;
+    TAB = "drill";
+    render();
+  }
   PTT.init();
   setInterval(() => A.tok && document.visibilityState == "visible" && loadAll(true), 20000); // live changes arrive over the socket; this is only a safety net
 }

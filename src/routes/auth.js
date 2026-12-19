@@ -204,6 +204,7 @@ app.get(
         id: "CMD",
         name: u.name,
         su: u.su,
+        oversight: !!u.oversight, // the Main Command Center administrator inside this client Command Center (full control)
         tenant: (await qsys("select name from tenants where id=$1", [u.tn]))[0]?.name,
         tenantState: (await qsys("select state from tenants where id=$1", [u.tn]))[0]?.state,
       });

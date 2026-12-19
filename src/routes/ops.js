@@ -32,6 +32,7 @@ app.post(
       if (oid) {
         const [o] = await q("select name,rank from officers where id=$1", [oid]);
         if (!o) return res.status(400).json({ error: "Unknown officer" });
+        if (u.role == "room" && !(await require("./officers").roomOwns(u, oid))) return res.status(403).json({ error: "That officer is not under this Situation Room" });
         oname = (o.rank ? o.rank + " " : "") + o.name;
         await q("update officers set avail='enroute' where id=$1", [oid]);
       }

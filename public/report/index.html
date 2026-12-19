@@ -117,11 +117,37 @@ async function send(e) {
   return false;
 }
 // ---- bounty hunt ----
-async function tip(id, label) {
-  const note = prompt("You saw “" + label + "”. Where and when? (Do not approach — just tell us.)"); if (!note) return;
-  const c = await new Promise((r) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => r(p.coords), () => r(null), { timeout: 7000 }) : r(null));
-  try { await api("bounties/" + id + "/tip", { body: { note, lat: c?.latitude, lng: c?.longitude } }); toast("✅ Tip sent. If it leads to an arrest, the bounty is yours."); load(); }
-  catch (e) { toast("❌ " + e.message); }
+// "I saw this": where/when, plus an optional photo the citizen takes of the person or vehicle (shrunk before upload)
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); let q = 0.75, d = c.toDataURL("image/jpeg", q); while (d.length > 900000 && q > 0.3) d = c.toDataURL("image/jpeg", (q -= 0.15)); ok(d); };
+    im.onerror = () => no(new Error("That file is not a picture"));
+    im.src = u;
+  });
+}
+function tip(id, label) {
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9000;display:grid;place-items:center;padding:14px";
+  bg.innerHTML = `<div class="card" style="max-width:420px;width:100%;margin:0" role="dialog" aria-label="Report a sighting"><h3 style="margin:0 0 6px;color:#1a365d"><i class="fas fa-eye"></i> You saw “${esc(label)}”</h3><div class="muted" style="margin-bottom:8px"><b>Do not approach.</b> Tell us where and when, and add a photo only if you can take one safely.</div><label for="tp_n">Where and when?</label><textarea class="fi" id="tp_n" rows="3" maxlength="1000" placeholder="e.g. Near Kofar Mata market, 10 minutes ago, blue kaftan"></textarea><label for="tp_f">Photo (optional)</label><input class="fi" id="tp_f" type="file" accept="image/*" capture="environment"><img id="tp_p" alt="" style="display:none;max-width:100%;max-height:180px;border-radius:10px;margin-top:8px"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-outline" id="tp_x" style="flex:1">Cancel</button><button class="btn btn-primary" id="tp_s" style="flex:2"><i class="fas fa-paper-plane"></i> Send tip</button></div></div>`;
+  document.body.appendChild(bg);
+  let photo = null;
+  const close = () => bg.remove();
+  bg.addEventListener("click", (e) => { if (e.target == bg) close(); });
+  bg.querySelector("#tp_x").onclick = close;
+  bg.querySelector("#tp_f").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { photo = await shrink(f); const p = bg.querySelector("#tp_p"); p.src = photo; p.style.display = "block"; }
+    catch (ex) { photo = null; toast("❌ " + ex.message); }
+  };
+  bg.querySelector("#tp_n").focus();
+  bg.querySelector("#tp_s").onclick = async (e) => {
+    const note = bg.querySelector("#tp_n").value.trim(); if (!note) return toast("Say where and when you saw them");
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Sending…";
+    const c = await new Promise((r) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => r(p.coords), () => r(null), { timeout: 7000 }) : r(null));
+    try { await api("bounties/" + id + "/tip", { body: { note, lat: c?.latitude, lng: c?.longitude, photo } }); close(); toast("✅ Tip sent. If it leads to an arrest, the bounty is yours."); load(); }
+    catch (ex) { toast("❌ " + ex.message); b.disabled = false; b.innerHTML = '<i class="fas fa-paper-plane"></i> Send tip'; }
+  };
 }
 async function saveAcct() {
   const sel = $("#bk"), o = sel.options[sel.selectedIndex];

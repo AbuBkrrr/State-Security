@@ -76,11 +76,14 @@ app.post(
     if (!w) return res.sendStatus(404);
     const lat = isFinite(+req.body.lat) ? +req.body.lat : null,
       lng = isFinite(+req.body.lng) ? +req.body.lng : null;
+    // an optional photo the sender took of the person / vehicle (JPEG/PNG/WebP, up to about 700 KB; the app shrinks it first)
+    const ph = String(req.body.photo || "");
+    if (ph && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) || ph.length > 1000000)) return res.status(400).json({ error: "The photo must be a JPEG, PNG or WebP picture under 700 KB" });
     const [x] = await qsys(
-      "insert into watch_hits(tenant,watch_id,by_who,note,lat,lng,citizen_id,status) values($1,$2,$3,$4,$5,$6,$7,'new') returning id",
-      [w.tenant, w.id, who(u), note, lat, lng, u.role == "citizen" ? u.id : null],
+      "insert into watch_hits(tenant,watch_id,by_who,note,lat,lng,citizen_id,status,photo) values($1,$2,$3,$4,$5,$6,$7,'new',$8) returning id",
+      [w.tenant, w.id, who(u), note, lat, lng, u.role == "citizen" ? u.id : null, ph || null],
     );
-    await qsys("insert into audit(who,action,tenant) values($1,$2,$3)", [who(u), "Tip on BOLO #" + w.id + " (" + (w.name || w.plate) + ")", w.tenant]);
+    await qsys("insert into audit(who,action,tenant) values($1,$2,$3)", [who(u), "Tip on BOLO #" + w.id + " (" + (w.name || w.plate) + ")" + (ph ? " with photo" : ""), w.tenant]);
     bus.notify(w.tenant);
     res.json({ ok: 1, id: x.id });
   }),
@@ -93,10 +96,21 @@ app.get(
   h(async (req, res) =>
     res.json(
       await q(
-        "select hh.*,w.name,w.plate,w.kind,w.bounty,w.danger,c.name citizen_name,c.phone citizen_phone from watch_hits hh join watchlist w on w.id=hh.watch_id left join citizens c on c.id=hh.citizen_id order by (hh.status='new') desc, hh.id desc limit 200",
+        "select hh.id,hh.tenant,hh.watch_id,hh.by_who,hh.note,hh.lat,hh.lng,hh.ts,hh.citizen_id,hh.status,hh.reviewed_by,(hh.photo is not null) has_photo,w.name,w.plate,w.kind,w.bounty,w.danger,c.name citizen_name,c.phone citizen_phone from watch_hits hh join watchlist w on w.id=hh.watch_id left join citizens c on c.id=hh.citizen_id order by (hh.status='new') desc, hh.id desc limit 200",
       ),
     ),
   ),
+);
+// the photo a citizen or informant attached to a tip
+app.get(
+  "/api/tips/:id/photo",
+  auth("cmd"),
+  h(async (req, res) => {
+    const [t] = await q("select photo from watch_hits where id=$1", [+req.params.id]);
+    const m = String(t?.photo || "").match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    if (!m) return res.sendStatus(404);
+    res.type(m[1]).send(Buffer.from(m[2], "base64"));
+  }),
 );
 app.post(
   "/api/tips/:id/review",

@@ -495,7 +495,7 @@ function cRewards() {
     ? newTips
         .map(
           (t) =>
-            `<div class="contact-item"><div class="info"><div class="role">${t.kind == "vehicle" ? "🚗 " + esc(t.plate || "") : "👤 " + esc(t.name || "")} ${t.bounty ? `<span class="pill g">${naira(t.bounty)}</span>` : ""}</div><div class="loc">${esc(t.note || "")} · ${esc(t.citizen_name || t.by_who || "")}${t.citizen_phone ? " · " + esc(t.citizen_phone) : ""} · ${ago(t.ts)}${t.lat != null ? ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${t.lat},${t.lng}">map</a>` : ""}</div></div><div style="display:flex;gap:4px"><button class="btn btn-sm btn-success" onclick="confirm('Confirm this tip was right? The sender earns the bounty.')&&act('tips/${t.id}/review',{decision:'confirm'},(r)=>r.reward?'✅ Confirmed · reward queued':'✅ Confirmed','tips','rw')">Confirm</button><button class="btn btn-sm btn-danger" onclick="act('tips/${t.id}/review',{decision:'reject'},'Rejected','tips')">Reject</button></div></div>`,
+            `<div class="contact-item"><div class="info"><div class="role">${t.kind == "vehicle" ? "🚗 " + esc(t.plate || "") : "👤 " + esc(t.name || "")} ${t.bounty ? `<span class="pill g">${naira(t.bounty)}</span>` : ""}</div><div class="loc">${esc(t.note || "")} · ${esc(t.citizen_name || t.by_who || "")}${t.citizen_phone ? " · " + esc(t.citizen_phone) : ""} · ${ago(t.ts)}${t.lat != null ? ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${t.lat},${t.lng}">map</a>` : ""}</div></div><div style="display:flex;gap:4px">${t.has_photo ? `<button class="btn btn-sm btn-outline" title="Photo the sender took" onclick="tipPhoto(${t.id})"><i class="fas fa-camera"></i> Photo</button>` : ""}<button class="btn btn-sm btn-success" onclick="confirm('Confirm this tip was right? The sender earns the bounty.')&&act('tips/${t.id}/review',{decision:'confirm'},(r)=>r.reward?'✅ Confirmed · reward queued':'✅ Confirmed','tips','rw')">Confirm</button><button class="btn btn-sm btn-danger" onclick="act('tips/${t.id}/review',{decision:'reject'},'Rejected','tips')">Reject</button></div></div>`,
         )
         .join("")
     : empty("No new tips. Citizens and informants send them from Bounty Hunt.");
@@ -615,4 +615,15 @@ async function orgApprove(id) {
 }
 function planDlg(id, plan, seats) {
   modal('<i class="fas fa-id-card"></i> Plan & seats', `<select class="fi" id="pl_p">${["Starter", "Standard", "Enterprise", "Government"].map((p) => `<option ${p == plan ? "selected" : ""}>${p}</option>`).join("")}</select><input class="fi" id="pl_s" type="number" min="1" value="${seats}" aria-label="Seats"><button class="btn btn-primary" onclick="act('admin/orgs/${id}/plan',{plan:pl_p.value,seats:+pl_s.value},'Saved','orgs');closeM()">Save</button>`);
+}
+
+// the photo a citizen or informant attached to a tip, shown full size
+async function tipPhoto(id) {
+  try {
+    const u = URL.createObjectURL(await A.get("tips/" + id + "/photo")), bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9600;display:grid;place-items:center;padding:20px;cursor:zoom-out";
+    bg.innerHTML = `<img src="${u}" alt="Photo sent with the tip" style="max-width:100%;max-height:90vh;border-radius:10px">`;
+    bg.onclick = () => { URL.revokeObjectURL(u); bg.remove(); };
+    document.body.appendChild(bg);
+  } catch (e) { toast("❌ " + e.message); }
 }

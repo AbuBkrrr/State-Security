@@ -20,6 +20,7 @@
     <script src="/shared/a11y.js"></script>
     <script src="/shared/dictate.js"></script>
     <script src="/shared/cam.js"></script>
+    <script src="/shared/face.js"></script>
     <script src="/shared/ocr.js"></script>
     <script src="/shared/ui.js"></script>
     <script src="/shared/mdm-ui.js"></script>
@@ -337,6 +338,7 @@
         dash: ["Situation Room Dashboard", "building-columns", () => roomDash(ME.id, false), "Operations"],
         obs: ["Informant Manager", "user-gear", rObs, "Operations"],
         devices: ["Managed Handsets", "mobile-screen-button", cDevices, "Operations"],
+        face: ["Face Check", "face-smile", () => `<div class="card" style="max-width:640px"><div class="card-header"><h3><i class="fas fa-face-smile"></i> Face check (assistive)</h3></div><div class="muted" style="margin-bottom:10px">Compare ONE photo of a person with the wanted photos the Command Center put on the watchlist. A match is a lead only — confirm with the person's ID document or the registry before any action. Every check is logged and a match alerts the Command Center. Nothing scans live cameras.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="FACE.check({place:'Situation Room ' + (ME.id || '')})"><i class="fas fa-camera"></i> Take or choose photo</button></div></div>`, "Operations"],
         wall: ["Multi-screen", "table-cells", cWall, "Operations"],
         con: ["Contacts", "address-book", tabContacts, "Communications"],
         dat: ["Data Download", "download", tabData, "Data & Sharing"],
