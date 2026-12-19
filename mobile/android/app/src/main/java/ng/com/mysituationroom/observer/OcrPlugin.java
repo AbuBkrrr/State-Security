@@ -39,7 +39,7 @@ public class OcrPlugin extends Plugin {
                 o.put("text", t.getText());
                 call.resolve(o);
             })
-            .addOnFailureListener(e -> call.reject("Text recognition failed: " + e.getMessage()));
+            .addOnFailureListener(e -> call.reject("Text recognition is not ready on this phone yet (it downloads once over the internet with Google Play services). Connect to the internet for a minute and try again. " + e.getMessage()));
     }
 
     @Override

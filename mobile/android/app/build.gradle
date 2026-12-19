@@ -38,7 +38,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-nearby:19.3.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.google.mlkit:text-recognition:16.0.1'   // on-device OCR (Latin script model bundled: works offline)
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1' // on-device OCR via Google Play services: the model is fetched once at install, then works offline (keeps the APK small)
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
