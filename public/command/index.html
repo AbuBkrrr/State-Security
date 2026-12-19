@@ -789,10 +789,9 @@
       async function devScopesSave(id) { const scopes = readScopes("dvE" + id); try { await A.f("integrations/partners/" + id, { method: "PATCH", body: { scopes } }); DEVSC = null; await devLoad(true); toast("✅ Sharing updated"); } catch (e) { toast("⚠️ " + e.message); } }
       async function devSpec(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { spec: await A.get("integrations/partners/" + id + "/spec") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
       async function devLog(id) { DEVVIEW = { loading: 1 }; render(); try { DEVVIEW = { deliveries: await A.get("integrations/partners/" + id + "/deliveries") }; } catch (e) { DEVVIEW = null; toast("⚠️ " + e.message); } render(); }
-      // the Super Admin app (/admin/) shows only the platform tabs; the Command Center (/command/) only the centre's own work
+      // the Super Admin app (/s/) shows only the platform tabs; the Command Center (/command/) only the centre's own work
       const SA_ONLY = () => `<div class="card" style="max-width:560px"><div class="card-header"><h3><i class="fas fa-crown"></i> Super Admin</h3></div><div class="muted">This app is for the platform administrator. Your sign-in belongs to a Command Center.</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn btn-primary" href="/command/">Open the Command Center</a><button class="btn btn-outline" onclick="sessionStorage.removeItem('t');location.reload()">Sign out</button></div></div>`;
-      const SA_LINK = () => `<div class="card" style="max-width:620px"><div class="card-header"><h3><i class="fas fa-crown"></i> Super Admin app</h3></div><div class="muted">Platform administration — organizations and approvals, every user, system health, the security log, all payouts, locations, archive and marketing — now has its own app. It is also what the Windows desktop app opens.</div><a class="btn btn-primary" style="margin-top:12px" href="/admin/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> Open Super Admin</a></div>`;
-      if (window.ADMIN_APP) PORTALS.cmd = ["SUPER ADMIN", "#744210", "/admin/"];
+      if (window.ADMIN_APP) PORTALS.cmd = ["SUPER ADMIN", "#744210", "/s/"];
       start("cmd", () => window.ADMIN_APP ? (ME.su ? {
         plat: ["Platform", "crown", cPlatform],
         tn: ["Command Centers", "sitemap", cTn],
@@ -805,7 +804,6 @@
         help: ["Help", "circle-question", tabHelp],
       } : { deny: ["Super Admin", "crown", SA_ONLY] }) : ({
         ov: ["Overview", "gauge-high", cOverview, "Overview"],
-        ...(ME.su ? { sa: ["Super Admin ↗", "crown", SA_LINK, "Overview"] } : {}),
         wall: ["Multi-screen", "table-cells", cWall, "Overview"],
         rooms: ["Situation Rooms", "building-columns", cRooms, "Operations"],
         off: ["Field Officers", "people-group", cOfficers, "Operations"],
