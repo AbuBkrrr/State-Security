@@ -426,6 +426,17 @@ const auth =
           return res.status(401).json({ error: "Operator or Command Center disabled" });
         u.tn = c.tenant;
         u.su = c.su;
+        // oversight: the Main Command Center (platform) administrator inside a client Command Center with FULL control —
+        // speak, view and manage everything down to the field officers. A short-lived token; every action is audited
+        // in the client's own log under the administrator's name.
+        if (u.ov) {
+          if (!c.su) return res.status(401).json({ error: "Oversight needs the platform administrator" });
+          const [t] = await qsys("select id from tenants where id=$1", [u.ov]);
+          if (!t) return res.status(401).json({ error: "That Command Center no longer exists" });
+          u.tn = u.ov;
+          u.su = false; // platform-wide powers stay in the Super Admin app; inside the client it is that Command Center's full admin
+          u.oversight = true;
+        }
       }
       if (u.role == "room") {
         // "last seen" is a presence indicator: refresh it at most every 20 s instead of writing a row on every request
@@ -483,7 +494,9 @@ const mine = async (u, rid) =>
   (await q("select 1 from rooms where id=$1 and tenant=$2", [rid, u.tn])).length > 0;
 const tnOf = async (u) =>
   u.role == "cmd"
-    ? (await q("select tenant from cmd_users where lower(name)=lower($1)", [u.name || "admin"]))[0]?.tenant
+    ? u.ov
+      ? (await qsys("select 1 from cmd_users where lower(name)=lower($1) and su and active", [u.name || "admin"])).length ? u.ov : null
+      : (await q("select tenant from cmd_users where lower(name)=lower($1)", [u.name || "admin"]))[0]?.tenant
     : u.role == "room"
       ? (await q("select tenant from rooms where id=$1", [u.id]))[0]?.tenant
       : u.role == "officer"

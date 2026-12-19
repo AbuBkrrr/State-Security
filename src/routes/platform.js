@@ -1,4 +1,4 @@
-const { qsys, h, app, auth, su, aud, bcrypt, seal, rnd } = require("../core");
+const { qsys, h, app, auth, su, aud, bcrypt, seal, rnd, jwt, SECRET } = require("../core");
 const { health } = require("./overview");
 // ---- Super Admin (platform administrator): organizations, every user, system health, security log, payouts ----
 
@@ -143,5 +143,19 @@ app.get(
     const l = await qsys("select r.id,r.kind,r.amount,r.status,r.earner_name,r.note,r.ts,r.paid_at,r.pay_rail,t.name org from rewards r left join tenants t on t.id=r.tenant order by case r.status when 'pending' then 0 when 'approved' then 1 else 2 end, r.id desc limit 300");
     const sum = (s) => l.filter((x) => s.includes(x.status)).reduce((a, x) => a + x.amount, 0);
     res.json({ pending: sum(["pending", "approved"]), paid: sum(["paid"]), rewards: l });
+  }),
+);
+
+// ---- oversight: the Main Command Center administrator opens a client Command Center with full control ----
+app.post(
+  "/api/admin/oversee/:tenant",
+  auth("cmd"),
+  su,
+  h(async (req, res) => {
+    const [t] = await qsys("select id,name from tenants where id=$1", [req.params.tenant]);
+    if (!t) return res.status(404).json({ error: "Command Center not found" });
+    aud("CMD:" + req.u.name, "Oversight opened (full control): " + t.name + " (" + t.id + ")", t.id); // in the client's own audit log
+    aud("CMD:" + req.u.name, "Oversight opened (full control): " + t.name + " (" + t.id + ")", req.u.tn);
+    res.json({ token: jwt.sign({ role: "cmd", id: "CMD", name: req.u.name, ov: t.id }, SECRET, { expiresIn: "2h" }), name: t.name });
   }),
 );

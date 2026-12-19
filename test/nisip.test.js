@@ -307,3 +307,43 @@ test("device management: enrolment QR, handset check-in, commands, results, dest
   const audit = ok(await api("audit", { tok: A }));
   assert.ok(JSON.stringify(audit).includes("Factory wipe"));
 });
+
+test("oversight: the Main Command Center administrator has full control of a client Command Center; nobody else can", async () => {
+  const tn = ok(await api("tenants", { tok: A, body: { name: "Kano First", operator: "kfirst", pass: "kanofirst1", state: "Kano" } }));
+  const T = ok(await api("login/command", { body: { user: "kfirst", pass: "kanofirst1" } })).token;
+  const rm = ok(await api("rooms", { tok: T, body: { name: "Bichi", state: "Kano", operator: "Duty", officer: { name: "Supt B" } } }));
+  const tid = tn.id || (ok(await api("me", { tok: T })), (await api("tenants", { tok: A })).j.find((t) => t.name == "Kano First").id);
+  assert.equal((await api("admin/oversee/" + tid, { tok: T, body: {} })).s, 403, "a client admin cannot oversee");
+  const ov = ok(await api("admin/oversee/" + tid, { tok: A, body: {} })).token;
+  const me = ok(await api("me", { tok: ov }));
+  assert.equal(me.oversight, true);
+  assert.equal(me.tenant, "Kano First");
+  assert.ok(ok(await api("rooms", { tok: ov })).some((r) => r.id == rm.id), "sees the client's rooms");
+  ok(await api("rooms/" + rm.id + "/status", { tok: ov, body: { status: "active" } }), "manages the client's rooms");
+  const rt = ok(await api("login/room", { body: { id: rm.id, pass: rm.passcode } })).token;
+  assert.ok(ok(await api("me", { tok: rt })).room.status == "active");
+  assert.ok(!ok(await api("rooms", { tok: A })).some((r) => r.id == rm.id), "the Main Command Center's own lists stay separate");
+});
+
+test("a Situation Room sees and manages only its own officers", async () => {
+  const mk = async (name, lga) => {
+    const r = ok(await api("rooms", { tok: A, body: { name, state: "Kano", scope: lga, operator: "Duty", officer: { name: "Supt " + lga } } }));
+    ok(await api("rooms/" + r.id + "/status", { tok: A, body: { status: "active" } }));
+    return { id: r.id, tok: ok(await api("login/room", { body: { id: r.id, pass: r.passcode } })).token };
+  };
+  const dala = await mk("Dala Division", "Dala"), bichi = await mk("Bichi Division", "Bichi");
+  const od = ok(await api("officers", { tok: A, body: { level: "lga", state: "Kano", lga: "Dala", name: "Insp Dala" } }));
+  const ob = ok(await api("officers", { tok: A, body: { level: "lga", state: "Kano", lga: "Bichi", name: "Insp Bichi" } }));
+  const st = ok(await api("officers", { tok: A, body: { level: "state", state: "Kano", name: "CP Kano" } }));
+  const ids = (l) => l.map((o) => o.id);
+  const dl = ids(ok(await api("officers", { tok: dala.tok })));
+  assert.ok(dl.includes(od.id) && !dl.includes(ob.id) && !dl.includes(st.id), "Dala sees only Dala's officers");
+  const fl = ids(ok(await api("field/officers", { tok: dala.tok })));
+  assert.ok(fl.includes(od.id) && !fl.includes(ob.id), "and only their positions");
+  assert.equal((await api("officers/" + ob.id + "/profile", { tok: dala.tok, body: { rank: "X" } })).s, 403, "cannot edit another room's officer");
+  assert.equal((await api("officers/" + ob.id + "/credential", { tok: dala.tok })).s, 403);
+  assert.equal((await fetch(BASE + "/api/officers/" + ob.id, { method: "DELETE", headers: { Authorization: "Bearer " + dala.tok } })).status, 403);
+  ok(await api("officers/" + od.id + "/profile", { tok: dala.tok, body: { rank: "ASP" } }), "edits its own");
+  assert.ok(ids(ok(await api("officers", { tok: A }))).includes(ob.id), "the Command Center sees everyone");
+  assert.ok(ids(ok(await api("officers", { tok: bichi.tok }))).includes(ob.id));
+});

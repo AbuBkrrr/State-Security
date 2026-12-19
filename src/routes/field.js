@@ -229,14 +229,23 @@ app.post(
 app.get(
   "/api/evidence",
   auth("cmd", "room"),
-  h(async (req, res) => res.json(await q("select e.id,e.officer_id,e.incident_id,e.kind,e.mime,e.note,e.lat,e.lng,e.ts,o.name officer,o.rank from evidence e left join officers o on o.id=e.officer_id order by e.id desc limit 300"))),
+  h(async (req, res) => {
+    const l = await q("select e.id,e.officer_id,e.incident_id,e.kind,e.mime,e.note,e.lat,e.lng,e.ts,o.name officer,o.rank,o.room_id o_room,o.level o_level,o.lga o_lga,i.room_id i_room from evidence e left join officers o on o.id=e.officer_id left join incidents i on i.id=e.incident_id order by e.id desc limit 300");
+    let out = l;
+    if (req.u.role == "room") {
+      const own = new Set((await require("./officers").roomFilter(req.u, await q("select id,room_id,level,lga from officers"))).map((o) => o.id));
+      out = l.filter((e) => e.i_room == req.u.id || own.has(e.officer_id)); // only evidence of its own officers / incidents
+    }
+    res.json(out.map(({ o_room, o_level, o_lga, i_room, ...e }) => e));
+  }),
 );
 app.get(
   "/api/evidence/:id/file",
   auth("cmd", "room"),
   h(async (req, res) => {
-    const [e] = await q("select path,mime from evidence where id=$1", [+req.params.id]);
+    const [e] = await q("select e.path,e.mime,e.officer_id,i.room_id i_room from evidence e left join incidents i on i.id=e.incident_id where e.id=$1", [+req.params.id]);
     if (!e || !fs.existsSync(e.path)) return res.sendStatus(404);
+    if (req.u.role == "room" && e.i_room != req.u.id && !(e.officer_id && (await require("./officers").roomOwns(req.u, e.officer_id)))) return res.sendStatus(403);
     aud("CMD", "Viewed evidence #" + req.params.id);
     res.type(e.mime || "application/octet-stream").sendFile(e.path);
   }),
@@ -257,6 +266,7 @@ app.get(
   auth("cmd", "room"),
   h(async (req, res) => {
     const l = await q("select id,name,rank,agency,duty_role,service_no,ap_no,unit,post,supervisor,years,level,state,lga,ward,phone,duty,avail,lat,lng,acc,pos_at,seen,points,active,verified,room_id,code from officers order by (duty='on') desc, name");
-    res.json(l.map((o) => ({ ...o, badge: badge(o.points), live: !!o.pos_at && Date.now() - new Date(o.pos_at) < 600000 })));
+    const mine = await require("./officers").roomFilter(req.u, l); // a Situation Room sees only its own officers
+    res.json(mine.map((o) => ({ ...o, badge: badge(o.points), live: !!o.pos_at && Date.now() - new Date(o.pos_at) < 600000 })));
   }),
 );
