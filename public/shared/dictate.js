@@ -29,6 +29,10 @@
     !el.readOnly &&
     !el.closest("[data-nodictate],#a11y") &&
     !el.hasAttribute("data-nodictate") &&
+    !/^(numeric|tel|decimal|email|url)$/.test(el.inputMode || el.getAttribute("inputmode") || "") && // codes, phone numbers, PINs
+    !(el.maxLength > 0 && el.maxLength <= 12) &&
+    !/^(li|lp|lo|lc|tc)$/.test(el.id) && // sign-in boxes: typed, never spoken or scanned
+    !/username|one-time-code|password/.test(el.autocomplete || "") &&
     (el.tagName == "TEXTAREA" || (el.tagName == "INPUT" && /^(text|search|)$/.test(el.type || "")) || el.isContentEditable);
   const supported = () => !!(NATIVE() || SR);
 
