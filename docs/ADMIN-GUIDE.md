@@ -265,8 +265,8 @@ GitHub → Actions → **desktop** builds `StateSecurityAdmin-Setup-x.y.z.exe`, 
 
 A donor radio on your network, a USB radio interface and a small Linux PC running `radio-gateway/ptt-bridge.js` link the push-to-talk channel with the radio network in both directions. Setup: `radio-gateway/README.md`.
 
-## 14. The Super Admin app (`/admin/`)
+## 14. The Super Admin app (`/s/`)
 
-Platform administration has its own app at **`/admin/`** (the Windows desktop app opens it): Platform, Command Centers, All Situation Rooms, Locations, Archive, Marketing, Audit Log, Settings & Backups. Only a platform-administrator operator can use it; an organization admin who signs in there is sent to their Command Center. In the Command Center, the platform administrator sees a **Super Admin ↗** tab that opens it.
+Platform administration has its own app at **`/s/`** (the Windows desktop app opens it): Platform, Command Centers, All Situation Rooms, Locations, Archive, Marketing, Audit Log, Settings & Backups. Only a platform-administrator operator can use it; an organization admin who signs in there is sent to their Command Center. It is not linked from the Command Center or any other app: open it directly at `https://command.statesecurity.com.ng/s/`.
 
 An organization admin can sign in to the Command Center with the operator name shown at approval, **or** with the phone number or email they registered the organization with. Until the organization is approved, sign-in says it is waiting for approval.

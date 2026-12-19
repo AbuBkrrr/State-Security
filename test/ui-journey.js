@@ -21,7 +21,7 @@ const { spawn } = require("child_process"), { chromium } = require("playwright")
   const modalClose = async (pg) => { await pg.locator("#credm button:has-text('Done')").click({ timeout: 4000 }).catch(() => {}); await pg.waitForTimeout(300); };
 
   // 1. platform administrator creates a client Command Center from the form
-  const ad = await newPage(); await ad.goto(B + "/admin/"); await ad.fill("#li", "admin"); await ad.fill("#lp", "adminpass1"); await ad.click("button.btn-primary"); await ad.waitForSelector(".nav-tab, .nav-group");
+  const ad = await newPage(); await ad.goto(B + "/s/"); await ad.fill("#li", "admin"); await ad.fill("#lp", "adminpass1"); await ad.click("button.btn-primary"); await ad.waitForSelector(".nav-tab, .nav-group");
   ok("admin dashboard opens with admin-only tabs", (await ad.locator(".nav-tab:has-text('Command Centers')").count()) && (await ad.locator(".nav-tab:has-text('Marketing')").count()));
   await go(ad, "Command Centers"); await ad.fill("#tn_n", "UI Journey CC"); await ad.selectOption("#tn_s", "Kwara"); await ad.fill("#tn_on", "Kwara State Officer"); await ad.fill("#tn_op", "0803"); await ad.click("button:has-text('Create Command Center')");
   await ad.waitForSelector("#credm", { timeout: 8000 }).catch(() => {}); await ad.waitForTimeout(800);

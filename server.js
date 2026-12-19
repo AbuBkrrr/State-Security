@@ -28,9 +28,10 @@ for (const [u, f] of [
   ["/vendor/tesseract/lang/eng.traineddata.gz", "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"],
 ])
   app.get(u, (req, res) => res.sendFile(path.join(__dirname, "node_modules", f), V));
-// Super Admin app (platform administrator): the Command Center code with only the platform tabs, at its own address
-app.get(["/admin", "/admin/"], (req, res) => {
-  if (req.path == "/admin") return res.redirect(301, "/admin/");
+// Super Admin app (platform administrator) at /s/: the Command Center code with only the platform tabs. It is not
+// linked from the Command Center or any other app — the administrator opens it directly.
+app.get(["/s", "/s/"], (req, res) => {
+  if (req.path == "/s") return res.redirect(301, "/s/");
   const h = fs.readFileSync(path.join(__dirname, "public", "command", "index.html"), "utf8")
     .replace("<title>Command Center · State Security</title>", "<title>Super Admin · State Security</title>")
     .replace("<head>", "<head>\n    <script>window.ADMIN_APP = true;</script>");
