@@ -1,4 +1,5 @@
 include ':app'
+include ':mdm'   // State Security Device Manager (Android Enterprise device owner)
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 

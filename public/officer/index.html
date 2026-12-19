@@ -19,8 +19,11 @@
     <div id="app"></div>
     <script src="/vendor/qrcode.js"></script>
     <script src="/shared/a11y.js"></script>
+    <script src="/shared/dictate.js"></script>
+    <script src="/shared/ocr.js"></script>
     <script src="/shared/ui.js"></script>
     <script src="/shared/face.js"></script>
+    <script src="/shared/cam.js"></script>
     <script>
       let OFF = null;
       const DANGER_C = { high: "#e53e3e", medium: "#d69e2e", low: "#718096" };
@@ -33,6 +36,7 @@
         try {
           const r = await A.post("login/officer", { code: $("#li").value.trim(), pass: $("#lp").value });
           sessionStorage.setItem("t", r.token);
+          document.activeElement?.blur(); // redraws are skipped while a field has focus
           boot();
         } catch (e) {
           toast("❌ " + e.message);
@@ -201,12 +205,7 @@
       }
       // evidence: a photo or a video from the phone camera (stored at the Command Center, tied to an incident if chosen)
       function capture(kind) {
-        const i = document.createElement("input");
-        i.type = "file";
-        i.accept = kind == "video" ? "video/*" : "image/*";
-        i.capture = "environment";
-        i.onchange = async () => {
-          const f = i.files[0];
+        CAM.take({ video: kind == "video" }).then(async (f) => {
           if (!f) return;
           const mine = FX.inc.filter((x) => x.mine);
           const inc = mine.length ? prompt("Incident number for this evidence (empty = none):", mine[0].id) : "";
@@ -219,8 +218,7 @@
           } catch (e) {
             toast("⚠️ " + e.message);
           }
-        };
-        i.click();
+        });
       }
       async function faceCheck() {
         const f = await FACE.pick(true);
@@ -247,6 +245,24 @@
           toast("⚠️ " + e.message);
         }
       }
+      function statusDlg() {
+        const k = Object.keys(AVL), t = prompt("Status update — type a number:\n" + k.map((x, i) => i + 1 + ". " + AVL[x][0]).join("\n") + "\n\nor type a short message for your net:", "");
+        if (t == null || !t.trim()) return;
+        const n = +t.trim();
+        if (n >= 1 && n <= k.length) return setAvail(k[n - 1]).then(() => toast("✅ Status: " + AVL[k[n - 1]][0]));
+        A.post("field/radio", { text: t.trim() }).then(() => { toast("📡 Sent"); fload("radio"); }).catch((e) => toast("⚠️ " + e.message));
+      }
+      async function profSave(b) {
+        try { await A.post("field/me", b); toast("✅ Saved"); if (b.new_pass) { pe_o.value = pe_n.value = ""; } await fload("me"); } catch (e) { toast("⚠️ " + e.message); }
+      }
+      async function profPhoto() {
+        const f = await CAM.take({ title: "Profile photo" });
+        if (!f) return;
+        const img = await createImageBitmap(f), sc = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        profSave({ photo: c.toDataURL("image/jpeg", 0.82) });
+      }
       async function emergencyCall() {
         const t = prompt("Emergency message to all units on your net:", "Officer needs backup");
         if (t != null) A.post("radio/emergency", { text: t }).then(() => toast("🚨 Sent")).catch((e) => toast("⚠️ " + e.message));
@@ -258,10 +274,14 @@
         const on = m.duty == "on",
           [al, ac] = AVL[m.avail] || AVL.available,
           mineN = FX.inc.filter((x) => x.mine).length;
+        const net = navigator.connection, sig = !navigator.onLine ? ["Offline", "#e53e3e"] : net?.effectiveType ? ({ "4g": ["Strong", "#38a169"], "3g": ["Fair", "#d69e2e"], "2g": ["Weak", "#e53e3e"], "slow-2g": ["Weak", "#e53e3e"] }[net.effectiveType] || ["Online", "#38a169"]) : ["Online", "#38a169"];
+        const zone = [m.ward, m.lga].filter(Boolean).join(", ") || m.state || OFF.state || "—";
+        const chip = (t, c) => `<span style="background:rgba(255,255,255,.16);border-radius:40px;padding:4px 12px;font-size:12px;font-weight:600;display:inline-flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:8px;background:${c}"></span>${t}</span>`;
         const head = `<div style="background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;border-radius:16px;padding:16px 18px">
-          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div style="font-size:18px;font-weight:700">${esc((m.rank ? m.rank + " " : "") + (m.name || OFF.name || ""))}</div><div style="opacity:.85;font-size:12px">${esc([m.unit, m.service_no, area].filter(Boolean).join(" · "))}</div><div style="opacity:.85;font-size:12px">${esc(m.command || "")}${m.room ? " · " + esc(m.room.name) : ""}</div></div>
-          <div style="text-align:right"><button class="btn btn-sm" style="background:${on ? "#38a169" : "rgba(255,255,255,.2)"};color:#fff" onclick="setDuty(${!on})" aria-pressed="${on}"><i class="fas fa-power-off"></i> ${on ? "ON DUTY" : "OFF DUTY"}</button><div style="font-size:12px;margin-top:6px">🏅 ${esc(m.badge || "")} · ${m.points | 0} pts</div></div></div>
-          ${on ? `<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">${Object.entries(AVL).map(([k, [l, c]]) => `<button class="btn btn-sm" style="background:${m.avail == k ? c : "rgba(255,255,255,.15)"};color:#fff" onclick="setAvail('${k}')" aria-pressed="${m.avail == k}">${l}</button>`).join("")}</div>` : ""}</div>`;
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div style="display:flex;gap:12px;align-items:center;min-width:0">${m.photo ? `<img src="${m.photo}" alt="" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.5)">` : `<div style="width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:22px"><i class="fas fa-user-shield"></i></div>`}<div style="min-width:0"><div style="font-size:11px;font-weight:700;letter-spacing:1px;opacity:.85">${on ? "ON DUTY" : "OFF DUTY"}</div><div style="font-size:19px;font-weight:700">${esc((m.rank ? m.rank + " " : "") + (m.name || OFF.name || ""))}</div><div style="opacity:.85;font-size:12px">${esc(["ID: " + (m.service_no || m.code || OFF.id || ""), m.unit ? "Unit: " + m.unit : "", m.lga ? "LGA: " + m.lga : ""].filter(Boolean).join(" · "))}</div><div style="opacity:.75;font-size:12px">${esc(m.command || "")}${m.room ? " · " + esc(m.room.name) : ""}</div></div></div>
+          <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button class="btn btn-sm" style="background:${on ? "#38a169" : "rgba(255,255,255,.2)"};color:#fff" onclick="setDuty(${!on})" aria-pressed="${on}"><i class="fas fa-power-off"></i> ${on ? "Go off duty" : "Go on duty"}</button><button class="btn btn-sm" style="background:rgba(255,255,255,.16);color:#fff" onclick="FX.view='me';FX.edit=true;draw()"><i class="fas fa-user-pen"></i> Edit profile</button><div style="font-size:12px">🏅 ${esc(m.badge || "")} · ${m.points | 0} pts</div></div></div>
+          <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">${chip("📍 " + esc(zone), "#63b3ed")}${chip("📶 " + sig[0], sig[1])}${chip(on ? al : "Off duty", on ? ac : "#a0aec0")}</div>
+          ${on ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${Object.entries(AVL).map(([k, [l, c]]) => `<button class="btn btn-sm" style="background:${m.avail == k ? c : "rgba(255,255,255,.15)"};color:#fff" onclick="setAvail('${k}')" aria-pressed="${m.avail == k}">${l}</button>`).join("")}</div>` : ""}</div>`;
         const quick = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
           <button class="btn btn-danger" style="padding:16px 6px;flex-direction:column;font-size:15px;font-weight:800" onclick="sos()"><i class="fas fa-triangle-exclamation" style="font-size:22px"></i>SOS</button>
           <button class="btn btn-primary" style="padding:16px 6px;flex-direction:column" onclick="capture('photo')"><i class="fas fa-camera" style="font-size:20px"></i>Capture Evidence</button>
@@ -280,8 +300,10 @@
           : '<div class="muted">No active BOLO.</div>';
         const near = FX.near.length ? FX.near.map((u) => `<div class="contact-item"><div class="info"><div class="role">${u.type == "officer" ? "👮" : "🚓"} ${esc(u.name)}</div><div class="loc">${esc(u.status || "")}${u.km != null ? " · " + u.km + " km · " + u.eta + " min" : ""}</div></div><button class="btn btn-sm btn-outline" onclick="nav(${u.lat},${u.lng})"><i class="fas fa-route"></i></button></div>`).join("") : '<div class="muted">No units with a known position nearby.</div>';
         const radio = `<div class="radio-module"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b><i class="fas fa-tower-broadcast"></i> ${esc(m.room?.name || "Radio net")}</b><span style="font-size:12px;color:${PTT.on ? "#68d391" : "#a0aec0"}">${PTT.on ? "● On channel" : "○ Off channel"}</span></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="PTT.open=true;PTT.on||PTT.toggle();PTT.paint()"><i class="fas fa-microphone"></i> Talk</button><button class="btn btn-outline" style="background:#2d3748;color:#fff;border-color:#4a5568" onclick="PTT.toggle();setTimeout(draw,300)"><i class="fas fa-headphones"></i> ${PTT.on ? "Leave" : "Listen"}</button><button class="btn btn-danger" onclick="emergencyCall()"><i class="fas fa-triangle-exclamation"></i> Emergency</button></div><div class="radio-log" style="height:220px">${FX.radio.map((r) => `<div><span class="time">${TM(r.ts)}</span><span class="${r.alert ? "alert" : ""}">${esc(r.text)}</span>${r.audio ? ` <button class="btn btn-sm" style="padding:1px 6px;background:#2d3748;color:#fff" onclick="playR(${r.id},this)" aria-label="Play"><i class="fas fa-play"></i></button>` : ""}</div>`).join("") || '<div class="time">No traffic yet</div>'}</div></div>`;
+        const radioHome = `<div class="card"><div class="card-header"><h3><i class="fas fa-tower-broadcast"></i> Radio Communications</h3><button class="btn btn-sm btn-outline" onclick="FX.view='radio';draw()">Open</button></div><div class="radio-log" style="height:150px;background:#111827;color:#e2e8f0;border-radius:10px;padding:8px 10px;overflow:auto;font:12px ui-monospace,monospace">${FX.radio.slice(0, 12).map((r) => `<div style="padding:3px 0;border-bottom:1px solid #1f2937"><span style="color:#9ca3af">${TM(r.ts)}</span> <span style="${r.alert ? "color:#fc8181" : ""}">${r.alert ? "⚠ " : ""}${esc(r.text)}</span>${r.audio ? ` <button class="btn btn-sm" style="padding:0 6px;background:#374151;color:#fff" onclick="playR(${r.id},this)" aria-label="Play"><i class="fas fa-play"></i></button>` : ""}</div>`).join("") || '<div style="color:#9ca3af">No radio traffic yet.</div>'}</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="PTT.open=true;PTT.on||PTT.toggle();PTT.paint()"><i class="fas fa-microphone"></i> Talk</button><button class="btn btn-outline" onclick="statusDlg()"><i class="fas fa-signal"></i> Status Update</button><button class="btn btn-danger" onclick="sos()"><i class="fas fa-triangle-exclamation"></i> SOS</button></div></div>`;
+        const profEdit = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-pen"></i> Edit profile</h3></div><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${m.photo ? `<img src="${m.photo}" alt="Profile photo" style="width:70px;height:70px;border-radius:50%;object-fit:cover">` : `<div style="width:70px;height:70px;border-radius:50%;background:#edf2f7;display:grid;place-items:center;font-size:26px;color:#4a6a8b"><i class="fas fa-user"></i></div>`}<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="profPhoto()"><i class="fas fa-camera"></i> ${m.photo ? "Change" : "Take"} photo</button>${m.photo ? `<button class="btn btn-sm btn-outline" onclick="profSave({photo:''})">Remove</button>` : ""}</div></div><label class="muted" for="pe_p">Phone</label><input class="fi" id="pe_p" type="tel" value="${esc(m.phone || "")}"><label class="muted" for="pe_e">Email</label><input class="fi" id="pe_e" type="email" value="${esc(m.email || "")}"><button class="btn btn-primary" onclick="profSave({phone:pe_p.value,email:pe_e.value})"><i class="fas fa-floppy-disk"></i> Save details</button><h4 style="margin:16px 0 6px;color:#1a365d">Change password</h4><input class="fi" id="pe_o" type="password" autocomplete="current-password" placeholder="Current password"><input class="fi" id="pe_n" type="password" autocomplete="new-password" placeholder="New password (8+ characters)"><button class="btn btn-outline" onclick="profSave({old_pass:pe_o.value,new_pass:pe_n.value})"><i class="fas fa-key"></i> Change password</button><div class="muted" style="margin-top:8px;font-size:12px">Rank, unit and service numbers are kept by your Command Center.</div></div>`;
         const awards = (m.awards || []).length ? m.awards.map((a) => `<div class="muted">🏅 ${esc(a.title)} · +${a.points} · ${new Date(a.ts).toLocaleDateString()}</div>`).join("") : '<div class="muted">Points come from resolved incidents (10), arrests (20 each), confirmed sightings (30) and awards from Command.</div>';
-        const idv = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div><div style="display:flex;gap:8px;margin:4px 0 10px"><input class="fi" id="q" style="margin:0" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()" aria-label="Name, alias or plate"><button class="btn btn-primary" onclick="wlSearch()">Check</button></div><div id="res"></div></div>
+        const idv = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div><div style="display:flex;gap:8px;margin:4px 0 10px"><input class="fi" id="q" style="margin:0" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()" aria-label="Name, alias or plate"><button class="btn btn-outline" title="Photograph a plate or ID card and read it" onclick="OCR.scan({into:document.getElementById('q'),title:'Scan a plate or ID card'}).then(t=>t&&wlSearch())"><i class="fas fa-camera"></i> Scan</button><button class="btn btn-primary" onclick="wlSearch()">Check</button></div><div id="res"></div></div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-face-smile"></i> Face check (assistive)</h3></div><div class="muted" style="font-size:13px">Take ONE photo of the person (with their knowledge). It is compared with the watchlist photos only. A match is a lead — <b>verify their ID before any action</b>.</div><button class="btn btn-primary" style="margin-top:10px" onclick="faceCheck()"><i class="fas fa-camera"></i> Take photo &amp; check</button><div id="fres" style="margin-top:8px"></div></div>
           <div class="card"><div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div><div class="muted" style="font-size:13px">If a person is stopped or apprehended, confirm they are who their ID says <b>before</b> any action. The authoritative check (NIN / licence / thumbprint, 1:1) is done on your agency's own licensed device; this records its outcome. A mismatch means it is NOT the wanted person.</div><button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Record an identity check</button></div>`;
         const body =
@@ -294,8 +316,8 @@
                 : FX.view == "id"
                   ? idv
                   : FX.view == "me"
-                    ? `<div class="card"><div class="card-header"><h3><i class="fas fa-id-badge"></i> My profile</h3></div>${[["Officer code", m.code], ["Service no.", m.service_no], ["AP no.", m.ap_no], ["Unit", m.unit], ["Post", m.post], ["Supervisor", m.supervisor], ["Years of service", m.years], ["Phone", m.phone]].map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #edf2f7"><span class="muted">${k}</span><b>${esc(v ?? "—")}</b></div>`).join("")}<div class="muted" style="margin-top:8px">Your Command Center keeps these details up to date.</div></div><div class="card"><div class="card-header"><h3><i class="fas fa-medal"></i> Points & awards</h3><span class="tag">${esc(m.badge || "")} · ${m.points | 0} pts</span></div>${awards}</div><button class="btn btn-outline" onclick="out()"><i class="fas fa-right-from-bracket"></i> Sign out</button>`
-                    : `${quick}<div class="card"><div class="card-header"><h3><i class="fas fa-triangle-exclamation"></i> Assigned incidents</h3><span class="tag">${mineN}</span></div>${FX.inc.filter((x) => x.mine).map(incCard).join("") || '<div class="muted">Nothing assigned. Open incidents in your area are on the Incidents tab.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> BOLO alerts</h3><button class="btn btn-sm btn-outline" onclick="FX.view='bolo';draw()">All ${FX.bolo.length}</button></div>${FX.bolo.length ? bolo.split('<div class="wl-row">').slice(0, 3).join('<div class="wl-row">') : '<div class="muted">No active BOLO.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-location-crosshairs"></i> Nearby units</h3></div>${near}</div>`;
+                    ? `<div class="card"><div class="card-header"><h3><i class="fas fa-id-badge"></i> My profile</h3></div>${[["Officer code", m.code], ["Agency", m.agency], ["Duty role", m.duty_role], ["Service no.", m.service_no], ["AP no.", m.ap_no], ["Unit", m.unit], ["Post", m.post], ["Supervisor", m.supervisor], ["Years of service", m.years], ["Phone", m.phone]].map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #edf2f7"><span class="muted">${k}</span><b>${esc(v ?? "—")}</b></div>`).join("")}<div class="muted" style="margin-top:8px">Your Command Center keeps these details up to date.</div></div>${profEdit}<div class="card"><div class="card-header"><h3><i class="fas fa-medal"></i> Points & awards</h3><span class="tag">${esc(m.badge || "")} · ${m.points | 0} pts</span></div>${awards}</div><button class="btn btn-outline" onclick="out()"><i class="fas fa-right-from-bracket"></i> Sign out</button>`
+                    : `${quick}${radioHome}<div class="card"><div class="card-header"><h3><i class="fas fa-triangle-exclamation"></i> Assigned incidents</h3><span class="tag">${mineN}</span></div>${FX.inc.filter((x) => x.mine).map(incCard).join("") || '<div class="muted">Nothing assigned. Open incidents in your area are on the Incidents tab.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> BOLO alerts</h3><button class="btn btn-sm btn-outline" onclick="FX.view='bolo';draw()">All ${FX.bolo.length}</button></div>${FX.bolo.length ? bolo.split('<div class="wl-row">').slice(0, 3).join('<div class="wl-row">') : '<div class="muted">No active BOLO.</div>'}</div><div class="card"><div class="card-header"><h3><i class="fas fa-location-crosshairs"></i> Nearby units</h3></div>${near}</div>`;
         $("#app").innerHTML = `<div class="mockup-container" style="max-width:640px;margin:auto;padding-bottom:90px"><a href="#main" class="skip">Skip to content</a>${head}<main id="main" style="display:flex;flex-direction:column;gap:14px">${body}</main></div><nav style="position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:4px;padding:6px;z-index:9200;max-width:640px;margin:auto" aria-label="Sections">${tabBtn("home", "house", "Home")}${tabBtn("inc", "triangle-exclamation", "Incidents", FX.inc.filter((x) => x.status == "new" || (x.mine && x.status == "dispatched")).length)}${tabBtn("bolo", "user-shield", "BOLO")}${tabBtn("radio", "tower-broadcast", "Radio")}${tabBtn("id", "id-card", "Check")}${tabBtn("me", "user", "Me")}</nav>`;
         document.querySelectorAll("img[data-wp]").forEach((im) =>
           A.get("watchlist/" + im.dataset.wp + "/photo")

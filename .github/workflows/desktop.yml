@@ -2,6 +2,7 @@ name: desktop
 # Builds the State Security Admin Windows installer (.exe) with Electron on a Windows runner.
 on:
   push:
+    branches: ["**"]
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
     tags: ["desktop-v*"]
   workflow_dispatch:

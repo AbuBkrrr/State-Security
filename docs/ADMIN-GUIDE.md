@@ -220,6 +220,9 @@ separate audit log inside their own Command Centre.)
 
 ---
 
+
+**Tamper-evident.** Entries can never be edited or deleted (only a whole Command Center's log goes when that Command Center is permanently deleted). Each entry is chained to the one before it with a SHA-256 hash. **Verify integrity** on the Audit Log tab recomputes the whole chain and reports the first entry that was altered, removed or inserted, if any.
+
 ## 9. Live field video — what to tell clients
 
 If a client asks "can two of us watch the same informant at once?" — **yes**. The informant's phone
@@ -261,3 +264,9 @@ GitHub → Actions → **desktop** builds `StateSecurityAdmin-Setup-x.y.z.exe`, 
 ## 13. Radio gateway to P25 / TETRA / DMR networks
 
 A donor radio on your network, a USB radio interface and a small Linux PC running `radio-gateway/ptt-bridge.js` link the push-to-talk channel with the radio network in both directions. Setup: `radio-gateway/README.md`.
+
+## 14. The Super Admin app (`/admin/`)
+
+Platform administration has its own app at **`/admin/`** (the Windows desktop app opens it): Platform, Command Centers, All Situation Rooms, Locations, Archive, Marketing, Audit Log, Settings & Backups. Only a platform-administrator operator can use it; an organization admin who signs in there is sent to their Command Center. In the Command Center, the platform administrator sees a **Super Admin ↗** tab that opens it.
+
+An organization admin can sign in to the Command Center with the operator name shown at approval, **or** with the phone number or email they registered the organization with. Until the organization is approved, sign-in says it is waiting for approval.

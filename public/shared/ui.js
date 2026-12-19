@@ -4,6 +4,14 @@ const $ = (s) => document.querySelector(s),
   esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
   TM = (t) => new Date(t).toLocaleTimeString(),
   DT = (t) => new Date(t).toLocaleString();
+
+// security agencies and duty roles (chosen when an account is created); loaded once from the server
+const AGY = { agencies: [], duty_roles: [] };
+fetch(BASE + "/api/agencies").then((r) => r.json()).then((j) => Object.assign(AGY, j)).catch(() => {});
+const agySel = (id, val, req, label = "Security agency") =>
+  `<select class="fi" id="${id}" aria-label="${label}" ${req ? "required" : ""}><option value="">${label}${req ? "" : " (optional)"}…</option>${AGY.agencies.map((a) => `<option ${a == val ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
+const roleSel = (id, val, label = "Duty role") =>
+  `<select class="fi" id="${id}" aria-label="${label}"><option value="">${label} (optional)…</option>${AGY.duty_roles.map((a) => `<option ${a == val ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
 let tt;
 function toast(m) {
   const t = $("#toast");
@@ -304,7 +312,7 @@ function mapMount() {
     mgrp.clearLayers();
     // canvas circle markers (mockup style: white dot, coloured ring) - fast with tens of thousands of informants
     const pts = [],
-      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20" },
+      COL = { "": "#38a169", amber: "#d69e2e", grey: "#a0aec0", red: "#e53e3e", blue: "#2b6cb0", navy: "#1a365d", purple: "#805ad5", orange: "#dd6b20", pink: "#d53f8c" },
       ic = (c) => ({ radius: 7, weight: 3, color: COL[c], fillColor: "#fff", fillOpacity: 1, renderer: cv });
     MS.l.forEach((o) => {
       if (o.lat == null) return;
@@ -348,6 +356,14 @@ function mapMount() {
         .addTo(mgrp)
         .bindPopup(`<b>👮 ${esc((o.rank ? o.rank + " " : "") + o.name)}</b><br>${esc(o.unit || "")} · ${esc(o.avail || "")}<br><a href="#" onclick="officerProfile(${o.id});return false">Profile</a>`),
     );
+    // citizen reports awaiting action (Command Center): magenta pins, one click to make an incident and dispatch
+    if (A.role == "cmd")
+      (DATA.cz || []).filter((c) => c.lat != null && (c.status == "new" || c.status == "reviewing")).forEach((c) => {
+        L.circleMarker([c.lat, c.lng], { ...ic("pink"), radius: 9 })
+          .addTo(mgrp)
+          .bindPopup(`<b>📣 Citizen report · ${esc(c.type || "")}</b><br>${esc(c.lga || "")} · ${DT(c.ts)} · <i>unverified</i><br>${esc(String(c.note || "").slice(0, 140))}<br><a href="#" onclick="czIncident(${c.id});return false">Create incident &amp; dispatch</a>`);
+        pts.push([c.lat, c.lng]);
+      });
     (MS.hot || []).forEach((h) =>
       L.circle([h.lat, h.lng], { radius: 2500, color: "#dd6b20", weight: 2, fillOpacity: 0.12, renderer: cv }).addTo(mgrp).bindPopup("<b>🔥 Hotspot: " + esc(h.lga) + "</b><br>Risk " + h.risk + "%"),
     );
@@ -369,7 +385,7 @@ function mapMount() {
   }, 60);
 }
 const cardMap = (l, x) =>
-  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Informant GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Informants Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Informant</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${x || ""}</div></div>`;
+  `<div class="card" style="flex:1"><div class="card-header"><h3><i class="fas fa-map-location-dot"></i> Live Tactical Map · Informant GPS</h3><span class="tag">${l.filter((o) => st(o) == "Live").length} Informants Live</span></div><div id="mapSlot"></div><div class="muted" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap"><span>🟢 Informant</span><span>🟡 Idle</span><span>⚪ Offline</span><span>🔴 Incident / streaming</span>${A.role == "cmd" ? "<span>🩷 Citizen report</span>" : ""}${x || ""}</div></div>`;
 // zoom to street level on the sharpest satellite layer available
 function pinpoint(lat, lng) {
   if (!map) return;
@@ -647,7 +663,16 @@ async function addCon() {
 const tabData = () =>
   `<div class="dashboard-grid"><div class="card"><div class="card-header"><h3><i class="fas fa-file-arrow-down"></i> Text Data ${A.role == "room" ? "(this room)" : "(ALL rooms)"}</h3></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="A.dl('export/csv','officers.csv')"><i class="fas fa-file-csv"></i> Officers CSV</button><button class="btn btn-primary" onclick="A.dl('export/json','export.json')"><i class="fas fa-file-code"></i> ${A.role == "room" ? "Room JSON" : "Full Archive JSON"}</button></div><div class="muted" style="margin-top:12px">All data is stored in the PostgreSQL database and video on the disk of the server PC. Every export is audit-logged.</div></div><div class="card"><div class="card-header"><h3><i class="fas fa-film"></i> Video Recordings</h3><button class="btn btn-outline btn-sm" onclick="DATA.clips.forEach((c,i)=>setTimeout(()=>A.dl('clips/'+c.id+'/file',c.code+'_'+c.id+'.webm'),i*400))">Download all</button></div><div class="contact-list">${DATA.clips.map((c) => `<div class="contact-item"><div class="info"><div class="role">${esc(c.code)} · ${esc(c.kind)}</div><div class="loc">${DT(c.ts)}</div></div><button class="btn btn-sm btn-primary" onclick="A.dl('clips/${c.id}/file','${c.code}_${c.id}.webm')"><i class="fas fa-download"></i></button></div>`).join("") || '<div class="muted">No clips yet. Officers save clips on incidents, on stop, or on request.</div>'}</div></div></div>`;
 const tabAudit = () =>
-  `<div class="card"><div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Audit Log</h3></div><div class="tw"><table><tr><th>Time</th><th>Who</th><th>Action</th></tr>${DATA.aud.map((a) => `<tr><td>${DT(a.ts)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td></tr>`).join("")}</table></div></div>`;
+  `<div class="card"><div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Audit Log</h3><button class="btn btn-sm" onclick="audVerify(this)"><i class="fas fa-shield-halved"></i> Verify integrity</button></div><div class="tw"><table><tr><th>Time</th><th>Who</th><th>Action</th></tr>${DATA.aud.map((a) => `<tr><td>${DT(a.ts)}</td><td>${esc(a.who)}</td><td>${esc(a.action)}</td></tr>`).join("")}</table></div></div>`;
+// Recompute the audit hash chain on the server: proves no entry was changed, removed or slipped in.
+async function audVerify(b) {
+  b.disabled = true;
+  try {
+    const r = await A.get("audit/verify");
+    toast(r.ok ? "✓ Audit log intact: " + r.checked + " entries verified, hash chain unbroken." : "⚠ WARNING: audit log tampered. " + r.error + " (" + r.checked + " entries verified before it).");
+  } catch (e) { toast(e.message); }
+  b.disabled = false;
+}
 // ---------- shell ----------
 // bg = a background refresh (socket push / timer): the heavy admin data is refreshed at most once a minute, and
 // nothing is redrawn when the live data has not changed. A deliberate reload (after an action) refreshes everything.
@@ -716,26 +741,47 @@ function refresh() {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   render();
 }
+// Navigation. Tabs may name a group (4th item): then a short row of sections is shown, and under it only the tabs of
+// the open section — the same pages, far fewer buttons on screen at once. Apps without groups keep one row of tabs.
+const NAV_GI = { Overview: "gauge-high", Operations: "tower-observation", "Reports & Intelligence": "fingerprint", Devices: "mobile-screen-button", "Community & Rewards": "people-roof", Communications: "tower-broadcast", "Data & Sharing": "database", Administration: "gear", Platform: "crown" };
+function navTab(k, l, i) {
+  return `<div class="nav-tab ${k == TAB ? "active" : ""}" role="tab" tabindex="0" aria-selected="${k == TAB}" onclick="TAB='${k}';fit=true;render()" onkeydown="(event.key=='Enter'||event.key==' ')&&(event.preventDefault(),this.click())"><i class="fas fa-${i}" aria-hidden="true"></i> ${l}</div>`;
+}
+function navHtml(tb) {
+  const ent = Object.entries(tb);
+  if (!ent.some(([, v]) => v[3])) return `<div class="nav-tabs" role="tablist" aria-label="Sections">${ent.map(([k, [l, i]]) => navTab(k, l, i)).join("")}</div>`;
+  const groups = [...new Set(ent.map(([, v]) => v[3] || "More"))],
+    cur = tb[TAB]?.[3] || "More",
+    inG = ent.filter(([, v]) => (v[3] || "More") == cur);
+  return `<nav class="nav-groups" aria-label="Sections">${groups
+    .map((g) => {
+      const first = ent.find(([, v]) => (v[3] || "More") == g)[0],
+        n = ent.filter(([, v]) => (v[3] || "More") == g).length;
+      return `<button type="button" class="nav-group ${g == cur ? "active" : ""}" aria-current="${g == cur}" onclick="navGo('${esc(g)}','${first}')"><i class="fas fa-${NAV_GI[g] || "folder"}" aria-hidden="true"></i> ${esc(g)}${n > 1 ? `<span class="nav-n">${n}</span>` : ""}</button>`;
+    })
+    .join("")}</nav>${inG.length > 1 ? `<div class="nav-tabs sub" role="tablist" aria-label="${esc(cur)}">${inG.map(([k, [l, i]]) => navTab(k, l, i)).join("")}</div>` : ""}`;
+}
+const NAV_LAST = {};
+function navGo(g, first) {
+  const t = TABS();
+  TAB = NAV_LAST[g] && t[NAV_LAST[g]] && t[NAV_LAST[g]][3] == g ? NAV_LAST[g] : first;
+  fit = true;
+  render();
+} // the last tab opened in each section, so returning to a section lands where you left it
 function render() {
   if (document.activeElement && /^(rc_|bm$|on_)/.test(document.activeElement.id)) return; // a frequency is being typed
   const tb = {
     ...TABS(),
     ...(A.role == "cmd" && DRILL
-      ? { drill: ["Room: " + DRILL + " (read-only)", "eye", () => roomDash(DRILL, true)] }
+      ? { drill: [(DATA.rooms?.find((r) => r.id == DRILL)?.name || "Room") + " · " + DRILL + " (read-only)", "eye", () => roomDash(DRILL, true)] }
       : {}),
   };
   if (!tb[TAB]) TAB = Object.keys(tb)[0];
+  if (tb[TAB][3]) NAV_LAST[tb[TAB][3]] = TAB;
   MS = null;
   CR = null;
   $("#app").innerHTML =
-    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? esc(ME.tenant || "Command Center") : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs" role="tablist" aria-label="Sections">${Object.entries(
-      tb,
-    )
-      .map(
-        ([k, [l, i]]) =>
-          `<div class="nav-tab ${k == TAB ? "active" : ""}" role="tab" tabindex="0" aria-selected="${k == TAB}" onclick="TAB='${k}';fit=true;render()" onkeydown="(event.key=='Enter'||event.key==' ')&&(event.preventDefault(),this.click())"><i class="fas fa-${i}" aria-hidden="true"></i> ${l}</div>`,
-      )
-      .join("")}</div><main class="view" id="main" role="tabpanel">${tb[TAB][2]()}</main></div>`;
+    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : esc(ME.tenant || "Command Center")) : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div>${navHtml(tb)}<main class="view" id="main" role="tabpanel">${tb[TAB][2]()}</main></div>`;
   const s = $("#vslot");
   if (s && SEL) s.appendChild(vv);
   stackTables();
@@ -752,7 +798,7 @@ function loginView(role) {
   const LC = takeCreds(role);
   if (LC && LC.p) setTimeout(doLogin, 50); // arrived by QR: sign straight in
   $("#app").innerHTML =
-    `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${role == "cmd" ? "Command Center" : "Situation Room"}</span></h1></div></div><div class="card" style="max-width:420px">${portalBar(role)}<input class="fi" id="li" name="${role}-id" autocomplete="off" placeholder="${role == "room" ? "Room ID (e.g. SR-KN-AB3)" : "Operator name (e.g. admin)"}" value="${esc(LC?.u || "")}" autocapitalize="none"><input class="fi" id="lp" name="${role}-pass" autocomplete="new-password" type="password" placeholder="${role == "cmd" ? "Command passcode" : "Room passcode"}" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&doLogin()">${role == "cmd" ? `<input class="fi" id="lo" inputmode="numeric" maxlength="6" placeholder="6-digit code (only if two-step login is on)" onkeydown="event.key=='Enter'&&doLogin()">` : ""}<button class="btn btn-primary" onclick="doLogin()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('${role}',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;doLogin()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">${role == "cmd" ? "First login: operator <b>admin</b>; the passcode is printed once in the server console (or set COMMAND_PASSCODE)." : "Your room must be activated by Command Center. Passcode is issued by Command Center."}</div></div></div>`;
+    `<div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : "Command Center") : "Situation Room"}</span></h1></div></div><div class="card" style="max-width:420px">${portalBar(role)}<input class="fi" id="li" name="${role}-id" autocomplete="off" placeholder="${role == "room" ? "Room ID (e.g. SR-KN-AB3)" : "Operator name, or phone / email used at sign-up"}" value="${esc(LC?.u || "")}" autocapitalize="none"><input class="fi" id="lp" name="${role}-pass" autocomplete="new-password" type="password" placeholder="${role == "cmd" ? "Command passcode" : "Room passcode"}" value="${esc(LC?.p || "")}" onkeydown="event.key=='Enter'&&doLogin()">${role == "cmd" ? `<input class="fi" id="lo" inputmode="numeric" maxlength="6" placeholder="6-digit code (only if two-step login is on)" onkeydown="event.key=='Enter'&&doLogin()">` : ""}<button class="btn btn-primary" onclick="doLogin()">Enter</button><button class="btn btn-outline" style="margin-top:8px" onclick="scanLogin('${role}',(c)=>{$('#li').value=c.u;$('#lp').value=c.p;doLogin()})"><i class="fas fa-qrcode"></i> Scan QR code instead</button><div class="muted" style="margin-top:8px">${role == "cmd" ? "First login: operator <b>admin</b>; the passcode is printed once in the server console (or set COMMAND_PASSCODE)." : "Your room must be activated by Command Center. Passcode is issued by Command Center."}</div></div></div>`;
 }
 async function doLogin() {
   try {
@@ -762,6 +808,7 @@ async function doLogin() {
       otp: $("#lo")?.value.trim(),
     });
     sessionStorage.setItem("t", r.token);
+    document.activeElement?.blur(); // the dashboard skips redraws while a field has focus: leave the password box first
     start(A.role, TABS);
   } catch (e) {
     toast("❌ " + e.message);
@@ -773,7 +820,7 @@ async function start(role, tabsFn) {
   TABS = tabsFn;
   try {
     CFG = await A.get("config");
-    document.title = CFG.appName + " · " + (role == "cmd" ? "Command Center" : "Situation Room");
+    document.title = CFG.appName + " · " + (role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : "Command Center") : "Situation Room");
   } catch {}
   if (!A.tok) return loginView(role);
   try {

@@ -33,7 +33,7 @@ sed -i "s|<string name=\"title_activity_main\">[^<]*</string>|<string name=\"tit
 sed -i "s|\"appId\": \"[^\"]*\"|\"appId\": \"$APPID\"|; s|\"appName\": \"[^\"]*\"|\"appName\": \"$LABEL\"|" "$CC"
 
 npx cap sync android
-( cd android && ./gradlew --no-daemon assembleDebug )
+( cd android && ./gradlew --no-daemon :app:assembleDebug )
 
 mkdir -p ../apks
 cp android/app/build/outputs/apk/debug/app-debug.apk "../apks/$APP.apk"

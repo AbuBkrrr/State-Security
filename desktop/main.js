@@ -24,7 +24,7 @@ function open() {
     backgroundColor: "#eef2f6",
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
-  win.loadURL(server() + "/command/");
+  win.loadURL(server() + "/admin/");
   // links to other sites (maps, street view, docs) open in the normal browser, never inside the admin window
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (!url.startsWith(server())) shell.openExternal(url);
@@ -44,7 +44,7 @@ ipcMain.handle("save-server", (e, url) => {
   fs.mkdirSync(path.dirname(CFG), { recursive: true });
   fs.writeFileSync(CFG, JSON.stringify({ ...read(), server: url.replace(/\/$/, "") }));
   BrowserWindow.fromWebContents(e.sender)?.close();
-  win?.loadURL(server() + "/command/");
+  win?.loadURL(server() + "/admin/");
   return "";
 });
 app.whenReady().then(() => {
@@ -54,7 +54,7 @@ app.whenReady().then(() => {
     Menu.buildFromTemplate([
       { label: "File", submenu: [{ label: "Server address…", click: settings }, { type: "separator" }, { role: "quit" }] },
       { label: "View", submenu: [{ role: "reload" }, { role: "forceReload" }, { type: "separator" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }] },
-      { label: "Go", submenu: [{ label: "Command Center", click: () => win.loadURL(server() + "/command/") }, { label: "Sign-up page", click: () => win.loadURL(server() + "/signup") }] },
+      { label: "Go", submenu: [{ label: "Super Admin", click: () => win.loadURL(server() + "/admin/") }, { label: "Command Center", click: () => win.loadURL(server() + "/command/") }, { label: "Sign-up page", click: () => win.loadURL(server() + "/signup") }] },
     ]),
   );
   open();

@@ -1,4 +1,4 @@
-const { q, qsys, h, app, auth, aud, bus, fs, path, DATA, express, rnd, getS, mine } = require("../core");
+const { q, qsys, h, app, auth, aud, bus, fs, path, DATA, express, rnd, getS, mine, bcrypt, seal } = require("../core");
 const { badge } = require("./rewards");
 // ---- Officer field app: duty status + GPS, assigned incidents, nearby units, BOLOs, radio, SOS, evidence ----
 const hav = (a, b, c, d) => {
@@ -31,9 +31,32 @@ app.get(
     const awards = await q("select title,points,ts from officer_awards where officer_id=$1 order by id desc limit 20", [o.id]);
     res.json({
       id: o.id, code: o.code, name: o.name, rank: o.rank, service_no: o.service_no, ap_no: o.ap_no, unit: o.unit, post: o.post, supervisor: o.supervisor, years: o.years,
-      level: o.level, state: o.state, lga: o.lga, ward: o.ward, phone: o.phone, duty: o.duty || "off", avail: o.avail || "available", lat: o.lat, lng: o.lng,
+      level: o.level, state: o.state, lga: o.lga, ward: o.ward, phone: o.phone, email: o.email, photo: o.photo || null, duty: o.duty || "off", avail: o.avail || "available", lat: o.lat, lng: o.lng,
       points: o.points | 0, badge: badge(o.points), awards, room: r || null, command: t?.name, command_state: t?.state, dispatch_phone: dispatch,
     });
+  }),
+);
+// the officer edits their own contact details, profile photo and password (rank, unit, service numbers stay with Command)
+app.post(
+  "/api/field/me",
+  auth("officer"),
+  h(async (req, res) => {
+    const b = req.body || {},
+      s = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+    const phone = s(b.phone, 20), email = s(b.email, 120).toLowerCase(), photo = b.photo == null ? null : String(b.photo);
+    if (phone && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) return res.status(400).json({ error: "Enter a valid phone number" });
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: "That email address does not look right" });
+    if (photo && (!/^data:image\/(jpeg|png|webp);base64,/.test(photo) || photo.length > 500000)) return res.status(400).json({ error: "Photo: JPEG/PNG, under 350 KB" });
+    const [o] = await q("select pass_hash from officers where id=$1", [req.u.id]);
+    if (b.new_pass) {
+      if (String(b.new_pass).length < 8) return res.status(400).json({ error: "New password: at least 8 characters" });
+      if (!(await bcrypt.compare(String(b.old_pass || ""), o.pass_hash || ""))) return res.status(400).json({ error: "Current password is wrong" });
+      await q("update officers set pass_hash=$2,pass_enc=$3,pass_set=true where id=$1", [req.u.id, await bcrypt.hash(String(b.new_pass), 10), seal(String(b.new_pass))]);
+    }
+    await q("update officers set phone=coalesce(nullif($2,''),phone),email=coalesce(nullif($3,''),email),photo=case when $4::text='' then null else coalesce($4,photo) end where id=$1", [req.u.id, phone, email, photo]);
+    aud("OFF:" + req.u.id, "Officer updated own profile" + (b.new_pass ? " and password" : ""));
+    bus.notify(req.u.tn);
+    res.json({ ok: 1 });
   }),
 );
 // duty / availability / position (the app sends this every ~20 s while on duty)
@@ -112,6 +135,20 @@ app.get(
     const room = await roomOf(req.u.off);
     if (!room) return res.json([]);
     res.json(await qsys("select id,ts,text,alert,unit,source,(audio_path is not null) audio from radio where room_id=$1 order by id desc limit 40", [room]));
+  }),
+);
+// a short typed status message onto the officer's radio net (shows in the room's radio log and on every officer's app)
+app.post(
+  "/api/field/radio",
+  auth("officer"),
+  h(async (req, res) => {
+    const t = String(req.body?.text || "").trim().slice(0, 200);
+    if (!t) return res.status(400).json({ error: "Type a message" });
+    const room = await roomOf(req.u.off);
+    if (!room) return res.status(400).json({ error: "You are not on a radio net yet — ask Command to assign you to a room" });
+    await q("insert into radio(room_id,text) values($1,$2)", [room, (req.u.off.rank ? req.u.off.rank + " " : "") + req.u.off.name + ": " + t]);
+    bus.notify(req.u.tn);
+    res.json({ ok: 1 });
   }),
 );
 app.get(
@@ -219,7 +256,7 @@ app.get(
   "/api/field/officers",
   auth("cmd", "room"),
   h(async (req, res) => {
-    const l = await q("select id,name,rank,service_no,ap_no,unit,post,supervisor,years,level,state,lga,ward,phone,duty,avail,lat,lng,acc,pos_at,seen,points,active,verified,room_id,code from officers order by (duty='on') desc, name");
+    const l = await q("select id,name,rank,agency,duty_role,service_no,ap_no,unit,post,supervisor,years,level,state,lga,ward,phone,duty,avail,lat,lng,acc,pos_at,seen,points,active,verified,room_id,code from officers order by (duty='on') desc, name");
     res.json(l.map((o) => ({ ...o, badge: badge(o.points), live: !!o.pos_at && Date.now() - new Date(o.pos_at) < 600000 })));
   }),
 );

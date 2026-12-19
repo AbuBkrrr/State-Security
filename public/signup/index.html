@@ -24,12 +24,15 @@
 <a href="#main" class="skip">Skip to content</a>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/shared/a11y.js"></script>
+<script src="/shared/dictate.js"></script>
+<script src="/shared/cam.js"></script>
+<script src="/shared/ocr.js"></script>
 <main class="wrap" id="main"></main>
 <script>
 const $ = (s) => document.querySelector(s), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 let tt; function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),4000);}
 const H = new URLSearchParams(location.hash.slice(1));
-const S = { kind: H.get("invite") || location.hash == "#officer" ? "officer" : location.hash == "#organization" ? "organization" : "citizen", opt: { states: [], org_types: [] }, done: null };
+const S = { kind: H.get("invite") || location.hash == "#officer" ? "officer" : location.hash == "#organization" ? "organization" : "citizen", opt: { states: [], org_types: [], agencies: [], duty_roles: [] }, done: null };
 // offline queue: a sign-up made without a connection is kept on this phone and sent when it comes back.
 // Each carries an idempotency key, so sending it twice never makes two accounts.
 const Q = () => JSON.parse(localStorage.getItem("su_q") || "[]");
@@ -62,8 +65,8 @@ async function submit(e) {
   const b = { kind: S.kind, idem: idem(), name: v("name"), phone: v("phone"), email: v("email"), password: $("#pw").value, state: v("state"), lga: v("lga") };
   if (b.password != $("#pw2").value) return toast("The two passwords are not the same"), false;
   if (b.password.length < 8) return toast("Password: at least 8 characters"), false;
-  if (S.kind == "officer") Object.assign(b, { invite: v("invite"), rank: v("rank"), service_no: v("svc") });
-  if (S.kind == "organization") Object.assign(b, { org_name: v("org"), org_type: v("otype"), region: v("state"), seats: v("seats") });
+  if (S.kind == "officer") Object.assign(b, { invite: v("invite"), rank: v("rank"), service_no: v("svc"), agency: v("agency"), duty_role: v("drole") });
+  if (S.kind == "organization") Object.assign(b, { org_name: v("org"), org_type: v("otype"), agency: v("agency"), region: v("state"), seats: v("seats") });
   if (!$("#agree").checked) return toast("Please accept the terms"), false;
   const go = $("#go"); go.disabled = true; go.textContent = "Sending…";
   try { done(await post(b), b); }
@@ -82,14 +85,16 @@ function draw() {
     return;
   }
   const st = (id, l) => `<label for="${id}">${l}</label><select class="fi" id="${id}"><option value="">Select…</option>${o.states.map((s) => `<option>${esc(s)}</option>`).join("")}</select>`;
+  const agy = (req, lab) => `<label for="agency">${lab}</label><select class="fi" id="agency" ${req ? "required" : ""}><option value="">Select your agency…</option>${(o.agencies || []).map((a) => `<option>${esc(a)}</option>`).join("")}</select>`;
   const kinds = [["citizen", "user", "Citizen"], ["officer", "user-shield", "Officer"], ["organization", "building", "Organization"]];
   const sub = { citizen: "Report incidents, get safety alerts for your area, and earn rewards for tips that help.", officer: "For officers of an organization already on State Security. You need the invite code from your organization admin; they approve you.", organization: "Register a police command, agency, security firm or NGO as its own Command Center. The platform administrator reviews it first." }[S.kind];
   $("#main").innerHTML = `<header class="hero"><h1><i class="fas fa-shield-halved"></i> Join State Security</h1><p>${sub}</p></header>
   ${q.length ? `<div class="q">📥 ${q.length} sign-up(s) saved on this phone, waiting for a connection. <a href="#" onclick="flush();return false">Send now</a></div>` : ""}
   <section class="card"><div class="kinds" role="radiogroup" aria-label="Account type">${kinds.map(([k, ic, l]) => `<div class="kind ${S.kind == k ? "on" : ""}" role="radio" tabindex="0" aria-checked="${S.kind == k}" onclick="pick('${k}')" onkeydown="event.key=='Enter'&&pick('${k}')"><i class="fas fa-${ic}"></i>${l}</div>`).join("")}</div>
   <form onsubmit="return submit(event)">
-  ${S.kind == "organization" ? `<label for="org">Organization name</label><input class="fi" id="org" required placeholder="e.g. Kano State Police Command"><label for="otype">Type</label><select class="fi" id="otype">${o.org_types.map((t) => `<option>${esc(t)}</option>`).join("")}</select><div class="row2"><div>${st("state", "Region (state)")}</div><div><label for="seats">Seats needed</label><input class="fi" id="seats" type="number" min="1" value="25"></div></div><h3 style="color:#1a365d;font-size:15px;margin-top:16px">Contact person (first administrator)</h3>` : ""}
+  ${S.kind == "organization" ? `<label for="org">Organization name</label><input class="fi" id="org" required placeholder="e.g. Kano State Police Command"><label for="otype">Type</label><select class="fi" id="otype">${o.org_types.map((t) => `<option>${esc(t)}</option>`).join("")}</select>${agy(false, "Security agency (optional)")}<div class="row2"><div>${st("state", "Region (state)")}</div><div><label for="seats">Seats needed</label><input class="fi" id="seats" type="number" min="1" value="25"></div></div><h3 style="color:#1a365d;font-size:15px;margin-top:16px">Contact person (first administrator)</h3>` : ""}
   ${S.kind == "officer" ? `<label for="invite">Organization invite code</label><input class="fi" id="invite" required autocapitalize="characters" value="${esc(H.get("invite") || "")}" placeholder="From your organization admin">` : ""}
+  ${S.kind == "officer" ? `<div class="row2"><div>${agy(true, "Security agency")}</div><div><label for="drole">Duty role</label><select class="fi" id="drole"><option value="">Select…</option>${(o.duty_roles || []).map((a) => `<option>${esc(a)}</option>`).join("")}</select></div></div>` : ""}
   <label for="name">Full name</label><input class="fi" id="name" required autocomplete="name">
   ${S.kind == "officer" ? `<div class="row2"><div><label for="rank">Rank</label><input class="fi" id="rank" placeholder="e.g. Inspector"></div><div><label for="svc">Service number</label><input class="fi" id="svc"></div></div>` : ""}
   <div class="row2"><div><label for="phone">Phone</label><input class="fi" id="phone" required inputmode="tel" autocomplete="tel" placeholder="080…"></div><div><label for="email">Email ${S.kind == "organization" ? "" : "(optional)"}</label><input class="fi" id="email" type="email" autocomplete="email" ${S.kind == "organization" ? "required" : ""}></div></div>

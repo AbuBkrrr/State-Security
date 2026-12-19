@@ -85,6 +85,7 @@ app.post("/api/tenants/:id/delete", auth("cmd"), su, h(async (req, res) => {
     const rooms = (await c.query("select id from rooms where tenant=$1", [t.id])).rows.map((x) => x.id),
       s = await snapshot(c, "command-center_" + t.id + "_" + t.name, t.id, rooms);
     if (rooms.length) await wipe(c, rooms, false);
+    await c.query("set local app.purge='1'"); // the only way audit entries can be removed: the whole chain goes with its Command Center
     for (const q of ["shares where tenant", "contacts where tenant", "messages where tenant", "audit where tenant", "cmd_users where tenant"]) await c.query(`delete from ${q}=$1`, [t.id]);
     await c.query("delete from settings where k like $1", ["%:" + t.id]);
     await c.query("delete from tenants where id=$1", [t.id]);

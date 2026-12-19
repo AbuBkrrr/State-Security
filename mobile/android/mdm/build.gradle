@@ -1,0 +1,22 @@
+// State Security Device Manager: the Android Enterprise device-owner agent for state-issued handsets.
+// Plain Android (no Capacitor, no third-party libraries) so it stays small and auditable.
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "ng.com.mysituationroom.mdm"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "ng.com.mysituationroom.mdm"
+        minSdkVersion 26
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

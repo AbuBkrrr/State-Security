@@ -68,11 +68,11 @@ app.post(
     const oc = b.officer;
     if (oc && oc.name && lgas.length != 1 && !(await require("./officers").hasOfficer(req.u.tn, "state", b.state)) && !(await require("./officers").hasOfficer(req.u.tn, "federal", null))) {
       try {
-        officer = await require("./officers").mk(req.u.tn, { level: "state", name: oc.name, phone: oc.phone, state: b.state });
+        officer = await require("./officers").mk(req.u.tn, { level: "state", name: oc.name, phone: oc.phone, agency: oc.agency, state: b.state });
       } catch {}
     } else if (oc && oc.name && lgas.length == 1 && !(await require("./officers").hasOfficer(req.u.tn, "lga", b.state, lgas[0]))) {
       try {
-        officer = await require("./officers").mk(req.u.tn, { level: "lga", name: oc.name, phone: oc.phone, lga: lgas[0], state: b.state });
+        officer = await require("./officers").mk(req.u.tn, { level: "lga", name: oc.name, phone: oc.phone, agency: oc.agency, lga: lgas[0], state: b.state });
       } catch {}
     }
     res.json({ id, passcode: pass, officer });

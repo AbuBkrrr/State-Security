@@ -61,6 +61,7 @@ const FACE = {
   },
   // a file picker / camera, resolved with the chosen file (or null)
   pick(camera) {
+    if (camera && window.CAM) return CAM.take({ title: "Take a clear, front-facing photo" });
     return new Promise((res) => {
       const i = document.createElement("input");
       i.type = "file";

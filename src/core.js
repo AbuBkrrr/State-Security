@@ -39,6 +39,23 @@ if (E.JWT_SECRET && (E.JWT_SECRET.length < 24 || /change|changeme|example|placeh
     process.exit(1);
   } else console.warn("WARNING: " + msg);
 }
+
+// Security agencies an account can belong to (chosen at account creation). Federal first, then state outfits.
+const AGENCIES = [
+  "Nigeria Police Force", "Nigeria Security and Civil Defence Corps (NSCDC)", "Department of State Services (DSS)", "Nigerian Army", "Nigerian Navy",
+  "Nigerian Air Force", "National Drug Law Enforcement Agency (NDLEA)", "Nigeria Immigration Service", "Nigeria Customs Service", "Federal Road Safety Corps (FRSC)",
+  "Nigerian Correctional Service", "Federal Fire Service", "National Emergency Management Agency (NEMA)", "Economic and Financial Crimes Commission (EFCC)",
+  "Independent Corrupt Practices Commission (ICPC)", "National Agency for the Prohibition of Trafficking in Persons (NAPTIP)", "Nigeria Police Mobile Force",
+  "State Drugs Taskforce", "Hisbah Board", "Traffic Management Agency (KAROTA / KASTLEA / LASTMA)", "State Vigilance Service", "Vigilante Group",
+  "Neighbourhood Watch", "Hunters Association", "Civilian Joint Task Force (CJTF)", "State Fire Service", "State Emergency Management Agency (SEMA)",
+  "Regional Security Network (Amotekun / Ebube Agu)", "Forest Guards", "Ministry of Internal Security", "Private Security Company", "Other",
+];
+// what the person does day to day (separate from the supervisory level: field / ward / LGA / state / federal)
+const DUTY_ROLES = [
+  "Field / patrol officer", "Investigator / detective", "Intelligence officer", "Radio / dispatch operator", "Situation Room operator", "Command operator",
+  "Supervisor", "Commander", "Traffic officer", "Narcotics officer", "Tactical / rapid response", "Medical / first responder", "Fire and rescue",
+  "Analyst", "ICT / technical support", "Administrator",
+];
 const STATES = [
   "Abia",
   "Adamawa",
@@ -195,6 +212,7 @@ create index if not exists integ_outbox_due on integration_outbox(status,next_at
 create table if not exists integration_inbox(id serial primary key,tenant text,partner_id int references integration_partners(id) on delete cascade,ext_id text,incident_id int,ok bool,note text,ts timestamptz default now());
 -- ===== operations picture (overview, field officers, citizens, community, intelligence, sign-up, bounties and rewards) =====
 alter table units add column if not exists kind text default 'patrol',add column if not exists officer_id int,add column if not exists seen timestamptz;
+alter table citizen_reports add column if not exists incident_id int;
 alter table incidents add column if not exists priority text default 'normal',add column if not exists arrests int default 0,add column if not exists dispatched_at timestamptz,add column if not exists arrived_at timestamptz,add column if not exists resolved_at timestamptz,add column if not exists officer_id int,add column if not exists accepted_at timestamptz,add column if not exists source text;
 alter table officers add column if not exists rank text,add column if not exists service_no text,add column if not exists ap_no text,add column if not exists unit text,add column if not exists post text,add column if not exists supervisor text,add column if not exists years int,add column if not exists duty text default 'off',add column if not exists avail text default 'available',add column if not exists lat float8,add column if not exists lng float8,add column if not exists acc float8,add column if not exists pos_at timestamptz,add column if not exists verified bool default true,add column if not exists email text,add column if not exists room_id text,add column if not exists pass_set bool default false;
 create table if not exists citizens(id serial primary key,name text,phone text unique,email text,pass_hash text,nin text,state text,lga text,address text,points int default 0,active bool default true,seen timestamptz,ts timestamptz default now());
@@ -209,6 +227,17 @@ alter table citizen_reports add column if not exists reward int default 0;
 create table if not exists rewards(id serial primary key,tenant text,kind text,watch_id int,hit_id int,report_id int,earner text,earner_name text,earner_phone text,amount int default 0,status text default 'pending',note text,approved_by text,approved_at timestamptz,paid_at timestamptz,pay_ref text,pay_rail text,pay_err text,ts timestamptz default now());create index if not exists rw_tn on rewards(tenant,status);
 create table if not exists payout_accounts(earner text primary key,bank text,bank_code text,account_no text,account_name text,updated timestamptz default now());
 alter table officers add column if not exists points int default 0;
+alter table officers add column if not exists photo text;
+-- agency (Police, NSCDC, DSS, Hisbah, ...) and duty role chosen at account creation
+alter table officers add column if not exists agency text,add column if not exists duty_role text;
+alter table cmd_users add column if not exists agency text,add column if not exists duty_role text;
+alter table tenants add column if not exists agency text;
+-- ===== Android Enterprise device management (state-issued handsets) =====
+create table if not exists mdm_enroll(token text primary key,tenant text,room_id text,app text default 'officer',label text,kiosk bool default false,uses int default 0,max_uses int default 1,expires timestamptz,created_by text,ts timestamptz default now());
+create table if not exists mdm_devices(id serial primary key,tenant text,room_id text,label text,app text,token_hash text unique,model text,android text,battery int,charging bool,lat float8,lng float8,acc int,pos_at timestamptz,owner bool,kiosk bool default false,camera_off bool default false,app_installed bool,app_version text,agent_version text,assigned text,seen timestamptz,enrolled timestamptz default now(),status text default 'active');
+create table if not exists mdm_cmds(id serial primary key,tenant text,device_id int,cmd text,args jsonb,status text default 'pending',by_who text,ts timestamptz default now(),sent timestamptz,done timestamptz,result text);
+create index if not exists mdm_cmds_dev on mdm_cmds(device_id,status);
+create table if not exists mdm_events(id serial primary key,tenant text,device_id int,type text,msg text,ts timestamptz default now());
 create table if not exists officer_awards(id serial primary key,tenant text,officer_id int,title text,points int default 0,note text,by_who text,ts timestamptz default now());create index if not exists oa_tn on officer_awards(tenant,officer_id);
 create table if not exists invites(code text primary key,tenant text,role text default 'officer',note text,created_by text,used_by int,ts timestamptz default now(),expires timestamptz);
 create table if not exists signup_seen(k text primary key,ts timestamptz default now());`;
@@ -220,6 +249,29 @@ grant select,insert,update,delete on all tables in schema public to collation_ap
 grant usage,select on all sequences in schema public to collation_app;
 create or replace function app_tn() returns text language sql stable as $f$ select nullif(current_setting('app.tenant',true),'') $f$;
 create or replace function app_room() returns text language sql stable as $f$ select nullif(current_setting('app.room',true),'') $f$;
+-- Tamper-evident audit log: each Command Center's entries form a hash chain (seq, prev, hash). Changing or removing any
+-- entry breaks every hash after it, which /api/audit/verify detects. Entries can never be edited; they can only be
+-- removed when a whole Command Center is permanently deleted (app.purge), which removes its entire chain.
+alter table audit add column if not exists seq bigint;alter table audit add column if not exists prev text;alter table audit add column if not exists hash text;
+create index if not exists aud_chain_i on audit(coalesce(tenant,''),seq);
+create or replace function audit_chain() returns trigger language plpgsql security definer set search_path=public as $f$
+declare p record;
+begin
+  perform pg_advisory_xact_lock(7311, hashtext(coalesce(new.tenant,'')));
+  select seq,hash into p from audit where coalesce(tenant,'')=coalesce(new.tenant,'') and seq is not null order by seq desc limit 1;
+  new.ts := coalesce(new.ts, now());
+  new.seq := coalesce(p.seq,0)+1;
+  new.prev := coalesce(p.hash,'GENESIS');
+  new.hash := encode(sha256(convert_to(concat_ws('|',new.prev,new.seq,to_char(new.ts at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US'),coalesce(new.who,''),coalesce(new.action,''),coalesce(new.tenant,'')),'UTF8')),'hex');
+  return new;
+end $f$;
+create or replace function audit_lock() returns trigger language plpgsql as $f$
+begin
+  if tg_op='DELETE' and coalesce(current_setting('app.purge',true),'')='1' then return old; end if;
+  raise exception 'The audit log cannot be changed';
+end $f$;
+drop trigger if exists audit_chain_t on audit;create trigger audit_chain_t before insert on audit for each row execute function audit_chain();
+drop trigger if exists audit_lock_t on audit;create trigger audit_lock_t before update or delete on audit for each row execute function audit_lock();
 ${[
   ["rooms", "tenant=app_tn() and (app_room() is null or id=app_room())"],
   ["tenants", "id=app_tn()"],
@@ -243,6 +295,10 @@ ${[
   ["integration_outbox", "tenant=app_tn()"],
   ["integration_inbox", "tenant=app_tn()"],
   ["community_posts", "tenant=app_tn()"],
+  ["mdm_enroll", "tenant=app_tn() and (app_room() is null or room_id=app_room())"],
+  ["mdm_devices", "tenant=app_tn() and (app_room() is null or room_id=app_room())"],
+  ["mdm_cmds", "tenant=app_tn()"],
+  ["mdm_events", "tenant=app_tn()"],
   ["evidence", "tenant=app_tn()"],
   ["invites", "tenant=app_tn()"],
   ["rewards", "tenant=app_tn()"],
@@ -300,7 +356,7 @@ const CSP =
     "media-src 'self' blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "script-src 'self' 'unsafe-inline' blob:",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:", // wasm: the on-device OCR and face engines
     "worker-src 'self' blob:",
     "connect-src 'self' https: wss:",
     "frame-src 'self'",
@@ -494,4 +550,4 @@ const unseal = (x) => {
     return null;
   }
 };
-module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};
+module.exports = {AGENCIES,DUTY_ROLES,seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};

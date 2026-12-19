@@ -66,7 +66,7 @@ app.post(
     const oc = req.body.officer;
     if (oc && oc.name) {
       try {
-        officer = await require("./officers").mk(id, { level: state ? "state" : "federal", name: oc.name, phone: oc.phone });
+        officer = await require("./officers").mk(id, { level: state ? "state" : "federal", name: oc.name, phone: oc.phone, agency: oc.agency });
       } catch {}
     }
     res.json({ id, operator, passcode: pass, loginUrl: "/command/", officer });

@@ -1,6 +1,6 @@
 const {RLS,express,bcrypt,https,fs,path,E,PORT,DATA,pool,q,rnd,SCHEMA,app} = require("./src/core");
 const { loadLocations, SEED } = require("./src/locations");
-for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt", "rewards", "payouts", "accounts", "overview", "intel", "field", "platform"]) require("./src/routes/" + r);
+for (const r of ["auth", "tenants", "rooms", "observers", "ops", "messages", "contacts", "data", "settings", "media", "radio", "locations", "admin", "storage", "mesh", "pitch", "watch", "shares", "help", "archive", "officers", "citizen", "watchlist", "integrations", "ptt", "rewards", "payouts", "accounts", "overview", "intel", "field", "platform", "mdm"]) require("./src/routes/" + r);
 // front-end libraries are served from this PC (no CDN dependency on operation day)
 const V = { maxAge: "7d", immutable: true };
 for (const [u, d] of [
@@ -8,6 +8,7 @@ for (const [u, d] of [
   ["/vendor/fa", "@fortawesome/fontawesome-free"],
   ["/vendor/fonts/inter", "@fontsource/inter"],
   ["/vendor/fonts/jetbrains-mono", "@fontsource/jetbrains-mono"],
+  ["/vendor/tesseract/core", "tesseract.js-core"], // OCR engine (WebAssembly), loaded only when someone scans text
 ])
   app.use(u, express.static(path.join(__dirname, "node_modules", d), V));
 // face matching (assistive, officer-initiated): the browser computes a face descriptor; only the three small models it needs are served
@@ -22,8 +23,19 @@ for (const [u, f] of [
   ["/vendor/qrcode.js", "qrcode-generator/qrcode.js"],
   ["/vendor/jsqr.js", "jsqr/dist/jsQR.js"],
   ["/vendor/read-excel-file.min.js", "read-excel-file/bundle/read-excel-file.min.js"],
+  ["/vendor/tesseract/tesseract.min.js", "tesseract.js/dist/tesseract.min.js"],
+  ["/vendor/tesseract/worker.min.js", "tesseract.js/dist/worker.min.js"],
+  ["/vendor/tesseract/lang/eng.traineddata.gz", "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"],
 ])
   app.get(u, (req, res) => res.sendFile(path.join(__dirname, "node_modules", f), V));
+// Super Admin app (platform administrator): the Command Center code with only the platform tabs, at its own address
+app.get(["/admin", "/admin/"], (req, res) => {
+  if (req.path == "/admin") return res.redirect(301, "/admin/");
+  const h = fs.readFileSync(path.join(__dirname, "public", "command", "index.html"), "utf8")
+    .replace("<title>Command Center · State Security</title>", "<title>Super Admin · State Security</title>")
+    .replace("<head>", "<head>\n    <script>window.ADMIN_APP = true;</script>");
+  res.type("html").set("Cache-Control", "no-cache").send(h);
+});
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"], maxAge: "5m" }));
 // Android APKs. CI (.github/workflows/android.yml) builds them and commits them to apks/ in the repo,
 // so a plain `git pull` brings them to the server. You can also drop a file at DATA_DIR/<name>.apk to

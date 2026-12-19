@@ -18,6 +18,9 @@
     <div id="app"></div>
     <script>window.NO_THEME = true; // the informant app is already dark</script>
     <script src="/shared/a11y.js"></script>
+    <script src="/shared/dictate.js"></script>
+    <script src="/shared/cam.js"></script>
+    <script src="/shared/ocr.js"></script>
     <script src="/shared/ui.js"></script>
     <script>
       let lk = null,
@@ -240,6 +243,7 @@
           const r = await A.post("login/observer", { code, pin: $("#lpin").value.trim(), device: DEV });
           localStorage.setItem("lastcode", code);
           sessionStorage.setItem("t", r.token);
+          document.activeElement?.blur(); // redraws are skipped while a field has focus
           boot();
         } catch (e) {
           toast("❌ " + e.message);

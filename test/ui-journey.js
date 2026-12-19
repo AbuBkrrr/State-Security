@@ -16,21 +16,23 @@ const { spawn } = require("child_process"), { chromium } = require("playwright")
   for (const [l, w, p, n] of [["Ilorin East", "Ward A", "001", "Market Square"], ["Ilorin East", "Ward A", "002", "Town Hall"], ["Ilorin East", "Ward B", "001", "Clinic"]]) await c.query("insert into locations(state,lga,ward,pu,reg,name) values('Kwara',$1,$2,$3,600,$4)", [l, w, p, n]);
   const br = await chromium.launch(); const errs = []; const R = {}; let failed = 0; const ok = (n, v) => { if (!v) failed++; console.log((v ? "PASS " : "FAIL ") + n); };
   const newPage = async (w = 1280, h = 900) => { const pg = await (await br.newContext({ viewport: { width: w, height: h } })).newPage(); pg.on("pageerror", (e) => errs.push(e.message)); pg.on("response", async (r) => { const u = r.url().replace(B + "/api/", ""); try { if (r.request().method() == "POST" && /^(tenants|rooms|room\/obs\/bulk)$/.test(u)) R[u] = await r.json(); } catch {} }); return pg; };
+  // tabs live inside sections: open the section that holds the tab, then the tab
+  const go = async (pg, l) => { for (let j = 0; !(await pg.locator(`.nav-tab:has-text("${l}")`).count()) && j < (await pg.locator(".nav-group").count()); j++) { await pg.locator(".nav-group").nth(j).click(); await pg.waitForTimeout(250); } await pg.click(`.nav-tab:has-text("${l}")`); };
   const modalClose = async (pg) => { await pg.locator("#credm button:has-text('Done')").click({ timeout: 4000 }).catch(() => {}); await pg.waitForTimeout(300); };
 
   // 1. platform administrator creates a client Command Center from the form
-  const ad = await newPage(); await ad.goto(B + "/command/"); await ad.fill("#li", "admin"); await ad.fill("#lp", "adminpass1"); await ad.click("button.btn-primary"); await ad.waitForSelector(".nav-tab");
+  const ad = await newPage(); await ad.goto(B + "/admin/"); await ad.fill("#li", "admin"); await ad.fill("#lp", "adminpass1"); await ad.click("button.btn-primary"); await ad.waitForSelector(".nav-tab, .nav-group");
   ok("admin dashboard opens with admin-only tabs", (await ad.locator(".nav-tab:has-text('Command Centers')").count()) && (await ad.locator(".nav-tab:has-text('Marketing')").count()));
-  await ad.click(".nav-tab:has-text('Command Centers')"); await ad.fill("#tn_n", "UI Journey CC"); await ad.selectOption("#tn_s", "Kwara"); await ad.fill("#tn_on", "Kwara State Officer"); await ad.fill("#tn_op", "0803"); await ad.click("button:has-text('Create Command Center')");
+  await go(ad, "Command Centers"); await ad.fill("#tn_n", "UI Journey CC"); await ad.selectOption("#tn_s", "Kwara"); await ad.fill("#tn_on", "Kwara State Officer"); await ad.fill("#tn_op", "0803"); await ad.click("button:has-text('Create Command Center')");
   await ad.waitForSelector("#credm", { timeout: 8000 }).catch(() => {}); await ad.waitForTimeout(800);
   ok("Command Center created, invite card with QR shown", !!R.tenants && (await ad.locator("#credm svg").count()) > 0);
   await modalClose(ad); await modalClose(ad);
   ok("state officer created with the centre", !!R.tenants?.officer?.code);
 
   // 2. the client signs in and creates a Situation Room (with its LGA officer) from the form
-  const cl = await newPage(); await cl.goto(B + "/command/"); await cl.fill("#li", R.tenants.operator); await cl.fill("#lp", R.tenants.passcode); await cl.click("button.btn-primary"); await cl.waitForSelector(".nav-tab");
-  ok("client dashboard opens (no admin-only tabs)", (await cl.locator(".nav-tab:has-text('Marketing')").count()) == 0 && (await cl.locator(".nav-tab:has-text('Situation Rooms')").count()) > 0);
-  await cl.click(".nav-tab:has-text('Situation Rooms')"); await cl.waitForTimeout(1200);
+  const cl = await newPage(); await cl.goto(B + "/command/"); await cl.fill("#li", R.tenants.operator); await cl.fill("#lp", R.tenants.passcode); await cl.click("button.btn-primary"); await cl.waitForSelector(".nav-tab, .nav-group");
+  ok("client dashboard opens (no admin-only tabs)", (await cl.locator(".nav-tab:has-text('Marketing')").count()) == 0 && (await cl.locator(".nav-group:has-text('Operations')").count()) > 0);
+  await go(cl, "Situation Rooms"); await cl.waitForTimeout(1200);
   await cl.screenshot({ path: OUT + "/ui-1-rooms-form.png" });
   const lgaBox = cl.locator(".lgabox label:has-text('Ilorin East') input");
   if (await lgaBox.count()) await lgaBox.first().check(); else await cl.fill("input[placeholder='LGA name']", "Ilorin East");
@@ -39,13 +41,13 @@ const { spawn } = require("child_process"), { chromium } = require("playwright")
   ok("Situation Room created with its LGA officer", !!R.rooms?.id && !!R.rooms?.officer?.code);
   await modalClose(cl); await modalClose(cl);
   ok("the room refuses sign-in until activated", !!(await fetch(B + "/api/login/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: R.rooms.id, pass: R.rooms.passcode }) }).then((r) => r.status == 403)));
-  await cl.reload(); await cl.waitForSelector(".nav-tab"); await cl.click(".nav-tab:has-text('Situation Rooms')"); await cl.waitForTimeout(1000);
+  await cl.reload(); await cl.waitForSelector(".nav-tab, .nav-group"); await go(cl, "Situation Rooms"); await cl.waitForTimeout(1000);
   await cl.click("button:has-text('Activate')"); await cl.waitForTimeout(800);
   ok("room activated from the button", true);
 
   // 3. the Situation Room signs in and generates observer codes, naming each ward officer
-  const rm = await newPage(); await rm.goto(B + "/room/"); await rm.fill("#li", R.rooms.id); await rm.fill("#lp", R.rooms.passcode); await rm.click("button.btn-primary"); await rm.waitForSelector(".nav-tab");
-  await rm.click(".nav-tab:has-text('Observer Manager')"); await rm.waitForTimeout(2200);
+  const rm = await newPage(); await rm.goto(B + "/room/"); await rm.fill("#li", R.rooms.id); await rm.fill("#lp", R.rooms.passcode); await rm.click("button.btn-primary"); await rm.waitForSelector(".nav-tab, .nav-group");
+  await go(rm, "Informant Manager"); await rm.waitForTimeout(2200);
   const lga = rm.locator("label:has-text('Ilorin East') input").first(); if (await lga.count()) { if (!(await lga.isChecked())) await lga.check(); }
   await rm.waitForTimeout(500);
   const names = rm.locator("input[placeholder='Officer name']"); const n = await names.count(); for (let i = 0; i < n; i++) await names.nth(i).fill("Ward Officer " + (i + 1));
@@ -68,9 +70,9 @@ const { spawn } = require("child_process"), { chromium } = require("playwright")
   // 5. the ward officer signs in and sees their polling units; the room's Multi-screen tab opens
   const wo = R["room/obs/bulk"].officers[0]; const of = await newPage(400, 860); await of.goto(B + "/officer/"); await of.fill("#li", wo.code); await of.fill("#lp", wo.passcode); await of.click("button.btn-primary");
   await of.waitForSelector("text=Report A", { timeout: 8000 }).catch(() => {}); ok("ward officer sees their ward's polling units", (await of.locator("text=Confirm as reported").count()) > 0);
-  await rm.click(".nav-tab:has-text('Multi-screen')"); await rm.waitForSelector(".wt", { timeout: 6000 }).catch(() => {}); ok("room's Multi-screen wall lists the polling units", (await rm.locator(".wt").count()) >= 3);
+  await go(rm, "Multi-screen"); await rm.waitForSelector(".wt", { timeout: 6000 }).catch(() => {}); ok("room's Multi-screen wall lists the polling units", (await rm.locator(".wt").count()) >= 3);
   await rm.screenshot({ path: OUT + "/ui-2-wall.png" });
-  await cl.reload(); await cl.waitForSelector(".nav-tab"); await cl.click(".nav-tab:has-text('Multi-screen')"); await cl.waitForSelector(".wt", { timeout: 6000 }).catch(() => {}); ok("Command Center's Multi-screen wall lists them too", (await cl.locator(".wt").count()) >= 3);
+  await cl.reload(); await cl.waitForSelector(".nav-tab, .nav-group"); await go(cl, "Multi-screen"); await cl.waitForSelector(".wt", { timeout: 6000 }).catch(() => {}); ok("Command Center's Multi-screen wall lists them too", (await cl.locator(".wt").count()) >= 3);
   console.log("page errors:", errs.length ? errs : "none");
   await br.close(); srv.kill(); await c.end();
   process.exit(failed || errs.length ? 1 : 0);

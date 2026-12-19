@@ -8,6 +8,11 @@ body{background:#eef2f6;display:flex;justify-content:center;padding:24px;min-hei
 .topbar-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .nav-tabs{display:flex;gap:12px;flex-wrap:wrap}
 .nav-tab{padding:12px 22px;border-radius:12px;font-weight:600;font-size:14px;background:#f7fafc;color:#4a6a8b;border:1px solid #e2e8f0;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:10px}
+.nav-groups{display:flex;gap:6px;flex-wrap:wrap;background:#eef3f8;border:1px solid #e2e8f0;border-radius:14px;padding:6px;margin-bottom:12px}
+.nav-group{display:flex;align-items:center;gap:8px;padding:10px 16px;border:0;border-radius:10px;background:transparent;color:#4a6a8b;font:600 14px inherit;font-family:inherit;cursor:pointer;transition:.2s}
+.nav-group:hover{background:#fff;color:#1a365d}.nav-group.active{background:#1a365d;color:#fff;box-shadow:0 2px 6px rgba(26,54,93,.25)}
+.nav-n{font-size:11px;font-weight:700;background:rgba(74,106,139,.15);border-radius:9px;padding:1px 7px}.nav-group.active .nav-n{background:rgba(255,255,255,.22)}
+.nav-tabs.sub{gap:8px;margin-bottom:4px}.nav-tabs.sub .nav-tab{padding:8px 14px;font-size:13px}
 .nav-tab:hover{background:#edf2f7;color:#1a365d}.nav-tab.active{background:#1a365d;color:#fff;border-color:#1a365d}
 .view{animation:fadeIn .3s ease}@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .btn{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.2s;display:inline-flex;align-items:center;gap:8px;justify-content:center}
@@ -82,7 +87,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:8px;borde
 /* responsive: grid tracks may shrink below their content, so wide tables scroll inside their card instead of stretching the page */
 .dashboard-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.card{min-width:0;max-width:100%}.tw{max-width:100%;-webkit-overflow-scrolling:touch}.view{min-width:0}
 @media(max-width:1024px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.mockup-container{padding:12px;border-radius:0}.nav-tabs{gap:6px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}.nav-tab{white-space:nowrap;flex:none;padding:9px 12px;font-size:13px}.topbar h1{font-size:17px}.card{padding:14px;border-radius:12px}.card-header{flex-wrap:wrap;gap:8px}.btn{white-space:normal}table{font-size:12.5px}}
+@media(max-width:640px){.nav-groups{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.nav-group{white-space:nowrap;flex:none;padding:8px 12px;font-size:13px}.mockup-container{padding:12px;border-radius:0}.nav-tabs{gap:6px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}.nav-tab{white-space:nowrap;flex:none;padding:9px 12px;font-size:13px}.topbar h1{font-size:17px}.card{padding:14px;border-radius:12px}.card-header{flex-wrap:wrap;gap:8px}.btn{white-space:normal}table{font-size:12.5px}}
 /* form fields inside a card keep their natural height even when the card is stretched to match a taller neighbour */
 .card>.fi,.card>select,.card>input,.card>div>.fi{flex:none}.pct{width:110px}
 .lgabox{max-height:170px;overflow:auto;border:1px solid #cbd5e0;border-radius:8px;padding:6px 10px;margin-bottom:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;flex:none}.lgabox label{font-size:13px;padding:3px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -32,7 +32,7 @@ const { spawn, execSync } = require("child_process"), { chromium } = require("pl
       await pg.goto(B + url, { waitUntil: "domcontentloaded" }); await pg.waitForTimeout(1500);
       const chk = async (l) => { const r = await pg.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: innerWidth })); if (r.sw > r.w + 2) errs.push(`sideways scroll at ${l} (${r.sw}>${r.w})`); };
       await chk("load");
-      if (tabs) { const n = await pg.locator(".nav-tab").count(); for (let i = 0; i < n; i++) { const t = pg.locator(".nav-tab").nth(i), l = (await t.innerText()).trim(); await t.click(); await pg.waitForTimeout(700); await chk(l); } }
+      if (tabs) { const g = Math.max(1, await pg.locator(".nav-group").count()); for (let j = 0; j < g; j++) { if (await pg.locator(".nav-group").count()) { await pg.locator(".nav-group").nth(j).click(); await pg.waitForTimeout(400); } const n = await pg.locator(".nav-tab").count(); for (let i = 0; i < n; i++) { const t = pg.locator(".nav-tab").nth(i), l = (await t.innerText()).trim(); await t.click(); await pg.waitForTimeout(700); await chk(l); } } }
       if (expectSel && !(await pg.locator(expectSel).count())) errs.push("expected " + expectSel + " (a sign-in from another app must not open this page)");
       errs.forEach((e) => issues.push(`[${vn}] ${name}: ${e}`)); await pg.close();
     };
