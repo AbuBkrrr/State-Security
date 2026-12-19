@@ -253,6 +253,7 @@ grant usage on schema public to collation_app;
 grant select,insert,update,delete on all tables in schema public to collation_app;
 grant usage,select on all sequences in schema public to collation_app;
 create or replace function app_tn() returns text language sql stable as $f$ select nullif(current_setting('app.tenant',true),'') $f$;
+create or replace function app_main_tns() returns setof text language sql stable security definer set search_path=public as $f$ select distinct tenant from cmd_users where su and tenant is not null $f$;
 create or replace function app_room() returns text language sql stable as $f$ select nullif(current_setting('app.room',true),'') $f$;
 -- Tamper-evident audit log: each Command Center's entries form a hash chain (seq, prev, hash). Changing or removing any
 -- entry breaks every hash after it, which /api/audit/verify detects. Entries can never be edited; they can only be
@@ -313,7 +314,10 @@ ${[
     ([t, p]) =>
       `alter table ${t} enable row level security;drop policy if exists iso on ${t};create policy iso on ${t} to collation_app using (${p}) with check (${p});`,
   )
-  .join("\n")}`;
+  .join("\n")}
+-- the Main Command Center's BOLO / wanted list is READ by every client Command Center, its rooms and field officers
+-- (search, ID checks, the officer app). Only its own Command Center can change those entries.
+drop policy if exists main_bolo on watchlist;create policy main_bolo on watchlist for select to collation_app using (tenant in (select app_main_tns()));`;
 const app = express();
 app.use(require("compression")());
 app.set("trust proxy", 1);
