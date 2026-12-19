@@ -217,5 +217,10 @@
   }
   if (document.readyState == "loading") addEventListener("DOMContentLoaded", init);
   else init();
-  window.OCR = { scan, put };
+  // read(file) -> the text in a photo, without the dialog (used by the ID verification, which shows its own steps)
+  async function read(file, progress) {
+    const c = await prep(file);
+    return clean(NATIVE() ? await native(c) : await web(c, progress || (() => {})));
+  }
+  window.OCR = { scan, put, read };
 })();

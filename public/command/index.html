@@ -655,6 +655,7 @@
           kind: $("#wl_kind").value,
           name: $("#wl_name").value,
           alias: $("#wl_alias").value,
+          nin: $("#wl_nin")?.value || "",
           plate: $("#wl_plate").value,
           descr: $("#wl_descr").value,
           reason: $("#wl_reason").value,
@@ -707,6 +708,7 @@
             <input class="fi" id="wl_name" placeholder="Full name (person) / make &amp; model (vehicle)" style="margin:0">
             <input class="fi" id="wl_alias" placeholder="Alias / also known as (optional)" style="margin:0">
             <input class="fi" id="wl_plate" placeholder="Plate number (vehicle)" style="margin:0">
+            <input class="fi" id="wl_nin" inputmode="numeric" maxlength="11" placeholder="NIN (optional — matched when an officer scans an ID card)" style="margin:0">
             <input class="fi" id="wl_descr" placeholder="Description / distinguishing features" style="margin:0">
             <input class="fi" id="wl_reason" placeholder="Reason wanted / reference" style="margin:0">
             <input class="fi" id="wl_bounty" type="number" min="0" step="1000" placeholder="Bounty ₦ (optional — paid to the citizen or informant whose tip is confirmed)" style="margin:0">
