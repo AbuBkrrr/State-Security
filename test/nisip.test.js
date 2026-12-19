@@ -368,3 +368,20 @@ test("a Situation Room sees and manages only its own officers", async () => {
   assert.ok(ids(ok(await api("officers", { tok: A }))).includes(ob.id), "the Command Center sees everyone");
   assert.ok(ids(ok(await api("officers", { tok: bichi.tok }))).includes(ob.id));
 });
+
+test("ID card check: the name / NIN read from an ID is matched against the BOLO list; a detention alerts the radio net", async () => {
+  const w = ok(await api("watchlist", { tok: A, body: { kind: "person", name: "Musa Danladi Bello", alias: "Dan Kano", nin: "12345678901", danger: "high", reason: "Armed robbery" } }));
+  const wid2 = w.id || w.entry?.id;
+  // OCR text from a card: a slip in one letter still counts; the NIN matches exactly
+  let r = ok(await api("idmatch", { tok: offTok, body: { text: "FEDERAL REPUBLIC OF NIGERIA\nNATIONAL IDENTITY CARD\nSurname BELLO\nGiven names MUSA DANLADl\nNIN 1234 5678 901" } }));
+  const m = r.matches.find((x) => x.name == "Musa Danladi Bello");
+  assert.ok(m && m.name_score >= 0.67 && m.number_match, JSON.stringify(r));
+  assert.ok(!("nin" in m), "the NIN itself is never sent to the field");
+  r = ok(await api("idmatch", { tok: offTok, body: { text: "NATIONAL IDENTITY CARD\nAMINA YUSUF\nNIN 99999999999" } }));
+  assert.ok(!r.matches.some((x) => x.name == "Musa Danladi Bello"), "a different person does not match");
+  r = ok(await api("idmatch", { tok: offTok, body: { text: "AMINA YUSUF", watch_id: wid2 } }));
+  assert.equal(r.matches[0].name_score, 0, "checked against one chosen BOLO it reports a clear no");
+  ok(await api("idcheck", { tok: offTok, body: { subject_name: "MUSA DANLADI BELLO", doc_type: "NIN", method: "Face + ID card (assistive)", result: "confirmed", watch_id: wid2, note: "DETAIN · MATCH" } }));
+  const ic = ok(await api("idchecks", { tok: A }));
+  assert.ok(ic.some((x) => x.watch_id == wid2 && x.method == "Face + ID card (assistive)" && x.result == "confirmed"));
+});

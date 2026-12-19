@@ -23,6 +23,7 @@
     <script src="/shared/ocr.js"></script>
     <script src="/shared/ui.js"></script>
     <script src="/shared/face.js"></script>
+    <script src="/shared/verify.js"></script>
     <script src="/shared/cam.js"></script>
     <script>
       let OFF = null;
@@ -77,7 +78,13 @@
       // 1:1 identity verification of a stopped/apprehended person — records the outcome of a check
       // done on an official registry/device. A mismatch means it is NOT the wanted person, so an
       // innocent look-alike is released rather than detained. No biometric matching happens here.
+      // Verify ID: photograph the ID card and the person; the phone reads the card, compares the faces and the BOLO, and the
+      // officer gets an immediate DETAIN / HOLD / PASS answer (shared/verify.js)
       function oVerify(watch_id) {
+        VERIFY.run({ watch_id, list: FX.bolo, place: "Field · " + (FX.me?.name || "") });
+      }
+      // the outcome of a check done on another device (registry / thumbprint), typed in
+      function oVerifyManual(watch_id) {
         const name = prompt("Identity check — name on the ID presented:"); if (name == null) return;
         const dt = prompt("Document type: NIN, Driver's Licence, Passport, Other", "NIN"); if (dt == null) return;
         const ref = prompt("Document reference / number (as shown):") || "";
@@ -223,7 +230,7 @@
       async function faceCheck() {
         const f = await FACE.pick(true);
         if (!f) return;
-        const box = $("#fres");
+        const box = { set innerHTML(h) { FX.fres = h; const b = $("#fres"); if (b) b.innerHTML = h; } };
         box.innerHTML = '<div class="muted">Analysing…</div>';
         try {
           const d = await FACE.describe(f);
@@ -304,8 +311,8 @@
         const profEdit = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-pen"></i> Edit profile</h3></div><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${m.photo ? `<img src="${m.photo}" alt="Profile photo" style="width:70px;height:70px;border-radius:50%;object-fit:cover">` : `<div style="width:70px;height:70px;border-radius:50%;background:#edf2f7;display:grid;place-items:center;font-size:26px;color:#4a6a8b"><i class="fas fa-user"></i></div>`}<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="profPhoto()"><i class="fas fa-camera"></i> ${m.photo ? "Change" : "Take"} photo</button>${m.photo ? `<button class="btn btn-sm btn-outline" onclick="profSave({photo:''})">Remove</button>` : ""}</div></div><label class="muted" for="pe_p">Phone</label><input class="fi" id="pe_p" type="tel" value="${esc(m.phone || "")}"><label class="muted" for="pe_e">Email</label><input class="fi" id="pe_e" type="email" value="${esc(m.email || "")}"><button class="btn btn-primary" onclick="profSave({phone:pe_p.value,email:pe_e.value})"><i class="fas fa-floppy-disk"></i> Save details</button><h4 style="margin:16px 0 6px;color:#1a365d">Change password</h4><input class="fi" id="pe_o" type="password" autocomplete="current-password" placeholder="Current password"><input class="fi" id="pe_n" type="password" autocomplete="new-password" placeholder="New password (8+ characters)"><button class="btn btn-outline" onclick="profSave({old_pass:pe_o.value,new_pass:pe_n.value})"><i class="fas fa-key"></i> Change password</button><div class="muted" style="margin-top:8px;font-size:12px">Rank, unit and service numbers are kept by your Command Center.</div></div>`;
         const awards = (m.awards || []).length ? m.awards.map((a) => `<div class="muted">🏅 ${esc(a.title)} · +${a.points} · ${new Date(a.ts).toLocaleDateString()}</div>`).join("") : '<div class="muted">Points come from resolved incidents (10), arrests (20 each), confirmed sightings (30) and awards from Command.</div>';
         const idv = `<div class="card"><div class="card-header"><h3><i class="fas fa-user-shield"></i> Check a name or plate (BOLO)</h3></div><div style="display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap"><input class="fi" id="q" style="margin:0;flex:1 1 180px;min-width:0;width:auto" placeholder="Name, alias or plate…" onkeydown="event.key=='Enter'&&wlSearch()" aria-label="Name, alias or plate"><button class="btn btn-outline" title="Photograph a plate or ID card and read it" onclick="OCR.scan({into:document.getElementById('q'),title:'Scan a plate or ID card'}).then(t=>t&&wlSearch())"><i class="fas fa-camera"></i> Scan</button><button class="btn btn-primary" onclick="wlSearch()">Check</button></div><div id="res"></div></div>
-          <div class="card"><div class="card-header"><h3><i class="fas fa-face-smile"></i> Face check (assistive)</h3></div><div class="muted" style="font-size:13px">Take ONE photo of the person (with their knowledge). It is compared with the watchlist photos only. A match is a lead — <b>verify their ID before any action</b>.</div><button class="btn btn-primary" style="margin-top:10px" onclick="faceCheck()"><i class="fas fa-camera"></i> Take photo &amp; check</button><div id="fres" style="margin-top:8px"></div></div>
-          <div class="card"><div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div><div class="muted" style="font-size:13px">If a person is stopped or apprehended, confirm they are who their ID says <b>before</b> any action. The authoritative check (NIN / licence / thumbprint, 1:1) is done on your agency's own licensed device; this records its outcome. A mismatch means it is NOT the wanted person.</div><button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Record an identity check</button></div>`;
+          <div class="card"><div class="card-header"><h3><i class="fas fa-face-smile"></i> Face check (assistive)</h3></div><div class="muted" style="font-size:13px">Take ONE photo of the person (with their knowledge). It is compared with the watchlist photos only. A match is a lead — <b>verify their ID before any action</b>.</div><button class="btn btn-primary" style="margin-top:10px" onclick="faceCheck()"><i class="fas fa-camera"></i> Take photo &amp; check</button><div id="fres" style="margin-top:8px">${FX.fres || ""}</div></div>
+          <div class="card"><div class="card-header"><h3><i class="fas fa-id-card"></i> Verify a person's identity</h3></div><div class="muted" style="font-size:13px">Photograph the person's ID card and their face. The phone reads the name and number, checks the ID photo is them, and compares both with the BOLO list — you get <b>Pass</b>, <b>Hold</b> or <b>Detain</b> at once. Confirm a match with the registry / thumbprint before charging.</div><button class="btn btn-primary" style="margin-top:10px" onclick="oVerify()"><i class="fas fa-id-card"></i> Verify ID &amp; face against the BOLO</button><button class="btn btn-sm btn-outline" style="margin-top:8px" onclick="oVerifyManual()">Record a registry / thumbprint result</button></div>`;
         const body =
           FX.view == "inc"
             ? `<div class="card"><div class="card-header"><h3><i class="fas fa-triangle-exclamation"></i> Incidents</h3></div>${incs}</div>`
