@@ -26,7 +26,8 @@ const A = {
     return sessionStorage.getItem("t");
   },
   async f(p, o = {}) {
-    const h = { ...(A.tok ? { Authorization: "Bearer " + A.tok } : {}), ...(o.headers || {}) };
+    const tk = o.tok || A.tok; // o.tok: one call made with another token (the Main Command Center acting inside a client)
+    const h = { ...(tk ? { Authorization: "Bearer " + tk } : {}), ...(o.headers || {}) };
     let b = o.body;
     if (b && typeof b == "object" && !(b instanceof Blob) && !(b instanceof ArrayBuffer)) {
       b = JSON.stringify(b);
@@ -34,7 +35,7 @@ const A = {
     }
     const r = await fetch(BASE + "/api/" + p, { method: o.method || (b ? "POST" : "GET"), headers: h, body: b });
     const j = (r.headers.get("content-type") || "").includes("json") ? await r.json() : await r.blob();
-    if (r.status == 401 && A.tok && !p.startsWith("login")) {
+    if (r.status == 401 && A.tok && !o.tok && !p.startsWith("login")) {
       logout();
       throw new Error("Session ended");
     }

@@ -143,7 +143,11 @@ test("isolation between Command Centers (API)", async () => {
   assert.deepEqual(ok(await api("obs", { tok: S.B })).map((o) => o.code), [S.o4]);
   assert.equal((await api("obs/" + S.o1 + "/toggle", { tok: S.B, body: {} })).s, 404);
   assert.equal(ok(await api("incidents", { tok: S.B })).length, 0);
-  assert.equal(ok(await api("watchlist", { tok: S.B })).some((w) => w.name == "Wanted Person"), false, "another command cannot see this one's BOLO list");
+  // A is the Main Command Center: its BOLO list is shared read-only with every client Command Center
+  const wp = ok(await api("watchlist", { tok: S.B })).find((w) => w.name == "Wanted Person");
+  assert.ok(wp && wp.shared, "a client sees the Main Command Center's BOLO, marked shared");
+  assert.equal((await api("watchlist/" + wp.id + "/status", { tok: S.B, body: { status: "cleared" } })).s, 404, "but cannot change it");
+  assert.equal(ok(await api("watchlist", { tok: S.A })).find((w) => w.name == "Wanted Person").status, "active");
 });
 
 test("isolation enforced inside PostgreSQL (row-level security)", async () => {
@@ -154,7 +158,10 @@ test("isolation enforced inside PostgreSQL (row-level security)", async () => {
   await c.query("select set_config('app.tenant',$1,true)", [tb]);
   assert.equal((await c.query("select count(*)::int n from observers")).rows[0].n, 1, "Kaduna sees only its own observer");
   assert.equal((await c.query("select count(*)::int n from rooms")).rows[0].n, 1);
-  assert.equal((await c.query("select count(*)::int n from watchlist")).rows[0].n, 0, "another command's BOLO list is invisible");
+  try {
+    assert.equal((await c.query("select count(*)::int n from watchlist where tenant<>'CC-MAIN'")).rows[0].n, 0, "another client's BOLO list is invisible");
+    assert.equal((await c.query("update watchlist set status='cleared' where tenant='CC-MAIN'")).rowCount, 0, "the shared Main Command Center list is read-only");
+  } catch (e) { await c.query("rollback"); await c.end(); throw e; }
   await assert.rejects(c.query("insert into rooms(id,name,tenant) values('SR-X','x','CC-MAIN')"), /row-level security/);
   await c.query("rollback");
   await c.query("begin; set local role collation_app");

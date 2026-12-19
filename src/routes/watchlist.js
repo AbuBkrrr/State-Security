@@ -13,7 +13,7 @@ app.get(
   auth("cmd", "room"),
   h(async (req, res) => {
     // photos and face descriptors stay out of the list (heavy); the photo has its own address
-    res.json((await q("select * from watchlist order by (status='active') desc, ts desc limit 500")).map(({ photo, face, ...w }) => ({ ...w, has_photo: !!photo, has_face: !!face })));
+    res.json((await q("select *,(tenant is distinct from app_tn()) shared from watchlist order by (status='active') desc, ts desc limit 500")).map(({ photo, face, ...w }) => ({ ...w, has_photo: !!photo, has_face: !!face })));
   }),
 );
 
@@ -44,7 +44,8 @@ app.post(
   auth("cmd"),
   h(async (req, res) => {
     const s = req.body.status === "cleared" ? "cleared" : "active";
-    await q("update watchlist set status=$1 where id=$2", [s, req.params.id]);
+    // a shared Main Command Center entry is read-only for a client: nothing is changed, so say so
+    if (!(await q("update watchlist set status=$1 where id=$2 returning id", [s, req.params.id])).length) return res.sendStatus(404);
     aud("CMD:" + req.u.name, "BOLO #" + req.params.id + " -> " + s, req.u.tn);
     res.json({ ok: 1 });
   }),
@@ -55,7 +56,7 @@ app.delete(
   "/api/watchlist/:id",
   auth("cmd"),
   h(async (req, res) => {
-    await q("delete from watchlist where id=$1", [req.params.id]);
+    if (!(await q("delete from watchlist where id=$1 returning id", [req.params.id])).length) return res.sendStatus(404);
     aud("CMD:" + req.u.name, "BOLO #" + req.params.id + " removed", req.u.tn);
     res.json({ ok: 1 });
   }),

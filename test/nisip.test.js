@@ -206,7 +206,7 @@ test("organizations: a pending sign-up cannot sign in; approval creates its admi
   ok(await api("login/command", { body: { id: "A@example.com", pass: "orgpass123" } }), "or with the email");
   const T = ok(await api("login/command", { body: { id: ap.operator, pass: "orgpass123" } })).token;
   const mine = ok(await api("watchlist", { tok: T }));
-  assert.equal(mine.length, 0, "the new organization sees none of the first one's watchlist");
+  assert.equal(mine.filter((w) => !w.shared).length, 0, "the new organization sees none of the first one's own entries (the Main Command Center list is shared read-only)");
   assert.equal(ok(await api("tips", { tok: T })).length, 0);
   assert.equal(ok(await api("rewards", { tok: T })).length, 0);
   assert.equal(ok(await api("field/officers", { tok: T })).length, 0);
@@ -333,6 +333,11 @@ test("oversight: the Main Command Center administrator has full control of a cli
   const rt = ok(await api("login/room", { body: { id: rm.id, pass: rm.passcode } })).token;
   assert.ok(ok(await api("me", { tok: rt })).room.status == "active");
   assert.ok(!ok(await api("rooms", { tok: A })).some((r) => r.id == rm.id), "the Main Command Center's own lists stay separate");
+  // the Main Command Center's BOLO list reaches the client (and so its officers), read-only
+  const wb = ok(await api("watchlist", { tok: A, body: { kind: "person", name: "Saeed Ibrahim", danger: "medium", reason: "Scam" } }));
+  const cw = ok(await api("watchlist", { tok: T })).find((w) => w.id == (wb.id || wb.entry?.id) || w.name == "Saeed Ibrahim");
+  assert.ok(cw && cw.shared, "the client sees the Main Command Center's BOLO, marked shared");
+  assert.ok(ok(await api("watchlist/search?q=Saeed", { tok: T })).matches.some((w) => w.name == "Saeed Ibrahim"), "and finds it in a search");
   // silent: the client's audit log never shows the oversight or the administrator's actions; the Main Command Center's does
   const txt = (l) => JSON.stringify(l.rows || l.list || l);
   const ca = txt(ok(await api("audit", { tok: T })));
