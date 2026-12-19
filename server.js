@@ -8,6 +8,7 @@ for (const [u, d] of [
   ["/vendor/fa", "@fortawesome/fontawesome-free"],
   ["/vendor/fonts/inter", "@fontsource/inter"],
   ["/vendor/fonts/jetbrains-mono", "@fontsource/jetbrains-mono"],
+  ["/vendor/tesseract/core", "tesseract.js-core"], // OCR engine (WebAssembly), loaded only when someone scans text
 ])
   app.use(u, express.static(path.join(__dirname, "node_modules", d), V));
 // face matching (assistive, officer-initiated): the browser computes a face descriptor; only the three small models it needs are served
@@ -22,6 +23,9 @@ for (const [u, f] of [
   ["/vendor/qrcode.js", "qrcode-generator/qrcode.js"],
   ["/vendor/jsqr.js", "jsqr/dist/jsQR.js"],
   ["/vendor/read-excel-file.min.js", "read-excel-file/bundle/read-excel-file.min.js"],
+  ["/vendor/tesseract/tesseract.min.js", "tesseract.js/dist/tesseract.min.js"],
+  ["/vendor/tesseract/worker.min.js", "tesseract.js/dist/worker.min.js"],
+  ["/vendor/tesseract/lang/eng.traineddata.gz", "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"],
 ])
   app.get(u, (req, res) => res.sendFile(path.join(__dirname, "node_modules", f), V));
 // Super Admin app (platform administrator): the Command Center code with only the platform tabs, at its own address

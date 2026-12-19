@@ -356,7 +356,7 @@ const CSP =
     "media-src 'self' blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "script-src 'self' 'unsafe-inline' blob:",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:", // wasm: the on-device OCR and face engines
     "worker-src 'self' blob:",
     "connect-src 'self' https: wss:",
     "frame-src 'self'",
