@@ -127,6 +127,16 @@ test("Bounty Hunt: tip -> confirm -> reward -> approve -> pay (citizens earn cas
   assert.ok(!("reason" in b[0]), "internal notes are not shown to the public");
   assert.equal((await api("bounties/" + wid + "/tip", { tok: czTok, body: {} })).s, 400);
   const t = ok(await api("bounties/" + wid + "/tip", { tok: czTok, body: { note: "Sabon Gari market, 3pm" } }));
+  // a tip can carry a photo the citizen took; only the Command Center can open it, and the tips list stays light
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  assert.equal((await api("bounties/" + wid + "/tip", { tok: czTok, body: { note: "x", photo: "data:text/html;base64,PGI+" } })).s, 400);
+  const tp = ok(await api("bounties/" + wid + "/tip", { tok: czTok, body: { note: "Kofar Mata, with photo", photo: png } }));
+  const tl = ok(await api("tips", { tok: A }));
+  const row = tl.find((x) => x.id == tp.id);
+  assert.ok(row.has_photo && !("photo" in row), "the list says a photo exists without sending it");
+  const ph = await api("tips/" + tp.id + "/photo", { tok: A });
+  assert.equal(ph.s, 200);
+  assert.equal((await api("tips/" + tp.id + "/photo", { tok: czTok })).s, 403);
   const rv = ok(await api("tips/" + t.id + "/review", { tok: A, body: { decision: "confirm" } }));
   assert.equal(rv.reward.amount, 500000);
   assert.equal((await api("tips/" + t.id + "/review", { tok: A, body: { decision: "confirm" } })).s, 409, "no double reward");

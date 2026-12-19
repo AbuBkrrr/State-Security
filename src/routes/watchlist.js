@@ -109,7 +109,7 @@ app.get(
   h(async (req, res) => {
     res.json(
       await q(
-        "select hh.*,w.name,w.plate,w.kind,w.danger from watch_hits hh join watchlist w on w.id=hh.watch_id order by hh.id desc limit 200",
+        "select hh.id,hh.watch_id,hh.by_who,hh.note,hh.lat,hh.lng,hh.ts,hh.status,(hh.photo is not null) has_photo,w.name,w.plate,w.kind,w.danger from watch_hits hh join watchlist w on w.id=hh.watch_id order by hh.id desc limit 200",
       ),
     );
   }),
