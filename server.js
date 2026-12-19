@@ -74,7 +74,9 @@ const { server } = require("./src/ws");
     create index if not exists inc_code_i on incidents(code);
     create index if not exists obs_dev_i on observers(device_hash) where device_hash is not null`);
   await q("insert into tenants values('CC-MAIN','Main Command Center') on conflict do nothing");
-  for (const t of ["rooms", "contacts", "messages", "audit", "cmd_users"])
+  // (the audit log is never rewritten: it is append-only and its trigger refuses any change — entries without a
+  // Command Center are platform-wide events and stay as they are)
+  for (const t of ["rooms", "contacts", "messages", "cmd_users"])
     await q("update " + t + " set tenant='CC-MAIN' where tenant is null");
   await q(
     "update cmd_users set su=true where id=(select min(id) from cmd_users) and not exists(select 1 from cmd_users where su)",
