@@ -48,3 +48,16 @@ The app asks for camera, microphone, notifications and location. Location must b
 - The app requires an **HTTPS** Command Center address. A public domain with a real certificate works out of the box. A server on a local network with Caddy's own certificate needs that certificate installed on the phone first — prefer a public domain for the field.
 - `appId` is `ng.com.mysituationroom.observer`; change it in `capacitor.config.json` and `android/app/build.gradle` before publishing under your own account.
 - The web app and this app share one codebase. Informants who cannot install the app can still use `https://<domain>/observer/` in Chrome.
+
+## State Security Device Manager (state-issued handsets)
+
+`mobile/android/mdm` is a separate, plain-Android app that runs as **Android Enterprise device owner**. CI builds it to `apks/mdm-agent.apk`, and the server serves it at `/apks/mdm-agent.apk`.
+
+**Enrol a phone**
+1. Command Center (or Situation Room): **Operations → Managed Handsets → Enrol handsets**. Choose the app, the batch size, how long the code stays valid, and kiosk mode.
+2. Factory-reset the phone, tap its first welcome screen six times, and scan the QR code.
+3. Android downloads the Device Manager, checks its SHA-256 checksum and makes it device owner. The Device Manager then installs the assigned app, grants its permissions, blocks uninstall, factory reset, safe boot and USB debugging, and checks in every 30 s.
+
+**Commands:** lock, ring, locate, kiosk on/off, install/update, re-grant permissions, camera on/off, message, open app and restart. Wipe and release are Command-Center-only and need a typed confirmation. Every command is written to the audit log.
+
+**Signing:** CI currently signs with a debug key that changes every run. Before handsets are issued, set up a persistent release keystore as a GitHub Actions secret so the Device Manager can update its apps in place. Never commit the keystore. If the agent APK is rebuilt, any QR code you have already printed must be regenerated, because the checksum changes.

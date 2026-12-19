@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MeshPlugin.class);
         registerPlugin(LiveWatchPlugin.class);
+        registerPlugin(DictationPlugin.class);
         super.onCreate(savedInstanceState);
         List<String> need = new ArrayList<>();
         String[] want = { Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO };

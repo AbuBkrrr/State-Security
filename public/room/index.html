@@ -18,7 +18,9 @@
     <script src="/vendor/leaflet/leaflet.js"></script>
     <script src="/vendor/qrcode.js"></script>
     <script src="/shared/a11y.js"></script>
+    <script src="/shared/dictate.js"></script>
     <script src="/shared/ui.js"></script>
+    <script src="/shared/mdm-ui.js"></script>
     <script>
       const rObs = () => {
         const all = DATA.obs;
@@ -330,14 +332,15 @@
       }
       if (new URLSearchParams(location.search).has("storage")) TAB = "rec";
       start("room", () => ({
-        dash: ["Situation Room Dashboard", "building-columns", () => roomDash(ME.id, false)],
-        obs: ["Informant Manager", "user-gear", rObs],
-        wall: ["Multi-screen", "table-cells", cWall],
-        con: ["Contacts", "address-book", tabContacts],
-        dat: ["Data Download", "download", tabData],
-        share: ["Share Live View", "share-nodes", tabShare],
-        rec: ["Recording & Storage", "hard-drive", rRec],
-        help: ["Help", "circle-question", tabHelp],
+        dash: ["Situation Room Dashboard", "building-columns", () => roomDash(ME.id, false), "Operations"],
+        obs: ["Informant Manager", "user-gear", rObs, "Operations"],
+        devices: ["Managed Handsets", "mobile-screen-button", cDevices, "Operations"],
+        wall: ["Multi-screen", "table-cells", cWall, "Operations"],
+        con: ["Contacts", "address-book", tabContacts, "Communications"],
+        dat: ["Data Download", "download", tabData, "Data & Sharing"],
+        share: ["Share Live View", "share-nodes", tabShare, "Data & Sharing"],
+        rec: ["Recording & Storage", "hard-drive", rRec, "Data & Sharing"],
+        help: ["Help", "circle-question", tabHelp, "Administration"],
       }));
     </script>
   </body>

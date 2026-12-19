@@ -103,7 +103,7 @@ app.post(
           continue;
         }
         try {
-          offs.push(await mk(req.u.tn, { level: "ward", name: o.name, phone: o.phone, lga: o.lga, ward: o.ward, state: st }));
+          offs.push(await mk(req.u.tn, { level: "ward", name: o.name, phone: o.phone, agency: o.agency, lga: o.lga, ward: o.ward, state: st }));
         } catch {}
       }
     }

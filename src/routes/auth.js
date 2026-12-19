@@ -78,7 +78,7 @@ app.get(
   "/api/cmdusers",
   auth("cmd"),
   h(async (req, res) =>
-    res.json(await q("select id,name,active,totp is not null totp from cmd_users where tenant=$1 order by id", [req.u.tn])),
+    res.json(await q("select id,name,active,agency,duty_role,totp is not null totp from cmd_users where tenant=$1 order by id", [req.u.tn])),
   ),
 );
 app.post(
@@ -93,11 +93,14 @@ app.post(
       return res.status(400).json({ error: "Name: 2-40 letters, digits . _ -" });
     if (p.length < 8) return res.status(400).json({ error: "Passcode must be at least 8 characters" });
     try {
-      await q("insert into cmd_users(name,pass_hash,tenant,pass_enc) values($1,$2,$3,$4)", [
+      const { AGENCIES, DUTY_ROLES } = require("../core");
+      await q("insert into cmd_users(name,pass_hash,tenant,pass_enc,agency,duty_role) values($1,$2,$3,$4,$5,$6)", [
         n,
         await bcrypt.hash(p, 10),
         req.u.tn,
         seal(p),
+        AGENCIES.includes(req.body.agency) ? req.body.agency : null,
+        DUTY_ROLES.includes(req.body.duty_role) ? req.body.duty_role : null,
       ]);
     } catch {
       return res.status(409).json({ error: "That operator name exists" });

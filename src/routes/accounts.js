@@ -1,4 +1,4 @@
-const { q, qsys, bcrypt, jwt, SECRET, STATES, rnd, aud, h, app, auth, rate, hit, fs, path, DATA, express, bus, seal } = require("../core");
+const { AGENCIES, DUTY_ROLES, q, qsys, bcrypt, jwt, SECRET, STATES, rnd, aud, h, app, auth, rate, hit, fs, path, DATA, express, bus, seal } = require("../core");
 const { badge } = require("./rewards");
 // ---- Sign up (citizen / officer / organization), citizen accounts, community alerts & news, invites, approvals ----
 // Sign-up is offline-first: the app keeps a sign-up on the phone until it can send it, with an idempotency key, so a
@@ -17,7 +17,8 @@ const cTok = (c) => jwt.sign({ role: "citizen", id: c.id }, SECRET, { expiresIn:
 const cPub = (c) => ({ id: c.id, name: c.name, phone: c.phone, email: c.email, nin: c.nin ? "•••••••" + String(c.nin).slice(-4) : null, state: c.state, lga: c.lga, address: c.address, points: c.points | 0, badge: badge(c.points), active: c.active, since: c.ts });
 
 app.get("/signup", (req, res) => res.sendFile(path.join(__dirname, "..", "..", "public", "signup", "index.html")));
-app.get("/api/signup/options", (req, res) => res.json({ states: STATES, org_types: ORG_TYPES }));
+app.get("/api/agencies", (req, res) => res.json({ agencies: AGENCIES, duty_roles: DUTY_ROLES }));
+app.get("/api/signup/options", (req, res) => res.json({ states: STATES, org_types: ORG_TYPES, agencies: AGENCIES, duty_roles: DUTY_ROLES }));
 
 app.post(
   "/api/signup",
@@ -56,10 +57,11 @@ app.post(
       if (!inv) return res.status(400).json({ error: "That organization invite code is not valid (ask your organization admin for one)" });
       const [t] = await qsys("select state from tenants where id=$1", [inv.tenant]);
       if ((await qsys("select 1 from officers where tenant=$1 and phone=$2", [inv.tenant, phone])).length) return res.status(409).json({ error: "An officer with this phone number already exists in that organization" });
+      if (!AGENCIES.includes(b.agency)) return res.status(400).json({ error: "Choose your security agency" });
       const ocode = "CO0-" + rnd(6);
       const [o] = await qsys(
-        "insert into officers(tenant,level,name,phone,email,state,lga,code,pass_hash,active,verified,pass_set,rank,service_no) values($1,'field',$2,$3,$4,$5,$6,$7,$8,false,false,true,$9,$10) returning id",
-        [inv.tenant, name, phone, email || null, t?.state || (STATES.includes(b.state) ? b.state : ""), s(b.lga, 80), ocode, hash, s(b.rank, 40) || null, s(b.service_no, 40) || null],
+        "insert into officers(tenant,level,name,phone,email,state,lga,code,pass_hash,active,verified,pass_set,rank,service_no,agency,duty_role) values($1,'field',$2,$3,$4,$5,$6,$7,$8,false,false,true,$9,$10,$11,$12) returning id",
+        [inv.tenant, name, phone, email || null, t?.state || (STATES.includes(b.state) ? b.state : ""), s(b.lga, 80), ocode, hash, s(b.rank, 40) || null, s(b.service_no, 40) || null, b.agency, DUTY_ROLES.includes(b.duty_role) ? b.duty_role : null],
       );
       await qsys("update invites set used_by=$2 where code=$1", [code, o.id]);
       await qsys("insert into audit(who,action,tenant) values($1,$2,$3)", ["SIGNUP", "Officer sign-up awaiting approval: " + name + " (" + ocode + ")", inv.tenant]);
@@ -74,8 +76,8 @@ app.post(
       if ((await qsys("select 1 from tenants where lower(name)=lower($1)", [org])).length) return res.status(409).json({ error: "An organization with this name is already registered" });
       const id = "CC-" + rnd(4);
       await qsys(
-        "insert into tenants(id,name,state,active,status,org_type,region,seats,plan,contact_name,contact_phone,contact_email,signup_pass) values($1,$2,$3,false,'pending',$4,$5,$6,'Standard',$7,$8,$9,$10)",
-        [id, org, region, type, region, seats, name, phone, email || null, hash],
+        "insert into tenants(id,name,state,active,status,org_type,region,seats,plan,contact_name,contact_phone,contact_email,signup_pass,agency) values($1,$2,$3,false,'pending',$4,$5,$6,'Standard',$7,$8,$9,$10,$11)",
+        [id, org, region, type, region, seats, name, phone, email || null, hash, AGENCIES.includes(b.agency) ? b.agency : null],
       );
       await qsys("insert into audit(who,action,tenant) values($1,$2,null)", ["SIGNUP", "Organization registered, awaiting approval: " + org + " (" + id + ", " + type + ", " + seats + " seats)"]);
       out = { kind, status: "pending", org_id: id, message: "Registered. The platform administrator reviews new organizations; you will be able to sign in to the Command Center once approved." };

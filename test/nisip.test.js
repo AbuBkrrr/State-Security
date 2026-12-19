@@ -74,12 +74,19 @@ test("a citizen token opens nothing of the Command Center", async () => {
 test("officer sign-up needs a valid invite and approval; then signs in by phone", async () => {
   assert.equal((await api("signup", { body: { kind: "officer", invite: "NOPE", name: "X", phone: "08030000001", password: "officer123" } })).s, 400);
   const inv = ok(await api("invites", { tok: A, body: { note: "t" } }));
-  const r = ok(await api("signup", { body: { kind: "officer", invite: inv.code, name: "Aminu Bello", rank: "Inspector", phone: "08031112222", password: "officer123", state: "Kano", lga: "Dala" } }));
+  const noAg = await api("signup", { body: { kind: "officer", invite: inv.code, name: "Aminu Bello", phone: "08031112222", password: "officer123" } });
+  assert.equal(noAg.s, 400, "the security agency must be chosen");
+  const ag = ok(await api("agencies"));
+  assert.ok(ag.agencies.includes("Nigeria Police Force") && ag.agencies.includes("State Drugs Taskforce") && ag.duty_roles.length > 5);
+  const r = ok(await api("signup", { body: { kind: "officer", invite: inv.code, name: "Aminu Bello", rank: "Inspector", agency: "Nigeria Police Force", duty_role: "Investigator / detective", phone: "08031112222", password: "officer123", state: "Kano", lga: "Dala" } }));
   assert.equal(r.status, "pending");
   assert.equal((await api("signup", { body: { kind: "officer", invite: inv.code, name: "Y", phone: "08031112223", password: "officer123" } })).s, 400, "an invite is used once");
   const pend = await api("login/officer", { body: { code: "08031112222", pass: "officer123" } });
   assert.notEqual(pend.s, 200, "not before approval");
-  offId = ok(await api("field/officers", { tok: A })).find((o) => o.name == "Aminu Bello").id;
+  const mine = ok(await api("field/officers", { tok: A })).find((o) => o.name == "Aminu Bello");
+  assert.equal(mine.agency, "Nigeria Police Force");
+  assert.equal(mine.duty_role, "Investigator / detective");
+  offId = mine.id;
   ok(await api("officers/" + offId + "/approve", { tok: A, body: { approve: true } }));
   offTok = ok(await api("login/officer", { body: { code: "08031112222", pass: "officer123" } })).token;
   ok(await api("field/status", { tok: offTok, body: { duty: "on", avail: "available", lat: 12.0, lng: 8.5 } }));
@@ -233,4 +240,54 @@ test("a citizen report becomes an incident in the covering Situation Room, ready
   assert.equal(inc.source, "citizen");
   assert.equal(inc.priority, "high");
   assert.equal(ok(await api("citizen/reports", { tok: A })).find((y) => y.id == r.id).status, "dispatched");
+});
+
+test("device management: enrolment QR, handset check-in, commands, results, destructive commands guarded", async () => {
+  // an agent APK present: its checksum goes into the QR code
+  fs.writeFileSync(path.join(DATA, "mdm-agent.apk"), "fake-apk-bytes");
+  const en = ok(await api("mdm/enroll", { tok: A, body: { app: "officer", label: "Patrol phone", max_uses: 2, kiosk: true, wifi_ssid: "HQ" } }));
+  const qr = JSON.parse(en.qr);
+  assert.equal(qr["android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME"], "ng.com.mysituationroom.mdm/ng.com.mysituationroom.mdm.AdminReceiver");
+  assert.match(qr["android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION"], /\/apks\/mdm-agent\.apk$/);
+  assert.equal(qr["android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM"], require("crypto").createHash("sha256").update("fake-apk-bytes").digest("base64url"));
+  assert.equal(qr["android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"].token, en.token);
+  assert.equal((await fetch(BASE + "/apks/mdm-agent.apk")).status, 200);
+  assert.equal((await fetch(BASE + "/apks/secret.apk")).status, 404);
+  // the phone registers with the one-time code
+  assert.equal((await api("mdm/register", { body: { token: "EN-NOPE" } })).s, 400);
+  const reg = ok(await api("mdm/register", { body: { token: en.token, model: "Tecno Spark", android: "13", owner: true } }));
+  assert.equal(reg.app, "officer");
+  assert.equal(reg.kiosk, true);
+  const D = reg.device_token;
+  ok(await api("mdm/checkin", { tok: D, body: { battery: 81, charging: false, lat: 12.0, lng: 8.5, acc: 9, owner: true, app_installed: true, app_version: "1.0" } }));
+  const list = ok(await api("mdm/devices", { tok: A }));
+  const dev = list.devices.find((d) => d.model == "Tecno Spark");
+  assert.ok(dev && dev.online && dev.battery == 81 && dev.lat == 12 && !("token_hash" in dev && dev.token_hash));
+  assert.ok(list.commands.some((c) => c.cmd == "wipe"));
+  // commands queue and come back on the next check-in, in order
+  ok(await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "ring", seconds: 20 } }));
+  ok(await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "locate" } }));
+  assert.equal((await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "message" } })).s, 400, "a message needs text");
+  assert.equal((await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "wipe" } })).s, 400, "wipe needs typed confirmation");
+  assert.equal((await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "format_disk" } })).s, 400);
+  const ci = ok(await api("mdm/checkin", { tok: D, body: { battery: 80, owner: true } }));
+  assert.deepEqual(ci.cmds.map((c) => c.cmd), ["ring", "locate"]);
+  assert.equal(ci.cmds[0].args.seconds, 20);
+  ok(await api("mdm/result", { tok: D, body: { id: ci.cmds[1].id, ok: true, msg: "done: 12.5,8.25 ±5m" } }));
+  ok(await api("mdm/result", { tok: D, body: { id: ci.cmds[0].id, ok: true, msg: "done: ringing" } }));
+  assert.equal(ok(await api("mdm/checkin", { tok: D, body: { owner: true } })).cmds.length, 0, "nothing left");
+  const log = ok(await api(`mdm/devices/${dev.id}/log`, { tok: A }));
+  assert.ok(log.cmds.every((c) => c.status == "done"));
+  assert.equal(ok(await api("mdm/devices", { tok: A })).devices.find((d) => d.id == dev.id).lat, 12.5, "locate moves the map pin");
+  // wipe with confirmation is queued; removing the device revokes its token
+  ok(await api(`mdm/devices/${dev.id}/cmd`, { tok: A, body: { cmd: "wipe", confirm: "WIPE" } }));
+  const del = await fetch(BASE + "/api/mdm/devices/" + dev.id, { method: "DELETE", headers: { Authorization: "Bearer " + A } });
+  assert.equal(del.status, 200);
+  assert.equal((await api("mdm/checkin", { tok: D, body: {} })).s, 401);
+  // the code allowed 2 handsets; the third is refused
+  ok(await api("mdm/register", { body: { token: en.token, model: "B" } }));
+  assert.equal((await api("mdm/register", { body: { token: en.token, model: "C" } })).s, 400);
+  // the audit log records the commands
+  const audit = ok(await api("audit", { tok: A }));
+  assert.ok(JSON.stringify(audit).includes("Factory wipe"));
 });

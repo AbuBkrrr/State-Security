@@ -39,6 +39,23 @@ if (E.JWT_SECRET && (E.JWT_SECRET.length < 24 || /change|changeme|example|placeh
     process.exit(1);
   } else console.warn("WARNING: " + msg);
 }
+
+// Security agencies an account can belong to (chosen at account creation). Federal first, then state outfits.
+const AGENCIES = [
+  "Nigeria Police Force", "Nigeria Security and Civil Defence Corps (NSCDC)", "Department of State Services (DSS)", "Nigerian Army", "Nigerian Navy",
+  "Nigerian Air Force", "National Drug Law Enforcement Agency (NDLEA)", "Nigeria Immigration Service", "Nigeria Customs Service", "Federal Road Safety Corps (FRSC)",
+  "Nigerian Correctional Service", "Federal Fire Service", "National Emergency Management Agency (NEMA)", "Economic and Financial Crimes Commission (EFCC)",
+  "Independent Corrupt Practices Commission (ICPC)", "National Agency for the Prohibition of Trafficking in Persons (NAPTIP)", "Nigeria Police Mobile Force",
+  "State Drugs Taskforce", "Hisbah Board", "Traffic Management Agency (KAROTA / KASTLEA / LASTMA)", "State Vigilance Service", "Vigilante Group",
+  "Neighbourhood Watch", "Hunters Association", "Civilian Joint Task Force (CJTF)", "State Fire Service", "State Emergency Management Agency (SEMA)",
+  "Regional Security Network (Amotekun / Ebube Agu)", "Forest Guards", "Ministry of Internal Security", "Private Security Company", "Other",
+];
+// what the person does day to day (separate from the supervisory level: field / ward / LGA / state / federal)
+const DUTY_ROLES = [
+  "Field / patrol officer", "Investigator / detective", "Intelligence officer", "Radio / dispatch operator", "Situation Room operator", "Command operator",
+  "Supervisor", "Commander", "Traffic officer", "Narcotics officer", "Tactical / rapid response", "Medical / first responder", "Fire and rescue",
+  "Analyst", "ICT / technical support", "Administrator",
+];
 const STATES = [
   "Abia",
   "Adamawa",
@@ -211,6 +228,16 @@ create table if not exists rewards(id serial primary key,tenant text,kind text,w
 create table if not exists payout_accounts(earner text primary key,bank text,bank_code text,account_no text,account_name text,updated timestamptz default now());
 alter table officers add column if not exists points int default 0;
 alter table officers add column if not exists photo text;
+-- agency (Police, NSCDC, DSS, Hisbah, ...) and duty role chosen at account creation
+alter table officers add column if not exists agency text,add column if not exists duty_role text;
+alter table cmd_users add column if not exists agency text,add column if not exists duty_role text;
+alter table tenants add column if not exists agency text;
+-- ===== Android Enterprise device management (state-issued handsets) =====
+create table if not exists mdm_enroll(token text primary key,tenant text,room_id text,app text default 'officer',label text,kiosk bool default false,uses int default 0,max_uses int default 1,expires timestamptz,created_by text,ts timestamptz default now());
+create table if not exists mdm_devices(id serial primary key,tenant text,room_id text,label text,app text,token_hash text unique,model text,android text,battery int,charging bool,lat float8,lng float8,acc int,pos_at timestamptz,owner bool,kiosk bool default false,camera_off bool default false,app_installed bool,app_version text,agent_version text,assigned text,seen timestamptz,enrolled timestamptz default now(),status text default 'active');
+create table if not exists mdm_cmds(id serial primary key,tenant text,device_id int,cmd text,args jsonb,status text default 'pending',by_who text,ts timestamptz default now(),sent timestamptz,done timestamptz,result text);
+create index if not exists mdm_cmds_dev on mdm_cmds(device_id,status);
+create table if not exists mdm_events(id serial primary key,tenant text,device_id int,type text,msg text,ts timestamptz default now());
 create table if not exists officer_awards(id serial primary key,tenant text,officer_id int,title text,points int default 0,note text,by_who text,ts timestamptz default now());create index if not exists oa_tn on officer_awards(tenant,officer_id);
 create table if not exists invites(code text primary key,tenant text,role text default 'officer',note text,created_by text,used_by int,ts timestamptz default now(),expires timestamptz);
 create table if not exists signup_seen(k text primary key,ts timestamptz default now());`;
@@ -268,6 +295,10 @@ ${[
   ["integration_outbox", "tenant=app_tn()"],
   ["integration_inbox", "tenant=app_tn()"],
   ["community_posts", "tenant=app_tn()"],
+  ["mdm_enroll", "tenant=app_tn() and (app_room() is null or room_id=app_room())"],
+  ["mdm_devices", "tenant=app_tn() and (app_room() is null or room_id=app_room())"],
+  ["mdm_cmds", "tenant=app_tn()"],
+  ["mdm_events", "tenant=app_tn()"],
   ["evidence", "tenant=app_tn()"],
   ["invites", "tenant=app_tn()"],
   ["rewards", "tenant=app_tn()"],
@@ -519,4 +550,4 @@ const unseal = (x) => {
     return null;
   }
 };
-module.exports = {seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};
+module.exports = {AGENCIES,DUTY_ROLES,seal,unseal,qsys,qx,RLS,hit,LK,als,express,jwt,bcrypt,http,https,fs,path,crypto,E,PORT,SECRET,DATA,STATES,pool,q,rnd,abbr,aud,h,SCHEMA,app,rate,auth,su,own,mine,tnOf,cfgTenant,roomScope,getS,setS,appName,clean,bus};

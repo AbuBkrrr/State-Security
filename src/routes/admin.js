@@ -148,7 +148,7 @@ app.post(
           continue;
         }
         try {
-          madeOfficers.push(await O.mk(req.u.tn, { level: "lga", name: g.name, phone: g.phone, lga, state: st }));
+          madeOfficers.push(await O.mk(req.u.tn, { level: "lga", name: g.name, phone: g.phone, agency: g.agency, lga, state: st }));
         } catch {
           needOfficer.push(lga);
           continue;

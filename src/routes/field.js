@@ -256,7 +256,7 @@ app.get(
   "/api/field/officers",
   auth("cmd", "room"),
   h(async (req, res) => {
-    const l = await q("select id,name,rank,service_no,ap_no,unit,post,supervisor,years,level,state,lga,ward,phone,duty,avail,lat,lng,acc,pos_at,seen,points,active,verified,room_id,code from officers order by (duty='on') desc, name");
+    const l = await q("select id,name,rank,agency,duty_role,service_no,ap_no,unit,post,supervisor,years,level,state,lga,ward,phone,duty,avail,lat,lng,acc,pos_at,seen,points,active,verified,room_id,code from officers order by (duty='on') desc, name");
     res.json(l.map((o) => ({ ...o, badge: badge(o.points), live: !!o.pos_at && Date.now() - new Date(o.pos_at) < 600000 })));
   }),
 );

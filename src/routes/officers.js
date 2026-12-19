@@ -1,4 +1,4 @@
-const {q,qsys,bcrypt,jwt,SECRET,STATES,rnd,aud,h,app,rate,auth} = require("../core");
+const {q,qsys,bcrypt,jwt,SECRET,STATES,rnd,aud,h,app,rate,auth,AGENCIES,DUTY_ROLES} = require("../core");
 const { seal, unseal } = require("../core");
 const { getS } = require("../core");
 // Platform rule (on unless REQUIRE_OFFICERS=0 is in the environment or the require_officers setting is 0): nothing is created without its supervisor.
@@ -30,18 +30,19 @@ async function mk(tn, o) {
   const code = "CO" + LEVELS[level] + "-" + rnd(6),
     pass = rnd(8);
   const [r] = await qsys(
-    "insert into officers(tenant,level,name,phone,state,lga,ward,code,pass_hash,pass_enc,rank,service_no,ap_no,unit,post,supervisor,years) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning id",
-    [tn, level, name, clean(o.phone, 40), state, lga, ward, code, await bcrypt.hash(pass, 10), seal(pass), prof.rank, prof.service_no, prof.ap_no, prof.unit, prof.post, prof.supervisor, prof.years],
+    "insert into officers(tenant,level,name,phone,state,lga,ward,code,pass_hash,pass_enc,rank,service_no,ap_no,unit,post,supervisor,years,agency,duty_role) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning id",
+    [tn, level, name, clean(o.phone, 40), state, lga, ward, code, await bcrypt.hash(pass, 10), seal(pass), prof.rank, prof.service_no, prof.ap_no, prof.unit, prof.post, prof.supervisor, prof.years, prof.agency, prof.duty_role],
   );
   return { id: r.id, code, passcode: pass, level, tag: TAG[level], title: cname(level), name, state, lga, ward };
 }
 // profile fields (rank, service number, AP number, unit, post, supervisor, years of service)
 function profile(o) {
   const y = Math.round(+o.years);
-  return { rank: clean(o.rank, 40) || null, service_no: clean(o.service_no, 40) || null, ap_no: clean(o.ap_no, 40) || null, unit: clean(o.unit, 60) || null, post: clean(o.post, 80) || null, supervisor: clean(o.supervisor, 80) || null, years: isFinite(y) && y >= 0 && y < 70 ? y : null };
+  return { rank: clean(o.rank, 40) || null, service_no: clean(o.service_no, 40) || null, ap_no: clean(o.ap_no, 40) || null, unit: clean(o.unit, 60) || null, post: clean(o.post, 80) || null, supervisor: clean(o.supervisor, 80) || null, years: isFinite(y) && y >= 0 && y < 70 ? y : null,
+    agency: AGENCIES.includes(o.agency) ? o.agency : null, duty_role: DUTY_ROLES.includes(o.duty_role) ? o.duty_role : null };
 }
 const pub = (o) => ({ id: o.id, level: o.level, tag: TAG[o.level], title: cname(o.level), name: o.name, phone: o.phone, email: o.email, state: o.state, lga: o.lga, ward: o.ward, code: o.code, active: o.active, seen: o.seen,
-  rank: o.rank, service_no: o.service_no, ap_no: o.ap_no, unit: o.unit, post: o.post, supervisor: o.supervisor, years: o.years, duty: o.duty || "off", avail: o.avail || "available", verified: o.verified !== false,
+  rank: o.rank, agency: o.agency, duty_role: o.duty_role, service_no: o.service_no, ap_no: o.ap_no, unit: o.unit, post: o.post, supervisor: o.supervisor, years: o.years, duty: o.duty || "off", avail: o.avail || "available", verified: o.verified !== false,
   lat: o.lat, lng: o.lng, pos_at: o.pos_at, points: o.points | 0, room_id: o.room_id });
 app.post("/api/login/officer", rate, h(async (req, res) => {
   // sign in with the officer code, or with the phone number used at sign-up
@@ -132,8 +133,8 @@ module.exports = { mk, LEVELS, required, hasOfficer };
 // ---- officer profile (rank, service number, unit, post, supervisor, years) ----
 app.post("/api/officers/:id/profile", auth("cmd", "room"), h(async (req, res) => {
   const p = profile(req.body || {}), b = req.body || {};
-  const r = await q("update officers set rank=$2,service_no=$3,ap_no=$4,unit=$5,post=$6,supervisor=$7,years=$8,name=coalesce(nullif($9,''),name),phone=coalesce(nullif($10,''),phone),room_id=coalesce(nullif($11,''),room_id) where id=$1 returning code", [
-    +req.params.id, p.rank, p.service_no, p.ap_no, p.unit, p.post, p.supervisor, p.years, clean(b.name, 80), clean(b.phone, 40), clean(b.room_id, 40),
+  const r = await q("update officers set rank=$2,service_no=$3,ap_no=$4,unit=$5,post=$6,supervisor=$7,years=$8,name=coalesce(nullif($9,''),name),phone=coalesce(nullif($10,''),phone),room_id=coalesce(nullif($11,''),room_id),agency=coalesce($12,agency),duty_role=coalesce($13,duty_role) where id=$1 returning code", [
+    +req.params.id, p.rank, p.service_no, p.ap_no, p.unit, p.post, p.supervisor, p.years, clean(b.name, 80), clean(b.phone, 40), clean(b.room_id, 40), p.agency, p.duty_role,
   ]);
   if (!r.length) return res.status(404).json({ error: "Not found" });
   aud("CMD", "Updated profile of officer " + r[0].code);

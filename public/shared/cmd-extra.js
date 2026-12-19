@@ -41,7 +41,9 @@ function modal(title, body, wide) {
   w.setAttribute("aria-modal", "true");
   w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
   w.innerHTML = `<div class="card" style="max-width:${wide ? 900 : 520}px;width:100%;margin:auto;max-height:94vh;overflow:auto"><div class="card-header"><h3>${title}</h3><button class="btn btn-outline btn-sm" onclick="closeM()" aria-label="Close"><i class="fas fa-xmark"></i></button></div><div id="xmb">${body}</div></div>`;
-  w.onclick = (e) => e.target == w && closeM();
+  w.onclick = (e) => {
+    if (e.target == w) closeM(); // a handler that returns false would cancel every click inside (checkboxes would not tick)
+  };
   document.body.appendChild(w);
   return w;
 }
@@ -282,7 +284,7 @@ async function officerProfile(id) {
   modal(
     '<i class="fas fa-id-badge"></i> ' + esc((o.rank ? o.rank + " " : "") + o.name),
     `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><span class="pill ${o.duty == "on" ? "g" : "s"}">${o.duty == "on" ? "On duty" : "Off duty"}</span><span class="pill b">${esc(o.avail || "available")}</span><span class="pill a">${esc(o.badge || "")} · ${o.points | 0} pts</span>${o.verified === false ? '<span class="pill r">Awaiting approval</span>' : ""}</div>` +
-      kv("Service no.", esc(o.service_no || "")) + kv("AP no.", esc(o.ap_no || "")) + kv("Unit", esc(o.unit || "")) + kv("Post", esc(o.post || "")) + kv("Supervisor", esc(o.supervisor || "")) + kv("Years of service", o.years ?? "—") + kv("Area", esc([o.state, o.lga, o.ward].filter(Boolean).join(" › "))) + kv("Phone", o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : "—") + kv("Officer code", `<span class="mono">${esc(o.code)}</span>`) + kv("Last position", o.pos_at ? ago(o.pos_at) : "—") +
+      kv("Agency", esc(o.agency || "—")) + kv("Duty role", esc(o.duty_role || "—")) + kv("Service no.", esc(o.service_no || "")) + kv("AP no.", esc(o.ap_no || "")) + kv("Unit", esc(o.unit || "")) + kv("Post", esc(o.post || "")) + kv("Supervisor", esc(o.supervisor || "")) + kv("Years of service", o.years ?? "—") + kv("Area", esc([o.state, o.lga, o.ward].filter(Boolean).join(" › "))) + kv("Phone", o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : "—") + kv("Officer code", `<span class="mono">${esc(o.code)}</span>`) + kv("Last position", o.pos_at ? ago(o.pos_at) : "—") +
       `<h4 style="margin:12px 0 6px">Awards</h4>${aw.length ? aw.slice(0, 8).map((a) => `<div class="muted">🏅 ${esc(a.title)} · +${a.points} · ${new Date(a.ts).toLocaleDateString()}</div>`).join("") : empty("No awards yet.")}` +
       `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" onclick="awardDlg(${o.id})"><i class="fas fa-medal"></i> Award</button><button class="btn btn-outline" onclick="profileDlg(${o.id})"><i class="fas fa-pen"></i> Edit profile</button>${o.verified === false ? `<button class="btn btn-success" onclick="act('officers/${o.id}/approve',{approve:true},'Approved','offs');closeM()">Approve</button>` : ""}${o.lat != null ? `<a class="btn btn-outline" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.lat},${o.lng}">Map</a>` : ""}<button class="btn btn-outline" onclick="officerCard(${o.id})"><i class="fas fa-qrcode"></i> Sign-in</button></div>`,
   );
@@ -295,8 +297,8 @@ function profileDlg(id) {
   const f = (k, l, t) => `<input class="fi" id="pf_${k}" ${t ? 'type="' + t + '"' : ""} placeholder="${l}" value="${esc(o[k] ?? "")}" aria-label="${l}">`;
   modal(
     '<i class="fas fa-pen"></i> Officer profile',
-    f("rank", "Rank (e.g. Inspector)") + f("service_no", "Service number") + f("ap_no", "AP number") + f("unit", "Unit (e.g. Rapid Response Squad)") + f("post", "Post / station") + f("supervisor", "Supervisor") + f("years", "Years of service", "number") +
-      `<button class="btn btn-primary" onclick="act('officers/${id}/profile',{rank:pf_rank.value,service_no:pf_service_no.value,ap_no:pf_ap_no.value,unit:pf_unit.value,post:pf_post.value,supervisor:pf_supervisor.value,years:pf_years.value},'Saved','offs');closeM()">Save</button>`,
+    agySel("pf_agency", o.agency, false) + roleSel("pf_duty_role", o.duty_role) + f("rank", "Rank (e.g. Inspector)") + f("service_no", "Service number") + f("ap_no", "AP number") + f("unit", "Unit (e.g. Rapid Response Squad)") + f("post", "Post / station") + f("supervisor", "Supervisor") + f("years", "Years of service", "number") +
+      `<button class="btn btn-primary" onclick="act('officers/${id}/profile',{agency:pf_agency.value,duty_role:pf_duty_role.value,rank:pf_rank.value,service_no:pf_service_no.value,ap_no:pf_ap_no.value,unit:pf_unit.value,post:pf_post.value,supervisor:pf_supervisor.value,years:pf_years.value},'Saved','offs');closeM()">Save</button>`,
   );
 }
 function citizenProfile(id) {

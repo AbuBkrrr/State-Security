@@ -4,6 +4,14 @@ const $ = (s) => document.querySelector(s),
   esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
   TM = (t) => new Date(t).toLocaleTimeString(),
   DT = (t) => new Date(t).toLocaleString();
+
+// security agencies and duty roles (chosen when an account is created); loaded once from the server
+const AGY = { agencies: [], duty_roles: [] };
+fetch(BASE + "/api/agencies").then((r) => r.json()).then((j) => Object.assign(AGY, j)).catch(() => {});
+const agySel = (id, val, req, label = "Security agency") =>
+  `<select class="fi" id="${id}" aria-label="${label}" ${req ? "required" : ""}><option value="">${label}${req ? "" : " (optional)"}…</option>${AGY.agencies.map((a) => `<option ${a == val ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
+const roleSel = (id, val, label = "Duty role") =>
+  `<select class="fi" id="${id}" aria-label="${label}"><option value="">${label} (optional)…</option>${AGY.duty_roles.map((a) => `<option ${a == val ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
 let tt;
 function toast(m) {
   const t = $("#toast");
@@ -733,6 +741,33 @@ function refresh() {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   render();
 }
+// Navigation. Tabs may name a group (4th item): then a short row of sections is shown, and under it only the tabs of
+// the open section — the same pages, far fewer buttons on screen at once. Apps without groups keep one row of tabs.
+const NAV_GI = { Overview: "gauge-high", Operations: "tower-observation", "Reports & Intelligence": "fingerprint", Devices: "mobile-screen-button", "Community & Rewards": "people-roof", Communications: "tower-broadcast", "Data & Sharing": "database", Administration: "gear", Platform: "crown" };
+function navTab(k, l, i) {
+  return `<div class="nav-tab ${k == TAB ? "active" : ""}" role="tab" tabindex="0" aria-selected="${k == TAB}" onclick="TAB='${k}';fit=true;render()" onkeydown="(event.key=='Enter'||event.key==' ')&&(event.preventDefault(),this.click())"><i class="fas fa-${i}" aria-hidden="true"></i> ${l}</div>`;
+}
+function navHtml(tb) {
+  const ent = Object.entries(tb);
+  if (!ent.some(([, v]) => v[3])) return `<div class="nav-tabs" role="tablist" aria-label="Sections">${ent.map(([k, [l, i]]) => navTab(k, l, i)).join("")}</div>`;
+  const groups = [...new Set(ent.map(([, v]) => v[3] || "More"))],
+    cur = tb[TAB]?.[3] || "More",
+    inG = ent.filter(([, v]) => (v[3] || "More") == cur);
+  return `<nav class="nav-groups" aria-label="Sections">${groups
+    .map((g) => {
+      const first = ent.find(([, v]) => (v[3] || "More") == g)[0],
+        n = ent.filter(([, v]) => (v[3] || "More") == g).length;
+      return `<button type="button" class="nav-group ${g == cur ? "active" : ""}" aria-current="${g == cur}" onclick="navGo('${esc(g)}','${first}')"><i class="fas fa-${NAV_GI[g] || "folder"}" aria-hidden="true"></i> ${esc(g)}${n > 1 ? `<span class="nav-n">${n}</span>` : ""}</button>`;
+    })
+    .join("")}</nav>${inG.length > 1 ? `<div class="nav-tabs sub" role="tablist" aria-label="${esc(cur)}">${inG.map(([k, [l, i]]) => navTab(k, l, i)).join("")}</div>` : ""}`;
+}
+const NAV_LAST = {};
+function navGo(g, first) {
+  const t = TABS();
+  TAB = NAV_LAST[g] && t[NAV_LAST[g]] && t[NAV_LAST[g]][3] == g ? NAV_LAST[g] : first;
+  fit = true;
+  render();
+} // the last tab opened in each section, so returning to a section lands where you left it
 function render() {
   if (document.activeElement && /^(rc_|bm$|on_)/.test(document.activeElement.id)) return; // a frequency is being typed
   const tb = {
@@ -742,17 +777,11 @@ function render() {
       : {}),
   };
   if (!tb[TAB]) TAB = Object.keys(tb)[0];
+  if (tb[TAB][3]) NAV_LAST[tb[TAB][3]] = TAB;
   MS = null;
   CR = null;
   $("#app").innerHTML =
-    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : esc(ME.tenant || "Command Center")) : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div><div class="nav-tabs" role="tablist" aria-label="Sections">${Object.entries(
-      tb,
-    )
-      .map(
-        ([k, [l, i]]) =>
-          `<div class="nav-tab ${k == TAB ? "active" : ""}" role="tab" tabindex="0" aria-selected="${k == TAB}" onclick="TAB='${k}';fit=true;render()" onkeydown="(event.key=='Enter'||event.key==' ')&&(event.preventDefault(),this.click())"><i class="fas fa-${i}" aria-hidden="true"></i> ${l}</div>`,
-      )
-      .join("")}</div><main class="view" id="main" role="tabpanel">${tb[TAB][2]()}</main></div>`;
+    `<a href="#main" class="skip">Skip to content</a><div class="mockup-container"><div class="topbar"><div class="brand"><i class="fas fa-shield-halved"></i><h1>${esc(CFG?.appName || "State Security")} <span>· ${A.role == "cmd" ? (window.ADMIN_APP ? "Super Admin" : esc(ME.tenant || "Command Center")) : esc(ME.room.name)}</span></h1></div><div class="topbar-actions"><span class="tag"><i class="fas fa-circle" style="color:#38a169"></i> ${A.role == "cmd" ? DATA.rooms.filter((r) => r.status == "active").length + " rooms active" : "Activated by Command Center " + DT(ME.room.activated_at)}</span><span class="tag"><i class="fas fa-user-shield"></i> ${A.role == "cmd" ? esc(ME.name || "Command") : esc(ME.room.operator || ME.id)}</span><button class="btn btn-outline" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</button></div></div>${navHtml(tb)}<main class="view" id="main" role="tabpanel">${tb[TAB][2]()}</main></div>`;
   const s = $("#vslot");
   if (s && SEL) s.appendChild(vv);
   stackTables();
